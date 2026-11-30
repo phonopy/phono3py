@@ -168,7 +168,7 @@ def test_parse_forces_from_yaml_type1():
 
 def test_parse_forces_from_yaml_type2():
     """Forces are read from a phono3py yaml with an embedded type-2 dataset."""
-    params_file = test_dir / "phono3py_params-Si111-rd.yaml.xz"
+    params_file = test_dir / "phono3py_params_Si-111-222-rd.yaml.xz"
     p3yml = Phono3pyYaml(settings={"force_sets": True})
     p3yml.read(params_file)
     ph3 = Phono3py(p3yml.unitcell, p3yml.supercell_matrix)

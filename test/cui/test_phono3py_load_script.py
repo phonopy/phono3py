@@ -420,7 +420,7 @@ def test_phono3py_load_with_typeII_dataset(
 
         try:
             argparse_control = _get_phono3py_load_args(
-                cwd / ".." / "phono3py_params-Si111-rd.yaml.xz",
+                cwd / ".." / "phono3py_params_Si-111-222-rd.yaml.xz",
                 load_phono3py_yaml=load_phono3py_yaml,
                 fc_calculator=fc_calculator,
                 fc_calculator_options=fc_calculator_options,

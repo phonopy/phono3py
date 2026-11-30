@@ -120,7 +120,7 @@ def test_set_forces_and_nac_params_type1(tmp_path, monkeypatch):
 
 def test_set_forces_and_nac_params_type2(tmp_path, monkeypatch):
     """Forces are assigned as an array into a type-2 (random-displacement) dataset."""
-    params_file = test_dir / "phono3py_params-Si111-rd.yaml.xz"
+    params_file = test_dir / "phono3py_params_Si-111-222-rd.yaml.xz"
     ph3_yaml = Phono3pyYaml(settings={"force_sets": True})
     ph3_yaml.read(params_file)
 
@@ -144,7 +144,7 @@ def test_set_forces_and_nac_params_type2(tmp_path, monkeypatch):
 
 def test_set_forces_and_nac_params_type2_truncated(tmp_path, monkeypatch):
     """When fewer force sets than displacements, displacements are truncated."""
-    params_file = test_dir / "phono3py_params-Si111-rd.yaml.xz"
+    params_file = test_dir / "phono3py_params_Si-111-222-rd.yaml.xz"
     ph3_yaml = Phono3pyYaml(settings={"force_sets": True})
     ph3_yaml.read(params_file)
 
