@@ -42,19 +42,13 @@ jobs:
           git clone https://github.com/phonopy/phonors.git
           cd phonors
           maturin develop --release
-      - name: Install phonopy main branch without C extension
-        env:
-          PHONOPY_NO_C_EXT: "1"
-          CMAKE_GENERATOR: "Unix Makefiles"
+      - name: Install phonopy main branch
         run: |
           conda activate test
           git clone https://github.com/phonopy/phonopy.git
           cd phonopy
           pip install -e . -vvv
-      - name: Install phono3py without C extension
-        env:
-          PHONO3PY_NO_C_EXT: "1"
-          CMAKE_GENERATOR: "Unix Makefiles"
+      - name: Install phono3py
         run: |
           conda activate test
           pip install -e . -vvv

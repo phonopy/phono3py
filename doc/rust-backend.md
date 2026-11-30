@@ -7,8 +7,9 @@ C extension module and as a Rust extension module. The Rust path lives in
 the separate [phonors](https://github.com/phonopy/phonors) package
 (built with [maturin](https://www.maturin.rs/) and
 [PyO3](https://pyo3.rs/)) and is the **default backend** in phono3py v4.
-The C extension is still built and kept as a legacy backend that users
-can opt back into per call.
+The C extension is kept as a legacy backend that users can opt back into
+per call. `pip install` does not build it. It is built by hand as
+described in {ref}`install_c_extension`.
 
 ```{contents}
 :depth: 2
@@ -172,35 +173,20 @@ skipped automatically when `read_gamma` is set.
 
 (rust_backend_no_c_ext)=
 
-## Building phono3py without the C extension
+## phono3py without the C extension
 
-For Rust-only deployments (or to validate that every dispatch site has
-a Rust path), phono3py can be installed with the C extension skipped:
+`pip install` builds phono3py without the C extension, so the modules
+`phono3py._phono3py` and `phono3py._phononcalc` are not installed. At
+runtime, `Phono3py()` and `phono3py.load()` detect the missing C
+extension. When `lang="C"` is requested, phono3py prints a one-time
+`[phono3py] C extension ... is not available; falling back to
+lang='Rust' ...` message, and it uses `lang="Rust"` instead. Since
+`phonors` is a required dependency, it is always present; an
+informative `ImportError` is raised only if it has been manually
+uninstalled.
 
-```bash
-% PHONO3PY_NO_C_EXT=1 pip install -e . -vvv
-```
-
-When the env var is set, `CMakeLists.txt` returns early and
-`phono3py._phono3py` / `phono3py._phononcalc` are not built. At runtime,
-`Phono3py()` and `phono3py.load()` detect the missing C extension, emit
-a one-time `[phono3py] C extension ... is not available; falling back
-to lang='Rust' ...` message, and silently flip `lang="C"` requests to
-`lang="Rust"`. Since `phonors` is a required dependency, it is always
-present; an informative `ImportError` is raised only if it has been
-manually uninstalled.
-
-To restore the C extension, simply rebuild without the env var:
-
-```bash
-% pip install -e . -vvv
-```
-
-```{note}
-This option is intended for testing the Rust path and for packagers
-who want a Rust-only wheel. For day-to-day use the regular install
-(with the C extension) remains the recommended path.
-```
+To use the C extension, build it by hand as described in
+{ref}`install_c_extension`.
 
 ## Scope
 
