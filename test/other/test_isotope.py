@@ -116,8 +116,6 @@ def test_get_mass_variances_no_args_raises():
 @pytest.mark.parametrize("lang", ["C", "Rust"])
 def test_Phono3pyIsotope(si_pbesol, lang):
     """Phono3pyIsotope with tetrahedron method."""
-    if lang == "C":
-        pytest.importorskip("phonopy._phonopy")
     si_pbesol.mesh_numbers = [21, 21, 21]
     iso = Phono3pyIsotope(
         si_pbesol.mesh_numbers,
@@ -163,8 +161,6 @@ def test_Phono3pyIsotope_with_sigma(si_pbesol, lang):
 @pytest.mark.parametrize("lang", ["C", "Rust"])
 def test_Phono3pyIsotope_grg(si_pbesol_grg, lang):
     """Phono3pyIsotope with tetrahedron method and GR-grid."""
-    if lang == "C":
-        pytest.importorskip("phonopy._phonopy")
     ph3 = si_pbesol_grg
     iso = Phono3pyIsotope(
         80,

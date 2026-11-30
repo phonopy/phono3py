@@ -27,7 +27,7 @@ jobs:
         run: |
           conda activate test
           conda install --yes python=${{ matrix.python-version }}
-          conda install --yes matplotlib-base pyyaml "libblas=*=*openblas" openblas h5py scipy pytest spglib alm cmake c-compiler cxx-compiler "pypolymlp<0.9" maturin
+          conda install --yes matplotlib-base pyyaml "libblas=*=*openblas" openblas h5py scipy pytest spglib alm cmake "nanobind<2.10" c-compiler cxx-compiler "pypolymlp<0.9" maturin
       - name: Install symfc develop branch
         run: |
           conda activate test
@@ -49,7 +49,17 @@ jobs:
       - name: Install phono3py
         run: |
           conda activate test
-          BUILD_WITHOUT_LAPACKE=OFF PHPHCALC_USE_MTBLAS=ON pip install -e . -vvv
+          pip install -e . -vvv
+      # pip does not build the C extension.  Build it in place as in
+      # "Building the C extension" of doc/install.md, so that the tests
+      # comparing lang="C" with lang="Rust" run.
+      - name: Build C extension
+        run: |
+          conda activate test
+          cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python) -DBUILD_WITHOUT_LAPACKE=OFF
+          cmake --build build/cmake
+          cmake --install build/cmake --prefix .
+          python -c "import phono3py._phononcalc, phono3py._phono3py as c; assert c.include_lapacke()"
       - name: Run pytest
         run: |
           conda activate test
