@@ -59,7 +59,7 @@ jobs:
           cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python) -DBUILD_WITHOUT_LAPACKE=OFF
           cmake --build build/cmake
           cmake --install build/cmake --prefix .
-          python -c "import phono3py._phononcalc, phono3py._phono3py as c; assert c.include_lapacke()"
+          python -I -c "import phono3py._phononcalc, phono3py._phono3py as c; assert c.include_lapacke()"
       - name: Run pytest
         run: |
           conda activate test

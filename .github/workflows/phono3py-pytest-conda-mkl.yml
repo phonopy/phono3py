@@ -59,7 +59,7 @@ jobs:
           cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python)
           cmake --build build/cmake
           cmake --install build/cmake --prefix .
-          python -c "import phono3py._phono3py, phono3py._phononcalc"
+          python -I -c "import phono3py._phono3py, phono3py._phononcalc"
       - name: Run pytest
         run: |
           conda activate test
