@@ -2,14 +2,31 @@
 
 # Change Log
 
-## Unreleased
+## Nov-30-2026: Version 4.12.0
 
+- Phono3py requires phonopy 4.12.0 or later.
+- phono3py is built as a pure Python package with setuptools, and PyPI has one
+  wheel for all platforms. `pip install` no longer builds the C extension, and
+  the environment variable `PHONO3PY_NO_C_EXT` is no longer used. The
+  computationally heavy parts run in phonors, as before, and phonors is now a
+  direct dependency of phono3py. The C extension is needed only for `lang="C"`
+  and `--legacy-backend`. It is built by hand with CMake; see
+  {ref}`install_c_extension`. Without the C extension, these options fall back
+  to the Rust backend. To link LAPACKE, `-DBUILD_WITHOUT_LAPACKE=OFF` is given
+  to CMake instead of the environment variable `BUILD_WITHOUT_LAPACKE=OFF`.
+- New option {ref}`--isotope-two-sided-weights <isotope_two_sided_weights_option>`
+  (`ISOTOPE_TWO_SIDED_WEIGHTS = .TRUE.`). The tetrahedron integration weights of
+  the isotope scattering are the mean of those at the frequency of the mode
+  shifted by -1e-12 and +1e-12 THz, so that they do not depend on the rounding
+  errors of the frequencies at symmetrically equivalent grid points. It has no
+  effect with `--sigma`. It is off by default in v4, and it will be on by
+  default in v5.0.
+- New option {ref}`--v5 <v5_option>` (`V5 = .TRUE.`). It turns on
+  `--exclude-gamma-acoustic`, `--average-degenerate-weights` and
+  `--isotope-two-sided-weights` unless they are given explicitly. These options
+  will be on by default in v5.0.
 - The experimental inter-band transport variant `smm19` (`--tt smm19`) is
-  removed, together with
-  `phono3py.phonon.heat_capacity_matrix.mode_cv_matrix_smm19`. Its results
-  were not those of the Wigner formulation of Simoncelli, Marzari, and Mauri.
-  Use the phono3py-wte plugin (`--tt wte`) for that formulation. See
-  {ref}`wigner_solution`.
+  removed.
 
 ## Nov-21-2026: Version 4.11.0
 
