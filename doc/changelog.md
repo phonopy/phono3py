@@ -2,6 +2,18 @@
 
 # Change Log
 
+## Dec-1-2026: Version 4.13.0
+
+- Phono3py requires phonopy 4.13.0 or later.
+- New symfc option `penalty` of
+  {ref}`--fc-calc-opt <fc_calculator_options_option>`. The least-squares fit
+  of the force constants is solved by ridge regression with this value as the
+  penalty. Its use is not encouraged in general, because the force constants
+  then depend on its value.
+- `Phono3py.produce_fc3` forwards only the options for fc3 (after `|`) of
+  `fc_calculator_options`, as the command line does. Before, symfc ignored
+  options containing `|` given there.
+
 ## Nov-30-2026: Version 4.12.0
 
 - Phono3py requires phonopy 4.12.0 or later.
