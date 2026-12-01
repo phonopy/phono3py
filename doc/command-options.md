@@ -405,6 +405,25 @@ Similarly to `--fc-calc`, `|` can be used to separated those for fc2 and fc3.
 * cutoff : cutoff pair distance beyond that third-order force constants are zero
   (fc3 only).
 * use_mkl : sparse_dot_mkl is employed when it is available.
+* penalty (**New in v4.13**) : The least-squares fit of the force constants is
+  solved by ridge regression with this value as the penalty. Without it, symfc
+  stops with an error when the displacement-force dataset does not determine
+  all the force constants; the remedy is to add supercells with displacements.
+  The use of `penalty` is not encouraged in general, because the force
+  constants then depend on its value, and even a small value can change them
+  much.
+
+fc3 is solved together with fc2 in the supercell for fc3 using the options for
+fc3 (after `|`), so `penalty` given there applies to both. With
+{ref}`--dim-fc2 <dim_fc2_option>`, fc2 in its own supercell is solved
+separately using the options for fc2 (before `|`). For example, with
+`--dim-fc2`,
+
+```bash
+% phono3py --symfc --fc-calc-opt "|penalty = 1e-8" ...
+```
+
+uses the penalty only in the fit of fc3, and fc2 is solved without it.
 
 ### `--symfc` and `--alm`
 

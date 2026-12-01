@@ -281,6 +281,41 @@ def test_use_pypolymlp_mgo(mgo_222rd_444rd: Phono3py):
     assert pytest.approx(63.547, abs=2e-1) == ph3.thermal_conductivity.kappa[0, 0, 0]
 
 
+def _produce_fc3_si_111_symfc(fc_calculator_options: str | None) -> Phono3py:
+    """Return Phono3py of Si 1x1x1 after produce_fc3 by symfc."""
+    ph3 = phono3py.load(
+        cwd.parent / "phono3py_params_Si-111-222.yaml", produce_fc=False, log_level=0
+    )
+    ph3.produce_fc3(fc_calculator="symfc", fc_calculator_options=fc_calculator_options)
+    return ph3
+
+
+@pytest.mark.parametrize("fc_calculator_options", ["cutoff=4|cutoff=3", "|cutoff=3"])
+def test_produce_fc3_symfc_options_with_pipe(fc_calculator_options: str):
+    """Test that produce_fc3 forwards the fc3 part of options separated by "|"."""
+    ph3_ref = _produce_fc3_si_111_symfc("cutoff=3")
+    ph3 = _produce_fc3_si_111_symfc(fc_calculator_options)
+    assert ph3.fc3_cutoff == pytest.approx(3)
+    assert ph3.fc3 is not None
+    assert ph3_ref.fc3 is not None
+    np.testing.assert_allclose(ph3.fc3, ph3_ref.fc3, atol=1e-8)
+
+
+def test_produce_fc3_symfc_penalty():
+    """Test that penalty in fc_calculator_options reaches symfc.
+
+    For this dataset, penalty=1e-6 shrinks the largest element of fc3 from
+    about 32 to about 1, so the factor 0.1 below fails when the penalty is
+    not passed to symfc.
+
+    """
+    ph3_ref = _produce_fc3_si_111_symfc(None)
+    ph3 = _produce_fc3_si_111_symfc("penalty=1e-6")
+    assert ph3.fc3 is not None
+    assert ph3_ref.fc3 is not None
+    assert np.abs(ph3.fc3).max() < 0.1 * np.abs(ph3_ref.fc3).max()
+
+
 @pytest.mark.parametrize("is_compact_fc", [True, False])
 def test_symmetrize_fc_traditional(si_pbesol: Phono3py, is_compact_fc: bool):
     """Test symmetrize_fc3 and symmetrize_fc2 with traditional approach."""
