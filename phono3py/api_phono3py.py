@@ -1656,11 +1656,14 @@ class Phono3py:
             ``"traditional"``, ``"symfc"``, or ``"alm"``. Default is
             ``None`` (equivalent to ``"traditional"``).
         fc_calculator_options : str, optional
-            Options string forwarded to the chosen calculator. Use
-            ``"<fc2_opts>|<fc3_opts>"`` to set separate options for
-            fc2 and fc3; without ``"|"`` the same options apply to
-            both. For example, ``"cutoff=4|cutoff=3"`` sets cutoff 4
-            for fc2 and 3 for fc3.
+            Options string forwarded to the chosen calculator. As for
+            ``--fc-calc-opt`` of the command line, ``"|"`` separates the
+            options for fc2 and fc3, ``"<fc2_opts>|<fc3_opts>"``, and
+            without ``"|"`` the same options apply to both. fc2 and fc3
+            are solved together here, so only ``<fc3_opts>`` is
+            forwarded; for example, ``"cutoff=4|cutoff=3"`` sets cutoff
+            3 for fc3. To compute fc2 with other options, pass them to
+            :meth:`produce_fc2`.
         use_symfc_projector : bool, optional
             **Deprecated and will be removed in v5.0.** Passing any value emits a
             ``DeprecationWarning``. Call
@@ -1690,6 +1693,7 @@ class Phono3py:
                 stacklevel=2,
             )
         fc_solver_name = fc_calculator if fc_calculator is not None else "traditional"
+        fc3_calc_opts = extract_fc2_fc3_calculators_options(fc_calculator_options, 3)
         fc_solver = FC3Solver(
             fc_solver_name,
             self._supercell,
@@ -1698,7 +1702,7 @@ class Phono3py:
             is_compact_fc=is_compact_fc,
             primitive=self._primitive,
             orders=[2, 3],
-            options=fc_calculator_options,
+            options=fc3_calc_opts,
             log_level=self._log_level,
             lang=self._lang,
         )
@@ -1711,9 +1715,6 @@ class Phono3py:
         if fc_calculator == "traditional" or fc_calculator is None:
             # REMOVE-AT-V5
             if symmetrize_fc3r:
-                fc3_calc_opts = extract_fc2_fc3_calculators_options(
-                    fc_calculator_options, 3
-                )
                 if use_symfc_projector and fc_calculator is None:
                     self.symmetrize_fc3(use_symfc_projector=True, options=fc3_calc_opts)
                 else:
