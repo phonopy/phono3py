@@ -118,6 +118,7 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
         return InterBandRTAKappaSolver(
             kappa_settings=ctx.kappa_settings,
             frequencies=frequencies,
+            degenerate_ids=ctx.interaction.phonons.degenerate_ids,
             compute_mode_kappa=compute_interband_mode_kappa,
             log_level=ctx.log_level,
         )
@@ -129,6 +130,7 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
             solver=ctx.collision_matrix_kernel,
             kappa_settings=ctx.kappa_settings,
             frequencies=frequencies,
+            degenerate_ids=ctx.interaction.phonons.degenerate_ids,
             compute_mode_kappa=compute_interband_mode_kappa,
             log_level=ctx.log_level,
         )
