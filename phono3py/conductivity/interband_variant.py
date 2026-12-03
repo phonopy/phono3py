@@ -33,10 +33,6 @@ from phono3py.conductivity.heat_capacity_solvers import (
     HeatCapacityMatrixSolver,
     ModeHeatCapacitySolver,
 )
-from phono3py.conductivity.interband_kappa_formula import (
-    compute_interband_intra_mode_kappa,
-    compute_interband_mode_kappa,
-)
 from phono3py.conductivity.interband_kappa_solvers import (
     InterBandLBTEKappaSolver,
     InterBandRTAKappaSolver,
@@ -127,8 +123,6 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
             kappa_settings=ctx.kappa_settings,
             frequencies=frequencies,
             degenerate_ids=ctx.interaction.phonons.degenerate_ids,
-            compute_mode_kappa=compute_interband_mode_kappa,
-            compute_intra_mode_kappa=compute_interband_intra_mode_kappa,
             log_level=ctx.log_level,
         )
 
@@ -140,7 +134,6 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
             kappa_settings=ctx.kappa_settings,
             frequencies=frequencies,
             degenerate_ids=ctx.interaction.phonons.degenerate_ids,
-            compute_mode_kappa=compute_interband_mode_kappa,
             log_level=ctx.log_level,
         )
 
