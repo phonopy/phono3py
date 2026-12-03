@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Change Log &#8212; Phono3py v.4.10.0</title>
+    <title>Change Log &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -52,7 +52,7 @@
     <link rel="prev" title="Migrating toward phono3py v5" href="migration-v5.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -177,7 +177,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -378,6 +378,9 @@
             </div>
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-1-2026-version-4-13-0">Dec-1-2026: Version 4.13.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-30-2026-version-4-12-0">Nov-30-2026: Version 4.12.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-21-2026-version-4-11-0">Nov-21-2026: Version 4.11.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-6-2026-version-4-10-0">Nov-6-2026: Version 4.10.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-6-2026-version-4-9-0">Nov-6-2026: Version 4.9.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#oct-5-2026-version-4-8-2">Oct-5-2026: Version 4.8.2</a></li>
@@ -456,7 +459,7 @@
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mar-20-2024-version-2-10-0">Mar-20-2024: Version 2.10.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feb-2-2024-version-2-9-2">Feb-2-2024: Version 2.9.2</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-26-2023-version-2-9-1">Dec-26-2023: Version 2.9.1</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-25-2023-version-2-9-0">Dec-25-2023: Version 2.9.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changelog-v290">Dec-25-2023: Version 2.9.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-4-2023-version-2-8-0">Dec-4-2023: Version 2.8.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#jul-3-2023-version-2-7-0">Jul-3-2023: Version 2.7.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#apr-3-2023-version-2-6-0">Apr-3-2023: Version 2.6.0</a></li>
@@ -526,8 +529,74 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="change-log">
-<span id="changelog"></span><h1>Change Log<a class="headerlink" href="#change-log" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="changelog">
+<span id="change-log"></span><h1>Change Log<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<section id="dec-1-2026-version-4-13-0">
+<h2>Dec-1-2026: Version 4.13.0<a class="headerlink" href="#dec-1-2026-version-4-13-0" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Phono3py requires phonopy 4.13.0 or later.</p></li>
+<li><p>New symfc option <code class="docutils literal notranslate"><span class="pre">penalty</span></code> of
+<a class="reference internal" href="command-options.html#fc-calculator-options-option"><span class="std std-ref">–fc-calc-opt</span></a>. The least-squares fit
+of the force constants is solved by ridge regression with this value as the
+penalty. Its use is not encouraged in general, because the force constants
+then depend on its value.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Phono3py.produce_fc3</span></code> forwards only the options for fc3 (after <code class="docutils literal notranslate"><span class="pre">|</span></code>) of
+<code class="docutils literal notranslate"><span class="pre">fc_calculator_options</span></code>, as the command line does. Before, symfc ignored
+options containing <code class="docutils literal notranslate"><span class="pre">|</span></code> given there.</p></li>
+</ul>
+</section>
+<section id="nov-30-2026-version-4-12-0">
+<h2>Nov-30-2026: Version 4.12.0<a class="headerlink" href="#nov-30-2026-version-4-12-0" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Phono3py requires phonopy 4.12.0 or later.</p></li>
+<li><p>phono3py is built as a pure Python package with setuptools, and PyPI has one
+wheel for all platforms. <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> no longer builds the C extension, and
+the environment variable <code class="docutils literal notranslate"><span class="pre">PHONO3PY_NO_C_EXT</span></code> is no longer used. The
+computationally heavy parts run in phonors, as before, and phonors is now a
+direct dependency of phono3py. The C extension is needed only for <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code>
+and <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code>. It is built by hand with CMake; see
+<a class="reference internal" href="install.html#install-c-extension"><span class="std std-ref">Building the C extension</span></a>. Without the C extension, these options fall back
+to the Rust backend. To link LAPACKE, <code class="docutils literal notranslate"><span class="pre">-DBUILD_WITHOUT_LAPACKE=OFF</span></code> is given
+to CMake instead of the environment variable <code class="docutils literal notranslate"><span class="pre">BUILD_WITHOUT_LAPACKE=OFF</span></code>.</p></li>
+<li><p>New option <a class="reference internal" href="command-options.html#isotope-two-sided-weights-option"><span class="std std-ref">–isotope-two-sided-weights</span></a>
+(<code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>). The tetrahedron integration weights of
+the isotope scattering are the mean of those at the frequency of the mode
+shifted by -1e-12 and +1e-12 THz, so that they do not depend on the rounding
+errors of the frequencies at symmetrically equivalent grid points. It has no
+effect with <code class="docutils literal notranslate"><span class="pre">--sigma</span></code>. It is off by default in v4, and it will be on by
+default in v5.0.</p></li>
+<li><p>New option <a class="reference internal" href="command-options.html#v5-option"><span class="std std-ref">–v5</span></a> (<code class="docutils literal notranslate"><span class="pre">V5</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>). It turns on
+<code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code>, <code class="docutils literal notranslate"><span class="pre">--average-degenerate-weights</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--isotope-two-sided-weights</span></code> unless they are given explicitly. These options
+will be on by default in v5.0.</p></li>
+<li><p>The experimental inter-band transport variant <code class="docutils literal notranslate"><span class="pre">smm19</span></code> (<code class="docutils literal notranslate"><span class="pre">--tt</span> <span class="pre">smm19</span></code>) is
+removed.</p></li>
+</ul>
+</section>
+<section id="nov-21-2026-version-4-11-0">
+<h2>Nov-21-2026: Version 4.11.0<a class="headerlink" href="#nov-21-2026-version-4-11-0" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Phono3py requires phonopy 4.11.0 or later.</p></li>
+<li><p>Bug fix: With <a class="reference internal" href="command-options.html#gp-option"><span class="std std-ref">–gp</span></a> and <code class="docutils literal notranslate"><span class="pre">--write-collision</span></code>, the collisions
+at all irreducible grid points were computed, and every collision file had
+those of the first grid point. Only the specified grid points are computed
+now, and the thermal conductivity is not computed. A grid point that is not
+irreducible is rejected.</p></li>
+<li><p>Bug fix: Boundary scattering (<a class="reference internal" href="command-options.html#boundary-mfp-option"><span class="std std-ref">–bmfp</span></a>) was not
+included in the inter-band thermal conductivity with the direct solution.</p></li>
+<li><p>Bug fix: With the direct solution and an inter-band variant, <code class="docutils literal notranslate"><span class="pre">kappa</span></code> of
+<code class="docutils literal notranslate"><span class="pre">Phono3py.thermal_conductivity</span></code> was the intra-band part only. It is now the
+sum of the intra-band and inter-band parts, as with RTA.</p></li>
+<li><p>Bug fix: Without <code class="docutils literal notranslate"><span class="pre">--average-degenerate-weights</span></code>, the isotope scattering rates
+differed among degenerate bands with the tetrahedron method. They are averaged
+over degenerate bands now.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">phono3py.phonon.velocity_matrix</span></code> is removed. <code class="docutils literal notranslate"><span class="pre">VelocityMatrix</span></code> is in
+<code class="docutils literal notranslate"><span class="pre">phonopy.phonon.velocity_matrix</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">read_collision_from_hdf5</span></code> is deprecated and will be removed in v5.0.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">extra</span></code> of <code class="docutils literal notranslate"><span class="pre">VelocityResult</span></code>, <code class="docutils literal notranslate"><span class="pre">HeatCapacityResult</span></code>, <code class="docutils literal notranslate"><span class="pre">ScatteringResult</span></code> and
+<code class="docutils literal notranslate"><span class="pre">GridPointAggregates</span></code> is deprecated and will be removed in v5.0.</p></li>
+</ul>
+</section>
 <section id="nov-6-2026-version-4-10-0">
 <h2>Nov-6-2026: Version 4.10.0<a class="headerlink" href="#nov-6-2026-version-4-10-0" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -1153,8 +1222,8 @@ when instantiating it, and similarly for <code class="docutils literal notransla
 <li><p>Release to build conda-forge package.</p></li>
 </ul>
 </section>
-<section id="dec-25-2023-version-2-9-0">
-<span id="changelog-v290"></span><h2>Dec-25-2023: Version 2.9.0<a class="headerlink" href="#dec-25-2023-version-2-9-0" title="Link to this heading">#</a></h2>
+<section id="changelog-v290">
+<span id="dec-25-2023-version-2-9-0"></span><h2>Dec-25-2023: Version 2.9.0<a class="headerlink" href="#changelog-v290" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p>Pre-release of version 3.0.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--v3</span></code> option enables phono3py version 3 behavior. In phono3py-v3, it is
@@ -1768,6 +1837,9 @@ a mesh number is an even number, it is more carefully treated.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-1-2026-version-4-13-0">Dec-1-2026: Version 4.13.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-30-2026-version-4-12-0">Nov-30-2026: Version 4.12.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-21-2026-version-4-11-0">Nov-21-2026: Version 4.11.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-6-2026-version-4-10-0">Nov-6-2026: Version 4.10.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-6-2026-version-4-9-0">Nov-6-2026: Version 4.9.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#oct-5-2026-version-4-8-2">Oct-5-2026: Version 4.8.2</a></li>
@@ -1846,7 +1918,7 @@ a mesh number is an even number, it is more carefully treated.</p></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#mar-20-2024-version-2-10-0">Mar-20-2024: Version 2.10.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#feb-2-2024-version-2-9-2">Feb-2-2024: Version 2.9.2</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-26-2023-version-2-9-1">Dec-26-2023: Version 2.9.1</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-25-2023-version-2-9-0">Dec-25-2023: Version 2.9.0</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changelog-v290">Dec-25-2023: Version 2.9.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-4-2023-version-2-8-0">Dec-4-2023: Version 2.8.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#jul-3-2023-version-2-7-0">Jul-3-2023: Version 2.7.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#apr-3-2023-version-2-6-0">Apr-3-2023: Version 2.6.0</a></li>

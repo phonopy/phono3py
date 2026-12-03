@@ -405,6 +405,25 @@ Similarly to `--fc-calc`, `|` can be used to separated those for fc2 and fc3.
 * cutoff : cutoff pair distance beyond that third-order force constants are zero
   (fc3 only).
 * use_mkl : sparse_dot_mkl is employed when it is available.
+* penalty (**New in v4.13**) : The least-squares fit of the force constants is
+  solved by ridge regression with this value as the penalty. Without it, symfc
+  stops with an error when the displacement-force dataset does not determine
+  all the force constants; the remedy is to add supercells with displacements.
+  The use of `penalty` is not encouraged in general, because the force
+  constants then depend on its value, and even a small value can change them
+  much.
+
+fc3 is solved together with fc2 in the supercell for fc3 using the options for
+fc3 (after `|`), so `penalty` given there applies to both. With
+{ref}`--dim-fc2 <dim_fc2_option>`, fc2 in its own supercell is solved
+separately using the options for fc2 (before `|`). For example, with
+`--dim-fc2`,
+
+```bash
+% phono3py --symfc --fc-calc-opt "|penalty = 1e-8" ...
+```
+
+uses the penalty only in the fit of fc3, and fc2 is solved without it.
 
 ### `--symfc` and `--alm`
 
@@ -693,8 +712,9 @@ The isotope scattering rate is a sum over the modes at $\mathbf{q}'$ of the
 overlap of the eigenvectors multiplied by an integration weight, and has the
 same dependence. With this option, the integration weights are averaged over
 each set of degenerate modes at $\mathbf{q}'$ and over each set of degenerate
-modes at the phonon mode of interest. The isotope scattering rates of the
-degenerate modes at the latter are averaged as well.
+modes at the phonon mode of interest. The isotope scattering rates of
+degenerate modes are averaged with and without this option, as the imaginary
+parts of the self energy are.
 
 The averaged weights are used for the imaginary part of the self energy, the
 isotope scattering and the thermal conductivity. The joint density of states
@@ -710,6 +730,61 @@ are left out depends on the eigenvectors.
 The option is recommended for new calculations. It is off by default, and
 `--no-average-degenerate-weights` turns it off explicitly. It will be on by
 default in v5.0, see {ref}`migration_v5`.
+
+(isotope_two_sided_weights_option)=
+
+### `--isotope-two-sided-weights` (`ISOTOPE_TWO_SIDED_WEIGHTS = .TRUE.`)
+
+The isotope scattering rate of a phonon mode at $\mathbf{q}$ is calculated with
+the integration weights of the tetrahedron method at the frequency of that mode.
+The vertices of the tetrahedra include $\mathbf{q}$ itself and the grid points
+that are symmetrically equivalent to $\mathbf{q}$. At these vertices, the
+frequencies of the same band are equal to the frequency of the mode in theory.
+
+In a calculation, the phonons at each grid point are solved separately, and
+these frequencies differ by rounding errors of about $10^{-14}$ THz. The
+frequency of the mode can then be slightly below some of these vertex
+frequencies and slightly above others. The tetrahedron method uses different
+formulas below and above a vertex frequency, so the integration weights of some
+modes depend on the rounding errors. The isotope scattering rates of these modes
+can therefore differ between computers.
+
+With this option, the integration weights are calculated at the frequency of
+the mode shifted by $-10^{-12}$ THz and by $+10^{-12}$ THz, and their average is
+used. The shift is much larger than the rounding errors, so the shifted
+frequencies are below and above all these vertex frequencies. The integration
+weights then do not depend on the rounding errors. In a test with Si and a
+$9\times 9\times 9$ mesh, this option changed the lattice thermal conductivity
+with isotope scattering from 97.08 to 96.99 W/m-K.
+
+The option is used only for the isotope scattering, and it has no effect with
+`--sigma`. The option is recommended for new calculations with isotope
+scattering. It is off by default, and `--no-isotope-two-sided-weights` turns it
+off explicitly. It will be on by default in v5.0, see {ref}`migration_v5`.
+
+(v5_option)=
+
+### `--v5` (`V5 = .TRUE.`)
+
+Some options are off by default in v4.x and will be on by default in v5.0. The
+option `--v5` turns on all of them:
+
+- {ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`
+- {ref}`--average-degenerate-weights <average_degenerate_weights_option>`
+- {ref}`--isotope-two-sided-weights <isotope_two_sided_weights_option>`
+
+```bash
+% phono3py --mesh 19 19 19 --br --isotope --v5
+```
+
+An option in this list that is given explicitly takes priority over `--v5`. For
+example, `--v5 --no-average-degenerate-weights` turns on the other options in
+the list and turns off the averaging over degenerate modes. In a configuration
+file, `V5 = .TRUE.` works in the same way, and a tag such as
+`AVERAGE_DEGENERATE_WEIGHTS = .FALSE.` in the same file takes priority over it.
+
+The Python API has no option that corresponds to `--v5`. From Python, pass each
+option, see {ref}`migration_v5`.
 
 (sigma_option)=
 
@@ -790,10 +865,18 @@ equivalent to that of `--br`. More detail is documented at
 Select the transport formulation used to evaluate the inter-band
 contributions to the thermal conductivity. This option is combined with `--br`
 (RTA) or `--lbte` (direct solution). Without `--tt`, the standard particle-like
-formulation is used. The built-in variants `njc23`, `ibdb19`, and `smm19` are
+formulation is used. The built-in variants `njc23` and `ibdb19` are
 experimental.
 `wte` invokes the external phono3py-wte plugin. More detail is documented at
 {ref}`inter_band_transport`.
+
+### `--degenerate-intraband` (`DEGENERATE_INTRABAND`)
+
+Experimental. Select how the intra-band part of the thermal conductivity is
+formed at sets of degenerate bands, with `--br` and `--tt njc23` or `--tt
+ibdb19`. The choices are `n0` (default), `direction-mean` and `intra-set`. The
+total thermal conductivity is the same for every choice. More detail is
+documented at {ref}`degenerate_intraband`.
 
 ## Scattering
 

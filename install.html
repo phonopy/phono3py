@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Installation &#8212; Phono3py v.4.10.0</title>
+    <title>Installation &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -51,7 +51,7 @@
     <link rel="prev" title="Welcome to phono3py" href="index.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -176,7 +176,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -378,12 +378,13 @@
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-using-conda">Installation using conda</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-from-source-code">Installation from source code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-from-source-code">Installation from source code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-instruction-of-latest-development-version-of-phono3py">Installation instruction of latest development version of phono3py</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-c-extension">Building the C extension</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dependent-libraries">Dependent libraries</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#lapacke-deprecated-legacy-c-extension-backend-only">LAPACKE (deprecated, legacy C-extension backend only)</a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#building-with-linking-lapacke">Building with linking LAPACKE</a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#openblas-provided-by-conda">OpenBLAS provided by conda</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-lapacke">LAPACKE (deprecated, legacy C-extension backend only)</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#install-with-lapacke">Building with linking LAPACKE</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#install-an-example">OpenBLAS provided by conda</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#netlib-lapacke-provided-by-ubuntu-package-manager-with-single-thread-blas">Netlib LAPACKE provided by Ubuntu package manager (with single-thread BLAS)</a></li>
 </ul>
 </li>
@@ -402,8 +403,8 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="installation">
-<span id="install"></span><h1>Installation<a class="headerlink" href="#installation" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="install">
+<span id="installation"></span><h1>Installation<a class="headerlink" href="#install" title="Link to this heading">#</a></h1>
 <p>The detailed installation processes for different environments are described
 below. The easiest installation with a good computation performance is achieved
 by using the phono3py conda package. Installation of phonopy before the
@@ -425,18 +426,15 @@ These packages are made by Jan Janssen. The installation is simply done by:</p>
 </div>
 <p>All dependent packages should be installed.</p>
 </section>
-<section id="installation-from-source-code">
-<span id="install-from-source-code"></span><h2>Installation from source code<a class="headerlink" href="#installation-from-source-code" title="Link to this heading">#</a></h2>
-<p>When installing phono3py from the source code, cmake is required before running
-<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code>. A C/C++ compiler is required only when the legacy C extension is
-also built (i.e. without <code class="docutils literal notranslate"><span class="pre">PHONO3PY_NO_C_EXT=1</span></code>).</p>
+<section id="install-from-source-code">
+<span id="installation-from-source-code"></span><h2>Installation from source code<a class="headerlink" href="#install-from-source-code" title="Link to this heading">#</a></h2>
+<p>phono3py can be installed from the source code with <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code>, for example
+to use the development version on GitHub. phono3py is a pure Python package,
+and it is built with setuptools. No C/C++ compiler is needed.</p>
 <p>The package version is derived from git tags by <code class="docutils literal notranslate"><span class="pre">setuptools_scm</span></code> (written to
 <code class="docutils literal notranslate"><span class="pre">phono3py/_version.py</span></code>). Building from source therefore requires a git checkout
 that includes tags. Building from an archive without git metadata (e.g. a
 downloaded zip) may fail to determine the version.</p>
-<p>These may be installed by the package manager of OS (e.g. <code class="docutils literal notranslate"><span class="pre">apt</span></code>) or conda
-environment. Automatic search of required libraries and flags that are already
-on the system is performed by cmake.</p>
 </section>
 <section id="installation-instruction-of-latest-development-version-of-phono3py">
 <h2>Installation instruction of latest development version of phono3py<a class="headerlink" href="#installation-instruction-of-latest-development-version-of-phono3py" title="Link to this heading">#</a></h2>
@@ -468,46 +466,93 @@ virtual environment.</p>
 </div>
 </li>
 <li><p>Install necessary conda packages for phono3py</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy<span class="w"> </span>h5py<span class="w"> </span>pyyaml<span class="w"> </span>matplotlib-base<span class="w"> </span>cmake<span class="w"> </span>spglib<span class="w"> </span>phonors
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>scipy<span class="w"> </span>h5py<span class="w"> </span>pyyaml<span class="w"> </span>matplotlib-base<span class="w"> </span>spglib<span class="w"> </span>phonors
 </pre></div>
 </div>
 <p>Here <code class="docutils literal notranslate"><span class="pre">phonors</span></code> is the Rust backend, installed as a pre-built binary from
 conda; usually this is all that is needed. Only when a development version of
 <code class="docutils literal notranslate"><span class="pre">phonors</span></code> is required is it necessary to build <code class="docutils literal notranslate"><span class="pre">phonors</span></code> from source; see
 <a class="reference internal" href="rust-backend.html#rust-backend"><span class="std std-ref">Rust backend</span></a>.</p>
-<p>The above packages are enough for the default build below, which skips the C
-extension. To also build the legacy C extension, additionally install C/C++
-compilers:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>c-compiler<span class="w"> </span>cxx-compiler
-</pre></div>
-</div>
 <p>The latest phonopy and phono3py are obtained from github, and they are
-compiled and installed by:</p>
+installed by:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>mkdir<span class="w"> </span>dev
 %<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>dev
 %<span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/phonopy/phonopy.git
 %<span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/phonopy/phono3py.git
 %<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>phonopy
-%<span class="w"> </span><span class="nv">PHONOPY_NO_C_EXT</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>-vvv
+%<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>-vvv
 %<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>../phono3py
-%<span class="w"> </span><span class="nv">PHONO3PY_NO_C_EXT</span><span class="o">=</span><span class="m">1</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>-vvv
+%<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>-vvv
 </pre></div>
 </div>
-<p>Both phonopy and phono3py default to the Rust backend provided by
-<code class="docutils literal notranslate"><span class="pre">phonors</span></code>, which is installed automatically as a runtime dependency, so the
-C extension is not required. Setting <code class="docutils literal notranslate"><span class="pre">PHONOPY_NO_C_EXT=1</span></code> /
-<code class="docutils literal notranslate"><span class="pre">PHONO3PY_NO_C_EXT=1</span></code> makes each <code class="docutils literal notranslate"><span class="pre">CMakeLists.txt</span></code> return early and skips
-building the C extensions (<code class="docutils literal notranslate"><span class="pre">phonopy._phonopy</span></code> / <code class="docutils literal notranslate"><span class="pre">phonopy._recgrid</span></code> and
-<code class="docutils literal notranslate"><span class="pre">phono3py._phono3py</span></code> / <code class="docutils literal notranslate"><span class="pre">phono3py._phononcalc</span></code>); no C/C++ compiler is needed
-in this case. To also build the legacy C extensions, run <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">-e</span> <span class="pre">.</span> <span class="pre">-vvv</span></code> without these env vars. See <a class="reference internal" href="rust-backend.html#rust-backend-no-c-ext"><span class="std std-ref">Building phono3py without the C extension</span></a> for more
-details.</p>
+<p>The computationally heavy parts of phono3py run in <code class="docutils literal notranslate"><span class="pre">phonors</span></code>, the Rust
+backend. <code class="docutils literal notranslate"><span class="pre">phonors</span></code> is a required dependency, and <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> installs it
+automatically. <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> does not build the C extension of phono3py.
+The C extension is needed only to use the legacy backend (<code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code> in the
+Python API or <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> on the command line). How to build it is
+described in <a class="reference internal" href="#install-c-extension"><span class="std std-ref">Building the C extension</span></a>. See <a class="reference internal" href="rust-backend.html#rust-backend"><span class="std std-ref">Rust backend</span></a> for the
+backends.</p>
 </li>
 </ol>
 </section>
+<section id="install-c-extension">
+<span id="building-the-c-extension"></span><h2>Building the C extension<a class="headerlink" href="#install-c-extension" title="Link to this heading">#</a></h2>
+<p>The C extension of phono3py consists of the modules <code class="docutils literal notranslate"><span class="pre">phono3py._phono3py</span></code> and
+<code class="docutils literal notranslate"><span class="pre">phono3py._phononcalc</span></code>. It is the legacy backend, and phono3py uses it only
+when <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> is given. Without the C extension, these
+options fall back to the Rust backend, and phono3py prints a message once.</p>
+<p>The C extension is built by hand with CMake. phono3py’s tests on GitHub Actions
+build it with the same commands.</p>
+<ol class="arabic">
+<li><p>Install a C/C++ compiler, CMake (3.20 or later) and nanobind (earlier than
+2.10.0). With conda, they are installed by</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>c-compiler<span class="w"> </span>cxx-compiler<span class="w"> </span>cmake<span class="w"> </span><span class="s2">"nanobind&lt;2.10"</span>
+</pre></div>
+</div>
+</li>
+<li><p>Get the source code from github, and install phono3py as an editable
+install:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/phonopy/phono3py.git
+%<span class="w"> </span><span class="nb">cd</span><span class="w"> </span>phono3py
+%<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>-vvv
+</pre></div>
+</div>
+<p>The next step places the C extension in the <code class="docutils literal notranslate"><span class="pre">phono3py</span></code> directory of the
+source code. An editable install loads phono3py from this directory, so the
+C extension is found there. A normal install (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">.</span></code>) copies the
+files of phono3py to <code class="docutils literal notranslate"><span class="pre">site-packages</span></code> when it is run. A C extension placed in
+the source code after that is not found.</p>
+</li>
+<li><p>Build the C extension, and place it in the <code class="docutils literal notranslate"><span class="pre">phono3py</span></code> directory:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>cmake<span class="w"> </span>-S<span class="w"> </span>.<span class="w"> </span>-B<span class="w"> </span>build/cmake<span class="w"> </span>-DPython_EXECUTABLE<span class="o">=</span><span class="k">$(</span>which<span class="w"> </span>python<span class="k">)</span>
+%<span class="w"> </span>cmake<span class="w"> </span>--build<span class="w"> </span>build/cmake
+%<span class="w"> </span>cmake<span class="w"> </span>--install<span class="w"> </span>build/cmake<span class="w"> </span>--prefix<span class="w"> </span>.
+</pre></div>
+</div>
+<p>The first command configures the build in <code class="docutils literal notranslate"><span class="pre">build/cmake</span></code>, and the second
+command compiles the C extension there. The third command copies the two
+modules to the <code class="docutils literal notranslate"><span class="pre">phono3py</span></code> directory, for example as
+<code class="docutils literal notranslate"><span class="pre">phono3py/_phono3py.abi3.so</span></code> and <code class="docutils literal notranslate"><span class="pre">phono3py/_phononcalc.abi3.so</span></code> on Linux and
+macOS.</p>
+<p>OpenMP is used when CMake finds it. To build the C extension without OpenMP,
+add <code class="docutils literal notranslate"><span class="pre">-DPHONO3PY_USE_OMP=OFF</span></code> to the first command. To link LAPACKE, see
+<a class="reference internal" href="#install-with-lapacke"><span class="std std-ref">Building with linking LAPACKE</span></a>.</p>
+</li>
+<li><p>Check that the C extension is loaded:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import phono3py._phono3py, phono3py._phononcalc"</span>
+</pre></div>
+</div>
+<p>This command prints nothing when the C extension is found. It prints
+<code class="docutils literal notranslate"><span class="pre">ModuleNotFoundError</span></code> when the C extension is not found.</p>
+</li>
+</ol>
+<p>When the C source code in <code class="docutils literal notranslate"><span class="pre">c/</span></code> is changed, for example by <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">pull</span></code>, run step
+3 again.</p>
+</section>
 <section id="dependent-libraries">
 <h2>Dependent libraries<a class="headerlink" href="#dependent-libraries" title="Link to this heading">#</a></h2>
-<section id="lapacke-deprecated-legacy-c-extension-backend-only">
-<span id="install-lapacke"></span><h3>LAPACKE (deprecated, legacy C-extension backend only)<a class="headerlink" href="#lapacke-deprecated-legacy-c-extension-backend-only" title="Link to this heading">#</a></h3>
+<section id="install-lapacke">
+<span id="lapacke-deprecated-legacy-c-extension-backend-only"></span><h3>LAPACKE (deprecated, legacy C-extension backend only)<a class="headerlink" href="#install-lapacke" title="Link to this heading">#</a></h3>
 <div class="deprecated">
 <p><span class="versionmodified deprecated">Deprecated since version v4: </span>The LAPACKE-linked C build is only useful when running with the legacy
 C-extension backend (<code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> / <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code>). The default Rust
@@ -520,8 +565,8 @@ solvers are also deprecated; the default <code class="docutils literal notransla
 LAPACK<em>E</em> is the C-wrapper of LAPACK and LAPACK relies on BLAS. Both
 single-thread or multithread BLAS can be used in phono3py. In the following,
 multiple different ways of installation of LAPACKE are explained.</p>
-<section id="building-with-linking-lapacke">
-<span id="install-with-lapacke"></span><h4>Building with linking LAPACKE<a class="headerlink" href="#building-with-linking-lapacke" title="Link to this heading">#</a></h4>
+<section id="install-with-lapacke">
+<span id="building-with-linking-lapacke"></span><h4>Building with linking LAPACKE<a class="headerlink" href="#install-with-lapacke" title="Link to this heading">#</a></h4>
 <p>Phono3py can operate without linking to LAPACKE, which is the default
 compilation setting. However, it is also possible to compile Phono3py with
 LAPACKE support. When compiled this way, the diagonalization of the dynamical
@@ -529,14 +574,17 @@ matrix is handled by LAPACK routines within the C code of Phono3py.
 Additionally, LAPACK is used for the diagonalization of the collision matrix
 in the direct solution. The LAPACKE-using code paths are only reachable via
 the legacy C-extension backend (<code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> / <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code>).</p>
-<p>To compile phono3py with linking LAPACKE in C, use the following command:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">%</span> <span class="n">BUILD_WITHOUT_LAPACKE</span><span class="o">=</span><span class="n">OFF</span> <span class="n">pip</span> <span class="n">install</span> <span class="o">-</span><span class="n">e</span> <span class="o">.</span> <span class="o">-</span><span class="n">vvv</span>
+<p>To compile phono3py with linking LAPACKE in C, add
+<code class="docutils literal notranslate"><span class="pre">-DBUILD_WITHOUT_LAPACKE=OFF</span></code> to the first command of step 3 in
+<a class="reference internal" href="#install-c-extension"><span class="std std-ref">Building the C extension</span></a>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>% cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python) -DBUILD_WITHOUT_LAPACKE=OFF
 </pre></div>
 </div>
-<p>For this, BLAS and LAPACKE libraries are required.</p>
+<p>For this, BLAS and LAPACKE libraries are required. In a conda environment,
+CMake searches them in <code class="docutils literal notranslate"><span class="pre">$CONDA_PREFIX</span></code>.</p>
 </section>
-<section id="openblas-provided-by-conda">
-<span id="install-an-example"></span><h4>OpenBLAS provided by conda<a class="headerlink" href="#openblas-provided-by-conda" title="Link to this heading">#</a></h4>
+<section id="install-an-example">
+<span id="openblas-provided-by-conda"></span><h4>OpenBLAS provided by conda<a class="headerlink" href="#install-an-example" title="Link to this heading">#</a></h4>
 <p>The installation of LAPACKE is easy by conda. It is:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>conda<span class="w"> </span>install<span class="w"> </span>-c<span class="w"> </span>conda-forge<span class="w"> </span>openblas
 </pre></div>
@@ -637,12 +685,13 @@ multithreadings are unnecessary to be deactivated. -->
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-using-conda">Installation using conda</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-from-source-code">Installation from source code</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-from-source-code">Installation from source code</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#installation-instruction-of-latest-development-version-of-phono3py">Installation instruction of latest development version of phono3py</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#install-c-extension">Building the C extension</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dependent-libraries">Dependent libraries</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#lapacke-deprecated-legacy-c-extension-backend-only">LAPACKE (deprecated, legacy C-extension backend only)</a><ul class="nav section-nav flex-column">
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#building-with-linking-lapacke">Building with linking LAPACKE</a></li>
-<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#openblas-provided-by-conda">OpenBLAS provided by conda</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#install-lapacke">LAPACKE (deprecated, legacy C-extension backend only)</a><ul class="nav section-nav flex-column">
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#install-with-lapacke">Building with linking LAPACKE</a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#install-an-example">OpenBLAS provided by conda</a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#netlib-lapacke-provided-by-ubuntu-package-manager-with-single-thread-blas">Netlib LAPACKE provided by Ubuntu package manager (with single-thread BLAS)</a></li>
 </ul>
 </li>

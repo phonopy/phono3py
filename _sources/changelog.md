@@ -2,6 +2,66 @@
 
 # Change Log
 
+## Dec-1-2026: Version 4.13.0
+
+- Phono3py requires phonopy 4.13.0 or later.
+- New symfc option `penalty` of
+  {ref}`--fc-calc-opt <fc_calculator_options_option>`. The least-squares fit
+  of the force constants is solved by ridge regression with this value as the
+  penalty. Its use is not encouraged in general, because the force constants
+  then depend on its value.
+- `Phono3py.produce_fc3` forwards only the options for fc3 (after `|`) of
+  `fc_calculator_options`, as the command line does. Before, symfc ignored
+  options containing `|` given there.
+
+## Nov-30-2026: Version 4.12.0
+
+- Phono3py requires phonopy 4.12.0 or later.
+- phono3py is built as a pure Python package with setuptools, and PyPI has one
+  wheel for all platforms. `pip install` no longer builds the C extension, and
+  the environment variable `PHONO3PY_NO_C_EXT` is no longer used. The
+  computationally heavy parts run in phonors, as before, and phonors is now a
+  direct dependency of phono3py. The C extension is needed only for `lang="C"`
+  and `--legacy-backend`. It is built by hand with CMake; see
+  {ref}`install_c_extension`. Without the C extension, these options fall back
+  to the Rust backend. To link LAPACKE, `-DBUILD_WITHOUT_LAPACKE=OFF` is given
+  to CMake instead of the environment variable `BUILD_WITHOUT_LAPACKE=OFF`.
+- New option {ref}`--isotope-two-sided-weights <isotope_two_sided_weights_option>`
+  (`ISOTOPE_TWO_SIDED_WEIGHTS = .TRUE.`). The tetrahedron integration weights of
+  the isotope scattering are the mean of those at the frequency of the mode
+  shifted by -1e-12 and +1e-12 THz, so that they do not depend on the rounding
+  errors of the frequencies at symmetrically equivalent grid points. It has no
+  effect with `--sigma`. It is off by default in v4, and it will be on by
+  default in v5.0.
+- New option {ref}`--v5 <v5_option>` (`V5 = .TRUE.`). It turns on
+  `--exclude-gamma-acoustic`, `--average-degenerate-weights` and
+  `--isotope-two-sided-weights` unless they are given explicitly. These options
+  will be on by default in v5.0.
+- The experimental inter-band transport variant `smm19` (`--tt smm19`) is
+  removed.
+
+## Nov-21-2026: Version 4.11.0
+
+- Phono3py requires phonopy 4.11.0 or later.
+- Bug fix: With {ref}`--gp <gp_option>` and `--write-collision`, the collisions
+  at all irreducible grid points were computed, and every collision file had
+  those of the first grid point. Only the specified grid points are computed
+  now, and the thermal conductivity is not computed. A grid point that is not
+  irreducible is rejected.
+- Bug fix: Boundary scattering ({ref}`--bmfp <boundary_mfp_option>`) was not
+  included in the inter-band thermal conductivity with the direct solution.
+- Bug fix: With the direct solution and an inter-band variant, `kappa` of
+  `Phono3py.thermal_conductivity` was the intra-band part only. It is now the
+  sum of the intra-band and inter-band parts, as with RTA.
+- Bug fix: Without `--average-degenerate-weights`, the isotope scattering rates
+  differed among degenerate bands with the tetrahedron method. They are averaged
+  over degenerate bands now.
+- `phono3py.phonon.velocity_matrix` is removed. `VelocityMatrix` is in
+  `phonopy.phonon.velocity_matrix`.
+- `read_collision_from_hdf5` is deprecated and will be removed in v5.0.
+- `extra` of `VelocityResult`, `HeatCapacityResult`, `ScatteringResult` and
+  `GridPointAggregates` is deprecated and will be removed in v5.0.
+
 ## Nov-6-2026: Version 4.10.0
 
 - Phono3py requires phonopy 4.10.0 or later.

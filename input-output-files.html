@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Input / Output files &#8212; Phono3py v.4.10.0</title>
+    <title>Input / Output files &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -53,7 +53,7 @@
     <link rel="prev" title="Command options / Setting tags" href="command-options.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -178,7 +178,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -381,18 +381,18 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py-disp-yaml"><code class="docutils literal notranslate"><span class="pre">phono3py_disp.yaml</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py-params-yaml"><code class="docutils literal notranslate"><span class="pre">phono3py_params.yaml</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forces-fc3"><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-forces-fc3"><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forces-fc2"><code class="docutils literal notranslate"><span class="pre">FORCES_FC2</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fc3-hdf5"><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fc2-hdf5"><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa-hdf5"><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-fc3-hdf5"><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-fc2-hdf5"><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5"><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mesh"><code class="docutils literal notranslate"><span class="pre">mesh</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#frequency"><code class="docutils literal notranslate"><span class="pre">frequency</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-isotope"><code class="docutils literal notranslate"><span class="pre">gamma_isotope</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#group-velocity"><code class="docutils literal notranslate"><span class="pre">group_velocity</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#heat-capacity"><code class="docutils literal notranslate"><span class="pre">heat_capacity</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa"><code class="docutils literal notranslate"><span class="pre">kappa</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-kappa"><code class="docutils literal notranslate"><span class="pre">kappa</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mode-kappa"><code class="docutils literal notranslate"><span class="pre">mode-kappa</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gv-by-gv"><code class="docutils literal notranslate"><span class="pre">gv_by_gv</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qpoint"><code class="docutils literal notranslate"><span class="pre">qpoint</span></code></a></li>
@@ -401,12 +401,12 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ave-pp"><code class="docutils literal notranslate"><span class="pre">ave_pp</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#boundary-mfp"><code class="docutils literal notranslate"><span class="pre">boundary_mfp</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa-unit-conversion"><code class="docutils literal notranslate"><span class="pre">kappa_unit_conversion</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-n-and-gamma-u"><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-gamma-nu"><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma-*.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-detail-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phonon-hdf5"><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-gamma-detail-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-phonon-hdf5"><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pp-hdf5"><code class="docutils literal notranslate"><span class="pre">pp-*.hdf5</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gammas-dat"><code class="docutils literal notranslate"><span class="pre">gammas-*.dat</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#jdos-dat"><code class="docutils literal notranslate"><span class="pre">jdos-*.dat</span></code></a></li>
@@ -439,8 +439,8 @@ Parameters for non-analytical term correction can be also included.</p>
 structure information. In addition, energies of supercells may be included in
 the dataset. Parameters for non-analytical term correction can be also included.</p>
 </section>
-<section id="forces-fc3">
-<span id="iofile-forces-fc3"></span><h2><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code><a class="headerlink" href="#forces-fc3" title="Link to this heading">#</a></h2>
+<section id="iofile-forces-fc3">
+<span id="forces-fc3"></span><h2><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code><a class="headerlink" href="#iofile-forces-fc3" title="Link to this heading">#</a></h2>
 <p>This is created with <a class="reference internal" href="command-options.html#cf3-option"><span class="std std-ref">–cf3</span></a> option . There are two formats of
 <code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code>. The type-I format is like that shown below</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># File: 1</span>
@@ -501,8 +501,8 @@ counted in the type-I and type-II datasets.</p>
 <p>This is created with <a class="reference internal" href="command-options.html#dim-fc2-option"><span class="std std-ref">–cf2</span></a> option. The file formats
 (type-I and type-II) are same as those of <code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code>.</p>
 </section>
-<section id="fc3-hdf5">
-<span id="iofile-fc3-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code><a class="headerlink" href="#fc3-hdf5" title="Link to this heading">#</a></h2>
+<section id="iofile-fc3-hdf5">
+<span id="fc3-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code><a class="headerlink" href="#iofile-fc3-hdf5" title="Link to this heading">#</a></h2>
 <p>Third-order supercell force constants (in real space) are stored in
 <span class="math notranslate nohighlight">\(\mathrm{eV}/\text{Angstrom}^3\)</span>.</p>
 <p>The force cosntas are stored in a numpy array with <code class="docutils literal notranslate"><span class="pre">dtype='double'</span></code> and
@@ -533,8 +533,7 @@ example, if your supercell is 2×2×2 multiples of your primitive cell, your
 <code class="docutils literal notranslate"><span class="pre">--pa</span></code> setting should be <code class="docutils literal notranslate"><span class="pre">1/2</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">1/2</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">0</span> <span class="pre">1/2</span></code>. For a conventional unit cell
 with centering, e.g., face-centered,</p>
 <div class="math notranslate nohighlight">
-\[\begin{split}
-(\mathbf{a}_\text{p}, \mathbf{b}_\text{p}, \mathbf{c}_\text{p}) =
+\[\begin{split}(\mathbf{a}_\text{p}, \mathbf{b}_\text{p}, \mathbf{c}_\text{p}) =
 (\mathbf{a}_\text{s}, \mathbf{b}_\text{s}, \mathbf{c}_\text{s})
 \begin{pmatrix}
 \frac{{1}}{2} &amp; 0 &amp; 0 \\
@@ -551,12 +550,11 @@ with centering, e.g., face-centered,</p>
 0 &amp; \frac{{1}}{4} &amp; \frac{{1}}{4} \\
 \frac{{1}}{4} &amp; 0 &amp; \frac{{1}}{4} \\
 \frac{{1}}{4} &amp; \frac{{1}}{4} &amp; 0
-\end{pmatrix}.
-\end{split}\]</div>
+\end{pmatrix}.\end{split}\]</div>
 <p>So what you have to set is <code class="docutils literal notranslate"><span class="pre">--pa=&quot;0</span> <span class="pre">1/4</span> <span class="pre">1/4</span> <span class="pre">1/4</span> <span class="pre">0</span> <span class="pre">1/4</span> <span class="pre">1/4</span> <span class="pre">1/4</span> <span class="pre">0&quot;</span></code>.</p>
 </section>
-<section id="fc2-hdf5">
-<span id="iofile-fc2-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code><a class="headerlink" href="#fc2-hdf5" title="Link to this heading">#</a></h2>
+<section id="iofile-fc2-hdf5">
+<span id="fc2-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code><a class="headerlink" href="#iofile-fc2-hdf5" title="Link to this heading">#</a></h2>
 <p>Second-order supercell force constants (in real space) are stored in
 <span class="math notranslate nohighlight">\(\mathrm{eV}/\text{Angstrom}^2\)</span>.</p>
 <p>The force constants are stored in a numpy array with <code class="docutils literal notranslate"><span class="pre">dtype='double'</span></code> and
@@ -573,8 +571,8 @@ primitive cell, respectively. The full format:</p>
 <p>corresponds to <span class="math notranslate nohighlight">\(\Phi_{\alpha\beta}(l\kappa, l'\kappa')\)</span>. More details are similar
 to the case for <a class="reference internal" href="#iofile-fc3-hdf5"><span class="std std-ref">fc3.hdf5</span></a>.</p>
 </section>
-<section id="kappa-hdf5">
-<span id="iofile-kappa-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code><a class="headerlink" href="#kappa-hdf5" title="Link to this heading">#</a></h2>
+<section id="iofile-kappa-hdf5">
+<span id="kappa-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code><a class="headerlink" href="#iofile-kappa-hdf5" title="Link to this heading">#</a></h2>
 <p>Files name, e.g. <code class="docutils literal notranslate"><span class="pre">kappa-m323220.hdf5</span></code>, is determined by some
 specific options. <code class="docutils literal notranslate"><span class="pre">mxxx</span></code>, show the numbers of sampling
 mesh. <code class="docutils literal notranslate"><span class="pre">sxxx</span></code> and <code class="docutils literal notranslate"><span class="pre">gxxx</span></code> appear optionally. <code class="docutils literal notranslate"><span class="pre">sxxx</span></code> gives the
@@ -595,8 +593,8 @@ reciprocal axes, <span class="math notranslate nohighlight">\(a^*, b^*, c^*\)</s
 is in the ordinal frequency not the angular frequency.</p>
 <p>The array shape is (irreducible q-point, phonon band).</p>
 </section>
-<section id="gamma">
-<span id="iofile-kappa-hdf5-gamma"></span><h3><code class="docutils literal notranslate"><span class="pre">gamma</span></code><a class="headerlink" href="#gamma" title="Link to this heading">#</a></h3>
+<section id="iofile-kappa-hdf5-gamma">
+<span id="gamma"></span><h3><code class="docutils literal notranslate"><span class="pre">gamma</span></code><a class="headerlink" href="#iofile-kappa-hdf5-gamma" title="Link to this heading">#</a></h3>
 <p>Imaginary part of self energy of phonon bubble diagram (phonon-phonon
 scattering). The physical unit is THz, where THz is in the ordinal frequency not
 the angular frequency.</p>
@@ -639,17 +637,15 @@ is in the ordinal frequency not the angular frequency.</p>
 <h3><code class="docutils literal notranslate"><span class="pre">heat_capacity</span></code><a class="headerlink" href="#heat-capacity" title="Link to this heading">#</a></h3>
 <p>Mode-heat-capacity defined by</p>
 <div class="math notranslate nohighlight">
-\[
-C_\lambda = k_\mathrm{B}
+\[C_\lambda = k_\mathrm{B}
 \left(\frac{\hbar\omega_\lambda}{k_\mathrm{B} T} \right)^2
 \frac{\exp(\hbar\omega_\lambda/k_\mathrm{B}
-T)}{[\exp(\hbar\omega_\lambda/k_\mathrm{B} T)-1]^2}.
-\]</div>
+T)}{[\exp(\hbar\omega_\lambda/k_\mathrm{B} T)-1]^2}.\]</div>
 <p>The physical unit is eV/K.</p>
 <p>The array shape is (temperature, irreducible q-point, phonon band).</p>
 </section>
-<section id="kappa">
-<span id="iofile-kappa-hdf5-kappa"></span><h3><code class="docutils literal notranslate"><span class="pre">kappa</span></code><a class="headerlink" href="#kappa" title="Link to this heading">#</a></h3>
+<section id="iofile-kappa-hdf5-kappa">
+<span id="kappa"></span><h3><code class="docutils literal notranslate"><span class="pre">kappa</span></code><a class="headerlink" href="#iofile-kappa-hdf5-kappa" title="Link to this heading">#</a></h3>
 <p>Thermal conductivity tensor. The physical unit is W/m-K.</p>
 <p>The array shape is (temperature, 6 = (xx, yy, zz, yz, xz, xy)).</p>
 </section>
@@ -657,9 +653,7 @@ T)}{[\exp(\hbar\omega_\lambda/k_\mathrm{B} T)-1]^2}.
 <h3><code class="docutils literal notranslate"><span class="pre">mode-kappa</span></code><a class="headerlink" href="#mode-kappa" title="Link to this heading">#</a></h3>
 <p>Thermal conductivity tensors at k-stars (<span class="math notranslate nohighlight">\({}^*\mathbf{k}\)</span>):</p>
 <div class="math notranslate nohighlight">
-\[
-\sum_{\mathbf{q} \in {}^*\mathbf{k}} \kappa_{\mathbf{q}j}.
-\]</div>
+\[\sum_{\mathbf{q} \in {}^*\mathbf{k}} \kappa_{\mathbf{q}j}.\]</div>
 <p>The sum of this over <span class="math notranslate nohighlight">\({}^*\mathbf{k}\)</span> corresponding to
 irreducible q-points divided by number of grid points gives
 <span class="math notranslate nohighlight">\(\kappa\)</span> (<a class="reference internal" href="#iofile-kappa-hdf5-kappa"><span class="std std-ref">kappa</span></a>), e.g.,:</p>
@@ -681,10 +675,8 @@ symmetry.</p>
 (<span class="math notranslate nohighlight">\({}^*\mathbf{k}\)</span>) for each irreducible q-point and phonon band
 (<span class="math notranslate nohighlight">\(j\)</span>):</p>
 <div class="math notranslate nohighlight">
-\[
-\sum_{\mathbf{q} \in {}^*\mathbf{k}} \mathbf{v}_{\mathbf{q}j} \otimes
-\mathbf{v}_{\mathbf{q}j}.
-\]</div>
+\[\sum_{\mathbf{q} \in {}^*\mathbf{k}} \mathbf{v}_{\mathbf{q}j} \otimes
+\mathbf{v}_{\mathbf{q}j}.\]</div>
 <p>The physical unit is
 <span class="math notranslate nohighlight">\(\text{THz}^2\cdot\text{Angstrom}^2\)</span>, where THz is in the
 ordinal frequency not the angular frequency.</p>
@@ -711,10 +703,8 @@ the number of mesh grid points.</p>
 <h3><code class="docutils literal notranslate"><span class="pre">ave_pp</span></code><a class="headerlink" href="#ave-pp" title="Link to this heading">#</a></h3>
 <p>Averaged phonon-phonon interaction <span class="math notranslate nohighlight">\(P_{\mathbf{q}j}\)</span> in <span class="math notranslate nohighlight">\(\text{eV}^2\)</span>:</p>
 <div class="math notranslate nohighlight">
-\[
-P_{\mathbf{q}j} = \frac{1}{(3n_\mathrm{a})^2} \sum_{\lambda'\lambda''}
-|\Phi_{\lambda\lambda'\lambda''}|^2.
-\]</div>
+\[P_{\mathbf{q}j} = \frac{1}{(3n_\mathrm{a})^2} \sum_{\lambda'\lambda''}
+|\Phi_{\lambda\lambda'\lambda''}|^2.\]</div>
 <p>This is not going to be calculated in the RTA thermal coductivity
 calculation mode by default. To calculate this, <code class="docutils literal notranslate"><span class="pre">--full-pp</span></code> option
 has to be specified (see <a class="reference internal" href="command-options.html#full-pp-option"><span class="std std-ref">--full-pp (FULL_PP = .TRUE.)</span></a>).</p>
@@ -732,10 +722,8 @@ conductivity made of <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">gamma</span></code>, to W/m-K. In the single mode relaxation time (SMRT) method,
 a mode contribution to the lattice thermal conductivity is given by</p>
 <div class="math notranslate nohighlight">
-\[
-\kappa_\lambda = \frac{1}{V_0} C_\lambda \mathbf{v}_\lambda \otimes
-\mathbf{v}_\lambda \tau_\lambda^{\mathrm{SMRT}}.
-\]</div>
+\[\kappa_\lambda = \frac{1}{V_0} C_\lambda \mathbf{v}_\lambda \otimes
+\mathbf{v}_\lambda \tau_\lambda^{\mathrm{SMRT}}.\]</div>
 <p>For example, <span class="math notranslate nohighlight">\(\kappa_{\lambda,{xx}}\)</span> is calculated by:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">In</span> <span class="p">[</span><span class="mi">1</span><span class="p">]:</span> <span class="kn">import</span><span class="w"> </span><span class="nn">h5py</span>
 
@@ -764,8 +752,8 @@ a mode contribution to the lattice thermal conductivity is given by</p>
 </pre></div>
 </div>
 </section>
-<section id="gamma-n-and-gamma-u">
-<span id="iofile-kappa-hdf5-gamma-nu"></span><h3><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code><a class="headerlink" href="#gamma-n-and-gamma-u" title="Link to this heading">#</a></h3>
+<section id="iofile-kappa-hdf5-gamma-nu">
+<span id="gamma-n-and-gamma-u"></span><h3><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code><a class="headerlink" href="#iofile-kappa-hdf5-gamma-nu" title="Link to this heading">#</a></h3>
 <p>The data are stored in <code class="docutils literal notranslate"><span class="pre">kappa-mxxx(-gx-sx-sdx).hdf5</span></code> file and accessed by
 <code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code> keys. The shape of the arrays is the same as that of
 <code class="docutils literal notranslate"><span class="pre">gamma</span></code> (see <a class="reference internal" href="#iofile-kappa-hdf5-gamma"><span class="std std-ref">gamma</span></a>). An example (Si-PBEsol) is shown
@@ -814,8 +802,8 @@ below:</p>
 (<span class="math notranslate nohighlight">\(\Gamma_\lambda(\omega_\lambda)\)</span> = half linewidths) are stored in THz. See
 <a class="reference internal" href="command-options.html#write-gamma-option"><span class="std std-ref">--write-gamma (WRITE_GAMMA = .TRUE.)</span></a>.</p>
 </section>
-<section id="gamma-detail-hdf5">
-<span id="iofile-gamma-detail-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code><a class="headerlink" href="#gamma-detail-hdf5" title="Link to this heading">#</a></h2>
+<section id="iofile-gamma-detail-hdf5">
+<span id="gamma-detail-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code><a class="headerlink" href="#iofile-gamma-detail-hdf5" title="Link to this heading">#</a></h2>
 <p>Q-point triplet contributions to imaginary parts of self energies at phonon
 frequencies (half linewidths) are stored in THz. See
 <a class="reference internal" href="command-options.html#write-detailed-gamma-option"><span class="std std-ref">–write-gamma-detail</span></a> option.</p>
@@ -903,8 +891,8 @@ example, phonon triplets of three phonon scatterings are obtained by</p>
 </pre></div>
 </div>
 </section>
-<section id="phonon-hdf5">
-<span id="iofile-phonon-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code><a class="headerlink" href="#phonon-hdf5" title="Link to this heading">#</a></h2>
+<section id="iofile-phonon-hdf5">
+<span id="phonon-hdf5"></span><h2><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code><a class="headerlink" href="#iofile-phonon-hdf5" title="Link to this heading">#</a></h2>
 <p>Contents of <code class="docutils literal notranslate"><span class="pre">phonon-mxxx.hdf5</span></code> are watched by:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">In</span> <span class="p">[</span><span class="mi">1</span><span class="p">]:</span> <span class="kn">import</span><span class="w"> </span><span class="nn">h5py</span>
 
@@ -1036,18 +1024,18 @@ point, band1, band2, band3), and the values are given in <span class="math notra
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py-disp-yaml"><code class="docutils literal notranslate"><span class="pre">phono3py_disp.yaml</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py-params-yaml"><code class="docutils literal notranslate"><span class="pre">phono3py_params.yaml</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forces-fc3"><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-forces-fc3"><code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#forces-fc2"><code class="docutils literal notranslate"><span class="pre">FORCES_FC2</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fc3-hdf5"><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#fc2-hdf5"><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa-hdf5"><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code></a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-fc3-hdf5"><code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-fc2-hdf5"><code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5"><code class="docutils literal notranslate"><span class="pre">kappa-*.hdf5</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mesh"><code class="docutils literal notranslate"><span class="pre">mesh</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#frequency"><code class="docutils literal notranslate"><span class="pre">frequency</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-gamma"><code class="docutils literal notranslate"><span class="pre">gamma</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-isotope"><code class="docutils literal notranslate"><span class="pre">gamma_isotope</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#group-velocity"><code class="docutils literal notranslate"><span class="pre">group_velocity</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#heat-capacity"><code class="docutils literal notranslate"><span class="pre">heat_capacity</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa"><code class="docutils literal notranslate"><span class="pre">kappa</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-kappa"><code class="docutils literal notranslate"><span class="pre">kappa</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mode-kappa"><code class="docutils literal notranslate"><span class="pre">mode-kappa</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gv-by-gv"><code class="docutils literal notranslate"><span class="pre">gv_by_gv</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#qpoint"><code class="docutils literal notranslate"><span class="pre">qpoint</span></code></a></li>
@@ -1056,12 +1044,12 @@ point, band1, band2, band3), and the values are given in <span class="math notra
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ave-pp"><code class="docutils literal notranslate"><span class="pre">ave_pp</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#boundary-mfp"><code class="docutils literal notranslate"><span class="pre">boundary_mfp</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#kappa-unit-conversion"><code class="docutils literal notranslate"><span class="pre">kappa_unit_conversion</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-n-and-gamma-u"><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-kappa-hdf5-gamma-nu"><code class="docutils literal notranslate"><span class="pre">gamma_N</span></code> and <code class="docutils literal notranslate"><span class="pre">gamma_U</span></code></a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma-*.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gamma-detail-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code></a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#phonon-hdf5"><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-gamma-detail-hdf5"><code class="docutils literal notranslate"><span class="pre">gamma_detail-*.hdf5</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#iofile-phonon-hdf5"><code class="docutils literal notranslate"><span class="pre">phonon-*.hdf5</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#pp-hdf5"><code class="docutils literal notranslate"><span class="pre">pp-*.hdf5</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#gammas-dat"><code class="docutils literal notranslate"><span class="pre">gammas-*.dat</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#jdos-dat"><code class="docutils literal notranslate"><span class="pre">jdos-*.dat</span></code></a></li>

@@ -211,8 +211,8 @@ Python API moved.
 
 The Rust kernels in [phonors](https://github.com/phonopy/phonors) are
 the default backend in v4. `phonors` is a required runtime dependency
-and is installed automatically with phono3py. The C extension is still
-built and kept as a legacy backend that users can opt back into.
+and is installed automatically with phono3py. The C extension is kept
+as a legacy backend that users can opt back into.
 
 What this means for existing code:
 
@@ -222,8 +222,9 @@ What this means for existing code:
 - Performance is generally similar to or better than the C extension
   thanks to rayon-based parallelism. The startup banner now prints
   `Rust backend (phonors) using rayon (N threads).`
-- The C extension is still built by default and remains selectable
-  per call via `lang="C"` / `--legacy-backend`.
+- The C extension remains selectable per call via `lang="C"` /
+  `--legacy-backend`. Since v4.12, `pip install` does not build it (see
+  below).
 
 ### `--rust` is deprecated (no-op)
 
@@ -252,6 +253,12 @@ ph3 = phono3py.load("phono3py.yaml", lang="C")
 
 ### Optional C-extension builds
 
-Setting `PHONO3PY_NO_C_EXT=1` at build time still skips the C extension
-entirely; in that case `lang="C"` silently falls back to Rust with a
-one-time notice. See {ref}`rust_backend`.
+Up to v4.11, `pip install` built the C extension by default, and
+setting `PHONO3PY_NO_C_EXT=1` at build time skipped it. In later
+releases, `pip install` does not build the C extension, and
+`PHONO3PY_NO_C_EXT` is no longer used.
+
+To use `lang="C"` or `--legacy-backend`, build the C extension by hand
+as described in {ref}`install_c_extension`. Without the C extension,
+`lang="C"` falls back to Rust, and phono3py prints a notice once. See
+{ref}`rust_backend`.

@@ -29,18 +29,14 @@ All dependent packages should be installed.
 (install_from_source_code)=
 ## Installation from source code
 
-When installing phono3py from the source code, cmake is required before running
-`pip install`. A C/C++ compiler is required only when the legacy C extension is
-also built (i.e. without `PHONO3PY_NO_C_EXT=1`).
+phono3py can be installed from the source code with `pip install`, for example
+to use the development version on GitHub. phono3py is a pure Python package,
+and it is built with setuptools. No C/C++ compiler is needed.
 
 The package version is derived from git tags by `setuptools_scm` (written to
 `phono3py/_version.py`). Building from source therefore requires a git checkout
 that includes tags. Building from an archive without git metadata (e.g. a
 downloaded zip) may fail to determine the version.
-
-These may be installed by the package manager of OS (e.g. `apt`) or conda
-environment. Automatic search of required libraries and flags that are already
-on the system is performed by cmake.
 
 ## Installation instruction of latest development version of phono3py
 
@@ -80,7 +76,7 @@ wrong python libraries can be imported.
 3. Install necessary conda packages for phono3py
 
    ```bash
-   % conda install numpy scipy h5py pyyaml matplotlib-base cmake spglib phonors
+   % conda install numpy scipy h5py pyyaml matplotlib-base spglib phonors
    ```
 
    Here `phonors` is the Rust backend, installed as a pre-built binary from
@@ -88,16 +84,8 @@ wrong python libraries can be imported.
    `phonors` is required is it necessary to build `phonors` from source; see
    {ref}`rust_backend`.
 
-   The above packages are enough for the default build below, which skips the C
-   extension. To also build the legacy C extension, additionally install C/C++
-   compilers:
-
-   ```bash
-   % conda install c-compiler cxx-compiler
-   ```
-
    The latest phonopy and phono3py are obtained from github, and they are
-   compiled and installed by:
+   installed by:
 
    ```bash
    % mkdir dev
@@ -105,20 +93,81 @@ wrong python libraries can be imported.
    % git clone https://github.com/phonopy/phonopy.git
    % git clone https://github.com/phonopy/phono3py.git
    % cd phonopy
-   % PHONOPY_NO_C_EXT=1 pip install -e . -vvv
+   % pip install -e . -vvv
    % cd ../phono3py
-   % PHONO3PY_NO_C_EXT=1 pip install -e . -vvv
+   % pip install -e . -vvv
    ```
 
-   Both phonopy and phono3py default to the Rust backend provided by
-   `phonors`, which is installed automatically as a runtime dependency, so the
-   C extension is not required. Setting `PHONOPY_NO_C_EXT=1` /
-   `PHONO3PY_NO_C_EXT=1` makes each `CMakeLists.txt` return early and skips
-   building the C extensions (`phonopy._phonopy` / `phonopy._recgrid` and
-   `phono3py._phono3py` / `phono3py._phononcalc`); no C/C++ compiler is needed
-   in this case. To also build the legacy C extensions, run `pip install -e .
-   -vvv` without these env vars. See {ref}`rust_backend_no_c_ext` for more
-   details.
+   The computationally heavy parts of phono3py run in `phonors`, the Rust
+   backend. `phonors` is a required dependency, and `pip install` installs it
+   automatically. `pip install` does not build the C extension of phono3py.
+   The C extension is needed only to use the legacy backend (`lang="C"` in the
+   Python API or `--legacy-backend` on the command line). How to build it is
+   described in {ref}`install_c_extension`. See {ref}`rust_backend` for the
+   backends.
+
+(install_c_extension)=
+## Building the C extension
+
+The C extension of phono3py consists of the modules `phono3py._phono3py` and
+`phono3py._phononcalc`. It is the legacy backend, and phono3py uses it only
+when `lang="C"` or `--legacy-backend` is given. Without the C extension, these
+options fall back to the Rust backend, and phono3py prints a message once.
+
+The C extension is built by hand with CMake. phono3py's tests on GitHub Actions
+build it with the same commands.
+
+1. Install a C/C++ compiler, CMake (3.20 or later) and nanobind (earlier than
+   2.10.0). With conda, they are installed by
+
+   ```bash
+   % conda install -c conda-forge c-compiler cxx-compiler cmake "nanobind<2.10"
+   ```
+
+2. Get the source code from github, and install phono3py as an editable
+   install:
+
+   ```bash
+   % git clone https://github.com/phonopy/phono3py.git
+   % cd phono3py
+   % pip install -e . -vvv
+   ```
+
+   The next step places the C extension in the `phono3py` directory of the
+   source code. An editable install loads phono3py from this directory, so the
+   C extension is found there. A normal install (`pip install .`) copies the
+   files of phono3py to `site-packages` when it is run. A C extension placed in
+   the source code after that is not found.
+
+3. Build the C extension, and place it in the `phono3py` directory:
+
+   ```bash
+   % cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python)
+   % cmake --build build/cmake
+   % cmake --install build/cmake --prefix .
+   ```
+
+   The first command configures the build in `build/cmake`, and the second
+   command compiles the C extension there. The third command copies the two
+   modules to the `phono3py` directory, for example as
+   `phono3py/_phono3py.abi3.so` and `phono3py/_phononcalc.abi3.so` on Linux and
+   macOS.
+
+   OpenMP is used when CMake finds it. To build the C extension without OpenMP,
+   add `-DPHONO3PY_USE_OMP=OFF` to the first command. To link LAPACKE, see
+   {ref}`install_with_lapacke`.
+
+4. Check that the C extension is loaded:
+
+   ```bash
+   % python -c "import phono3py._phono3py, phono3py._phononcalc"
+   ```
+
+   This command prints nothing when the C extension is found. It prints
+   `ModuleNotFoundError` when the C extension is not found.
+
+When the C source code in `c/` is changed, for example by `git pull`, run step
+3 again.
 
 ## Dependent libraries
 
@@ -150,13 +199,16 @@ Additionally, LAPACK is used for the diagonalization of the collision matrix
 in the direct solution. The LAPACKE-using code paths are only reachable via
 the legacy C-extension backend (`--legacy-backend` / `lang="C"`).
 
-To compile phono3py with linking LAPACKE in C, use the following command:
+To compile phono3py with linking LAPACKE in C, add
+`-DBUILD_WITHOUT_LAPACKE=OFF` to the first command of step 3 in
+{ref}`install_c_extension`:
 
 ```
-% BUILD_WITHOUT_LAPACKE=OFF pip install -e . -vvv
+% cmake -S . -B build/cmake -DPython_EXECUTABLE=$(which python) -DBUILD_WITHOUT_LAPACKE=OFF
 ```
 
-For this, BLAS and LAPACKE libraries are required.
+For this, BLAS and LAPACKE libraries are required. In a conda environment,
+CMake searches them in `$CONDA_PREFIX`.
 
 (install_an_example)=
 

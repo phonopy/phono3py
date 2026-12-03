@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Migrating toward phono3py v5 &#8212; Phono3py v.4.10.0</title>
+    <title>Migrating toward phono3py v5 &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -53,7 +53,7 @@
     <link rel="prev" title="Migrating from phono3py v3 to v4" href="migration-v4.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -178,7 +178,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -381,6 +381,7 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero">Changed default: acoustic frequencies at Gamma set to zero</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">Changed default: isotope tetrahedron weights from both sides of vertices</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons-and-the-old-set-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-all-the-v5-0-defaults-now">Getting all the v5.0 defaults now</a></li>
 </ul>
@@ -394,8 +395,8 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="migrating-toward-phono3py-v5">
-<span id="migration-v5"></span><h1>Migrating toward phono3py v5<a class="headerlink" href="#migrating-toward-phono3py-v5" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="migration-v5">
+<span id="migrating-toward-phono3py-v5"></span><h1>Migrating toward phono3py v5<a class="headerlink" href="#migration-v5" title="Link to this heading">#</a></h1>
 <p>Some options of phono3py are off by default in v4.x and will be on by default in
 v5.0. Each section of this page describes one of these options, shows how to
 get the v5.0 result now, and shows how to keep the v4.x result after v5.0.</p>
@@ -413,8 +414,9 @@ final list.</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero" id="id1">Changed default: acoustic frequencies at Gamma set to zero</a></p></li>
 <li><p><a class="reference internal" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes" id="id2">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></p></li>
-<li><p><a class="reference internal" href="#deprecated-api-get-phonons-and-the-old-set-phonons" id="id3">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></p></li>
-<li><p><a class="reference internal" href="#getting-all-the-v5-0-defaults-now" id="id4">Getting all the v5.0 defaults now</a></p></li>
+<li><p><a class="reference internal" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" id="id3">Changed default: isotope tetrahedron weights from both sides of vertices</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-get-phonons-and-the-old-set-phonons" id="id4">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></p></li>
+<li><p><a class="reference internal" href="#getting-all-the-v5-0-defaults-now" id="id5">Getting all the v5.0 defaults now</a></p></li>
 </ul>
 </nav>
 <section id="changed-default-acoustic-frequencies-at-gamma-set-to-zero">
@@ -464,8 +466,35 @@ or <code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERA
 <code class="docutils literal notranslate"><span class="pre">--no-average-degenerate-weights</span></code>, <code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERATE_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code> or
 <code class="docutils literal notranslate"><span class="pre">average_degenerate_weights=False</span></code>.</p>
 </section>
+<section id="changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">
+<h2><a class="toc-backref" href="#id3" role="doc-backlink">Changed default: isotope tetrahedron weights from both sides of vertices</a><a class="headerlink" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" title="Link to this heading">#</a></h2>
+<p>The isotope scattering rate of a phonon mode at <span class="math notranslate nohighlight">\(\mathbf{q}\)</span> is calculated with
+the integration weights of the tetrahedron method at the frequency of that mode.
+The vertices of the tetrahedra include <span class="math notranslate nohighlight">\(\mathbf{q}\)</span> itself and the grid points
+that are symmetrically equivalent to <span class="math notranslate nohighlight">\(\mathbf{q}\)</span>. At these vertices, the
+frequencies of the same band are equal to the frequency of the mode in theory.
+In a calculation, they differ by rounding errors, and the integration weights of
+some modes depend on these rounding errors. The isotope scattering rates can
+therefore differ between computers.</p>
+<p>The option <code class="docutils literal notranslate"><span class="pre">isotope_two_sided_weights</span></code> calculates the integration weights at the
+frequency of the mode shifted by <span class="math notranslate nohighlight">\(-10^{-12}\)</span> THz and by <span class="math notranslate nohighlight">\(+10^{-12}\)</span> THz, and uses
+their average. The integration weights then do not depend on the rounding
+errors. The option is described under
+<a class="reference internal" href="command-options.html#isotope-two-sided-weights-option"><span class="std std-ref">–isotope-two-sided-weights</span></a>. It is off
+by default in v4.x and will be on by default in v5.0.</p>
+<p>To get the v5.0 result now, add <code class="docutils literal notranslate"><span class="pre">--isotope-two-sided-weights</span></code> to the command, or
+<code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> to the configuration file:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--isotope<span class="w"> </span>--isotope-two-sided-weights
+</pre></div>
+</div>
+<p>From Python, pass <code class="docutils literal notranslate"><span class="pre">use_isotope_two_sided_weights=True</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Phono3py.run_thermal_conductivity</span></code>, or <code class="docutils literal notranslate"><span class="pre">use_two_sided_weights=True</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>. To keep the v4.x result after v5.0, use
+<code class="docutils literal notranslate"><span class="pre">--no-isotope-two-sided-weights</span></code>, <code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>,
+<code class="docutils literal notranslate"><span class="pre">use_isotope_two_sided_weights=False</span></code> or <code class="docutils literal notranslate"><span class="pre">use_two_sided_weights=False</span></code>.</p>
+</section>
 <section id="deprecated-api-get-phonons-and-the-old-set-phonons">
-<h2><a class="toc-backref" href="#id3" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a><a class="headerlink" href="#deprecated-api-get-phonons-and-the-old-set-phonons" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id4" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a><a class="headerlink" href="#deprecated-api-get-phonons-and-the-old-set-phonons" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Interaction.get_phonons()</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos.get_phonons()</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope.get_phonons()</span></code>
 return the tuple of frequencies, eigenvectors and <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code>. They emit a
 <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and will be removed in v5.0. Instead, the <code class="docutils literal notranslate"><span class="pre">phonons</span></code>
@@ -489,12 +518,19 @@ deprecated in the same way. Pass a <code class="docutils literal notranslate"><s
 <code class="docutils literal notranslate"><span class="pre">Isotope.set_phonons(phonons,</span> <span class="pre">dm=None)</span></code>. Pass <code class="docutils literal notranslate"><span class="pre">dm</span></code> by keyword.</p>
 </section>
 <section id="getting-all-the-v5-0-defaults-now">
-<h2><a class="toc-backref" href="#id4" role="doc-backlink">Getting all the v5.0 defaults now</a><a class="headerlink" href="#getting-all-the-v5-0-defaults-now" title="Link to this heading">#</a></h2>
-<p>To get the v5.0 result of a thermal conductivity calculation now, add both
-options described on this page to the command:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--exclude-gamma-acoustic<span class="w"> </span>--average-degenerate-weights
+<h2><a class="toc-backref" href="#id5" role="doc-backlink">Getting all the v5.0 defaults now</a><a class="headerlink" href="#getting-all-the-v5-0-defaults-now" title="Link to this heading">#</a></h2>
+<p>To get the v5.0 result of a thermal conductivity calculation now, add <code class="docutils literal notranslate"><span class="pre">--v5</span></code> to
+the command, or <code class="docutils literal notranslate"><span class="pre">V5</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> to the configuration file. They turn on all the
+options whose defaults change, described on this page:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--isotope<span class="w"> </span>--v5
 </pre></div>
 </div>
+<p>An option given explicitly takes priority over <code class="docutils literal notranslate"><span class="pre">--v5</span></code>. For example,
+<code class="docutils literal notranslate"><span class="pre">--v5</span> <span class="pre">--no-average-degenerate-weights</span></code> turns on the other options and turns off
+the averaging over degenerate modes. See <a class="reference internal" href="command-options.html#v5-option"><span class="std std-ref">–v5</span></a>.</p>
+<p>From Python, pass each option. Pass <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic=True</span></code> and
+<code class="docutils literal notranslate"><span class="pre">average_degenerate_weights=True</span></code> to <code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">use_isotope_two_sided_weights=True</span></code> to <code class="docutils literal notranslate"><span class="pre">Phono3py.run_thermal_conductivity</span></code>.</p>
 <p>Tests that compare results with reference values made by v4.x will need new
 reference values after v5.0, or these options turned off.</p>
 </section>
@@ -549,6 +585,7 @@ reference values after v5.0, or these options turned off.</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero">Changed default: acoustic frequencies at Gamma set to zero</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">Changed default: isotope tetrahedron weights from both sides of vertices</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons-and-the-old-set-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-all-the-v5-0-defaults-now">Getting all the v5.0 defaults now</a></li>
 </ul>

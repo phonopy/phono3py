@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>LAMMPS &amp; phono3py calculation &#8212; Phono3py v.4.10.0</title>
+    <title>LAMMPS &amp; phono3py calculation &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -51,7 +51,7 @@
     <link rel="prev" title="TURBOMOLE &amp; phono3py calculation" href="turbomole.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -176,7 +176,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -378,19 +378,19 @@
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#workflow">Workflow</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-structure-format">LAMMPS structure format</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#generating-supercells-with-displacements">Generating supercells with displacements</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-structure-format">LAMMPS structure format</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-supercell-generation">Generating supercells with displacements</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#route-a-from-a-lammps-structure-file">Route (a): from a LAMMPS structure file</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#route-b-from-a-unit-cell-defined-in-yaml">Route (b): from a unit cell defined in yaml</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#force-calculation-and-forces-fc3">Force calculation and FORCES_FC3</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-the-thermal-conductivity-calculation">Running the thermal conductivity calculation</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#examples">Examples</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-force-calculation">Force calculation and FORCES_FC3</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-conductivity">Running the thermal conductivity calculation</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-examples">Examples</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#si-lammps-ace-ace">Si-lammps-ace (ACE)</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-structure-optimization-using-lammps">Appendix: structure optimization using LAMMPS</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-structure-optimization">Appendix: structure optimization using LAMMPS</a></li>
 </ul>
             </nav>
         </div>
@@ -402,8 +402,8 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="lammps-phono3py-calculation">
-<span id="lammps-interface"></span><h1>LAMMPS &amp; phono3py calculation<a class="headerlink" href="#lammps-phono3py-calculation" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="lammps-interface">
+<span id="lammps-phono3py-calculation"></span><h1>LAMMPS &amp; phono3py calculation<a class="headerlink" href="#lammps-interface" title="Link to this heading">#</a></h1>
 <p>Phono3py drives a LAMMPS force calculation in the same way as an ab-initio
 calculator: it builds fc3 (and optionally fc2) supercells with atomic
 displacements, LAMMPS evaluates the forces on every atom, and phono3py collects
@@ -435,8 +435,8 @@ with machine-learning potentials (for example the ACE <code class="docutils lite
 directory</a>:
 <code class="docutils literal notranslate"><span class="pre">Si-lammps-ace</span></code> (ACE <code class="docutils literal notranslate"><span class="pre">pace</span></code> potential).</p>
 </section>
-<section id="lammps-structure-format">
-<span id="lammps-p3-structure-format"></span><h2>LAMMPS structure format<a class="headerlink" href="#lammps-structure-format" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-structure-format">
+<span id="lammps-structure-format"></span><h2>LAMMPS structure format<a class="headerlink" href="#lammps-p3-structure-format" title="Link to this heading">#</a></h2>
 <p>Phono3py reads and writes crystal structures in the LAMMPS
 <a class="reference external" href="https://docs.lammps.org/read_data.html">read_data</a> format, identically to
 phonopy. The supported keywords, the rotation to the LAMMPS triclinic box
@@ -453,8 +453,8 @@ may be omitted from the input unit cell file, since the masses are taken from
 the element labels.</p></li>
 </ul>
 </section>
-<section id="generating-supercells-with-displacements">
-<span id="lammps-p3-supercell-generation"></span><h2>Generating supercells with displacements<a class="headerlink" href="#generating-supercells-with-displacements" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-supercell-generation">
+<span id="generating-supercells-with-displacements"></span><h2>Generating supercells with displacements<a class="headerlink" href="#lammps-p3-supercell-generation" title="Link to this heading">#</a></h2>
 <p>There are two routes, depending on how the unit cell is provided. After either
 route, <code class="docutils literal notranslate"><span class="pre">phono3py_disp.yaml</span></code> and the supercell files (<code class="docutils literal notranslate"><span class="pre">supercell</span></code>,
 <code class="docutils literal notranslate"><span class="pre">supercell-00001</span></code>, <code class="docutils literal notranslate"><span class="pre">supercell-00002</span></code>, …) are created. Many fc3 supercells are
@@ -516,8 +516,8 @@ whereas route (a) stores the rotated triclinic cell. In both cases the supercell
 follow the LAMMPS structure file format.</p>
 </section>
 </section>
-<section id="force-calculation-and-forces-fc3">
-<span id="lammps-p3-force-calculation"></span><h2>Force calculation and FORCES_FC3<a class="headerlink" href="#force-calculation-and-forces-fc3" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-force-calculation">
+<span id="force-calculation-and-forces-fc3"></span><h2>Force calculation and FORCES_FC3<a class="headerlink" href="#lammps-p3-force-calculation" title="Link to this heading">#</a></h2>
 <p>Phono3py reads forces from a LAMMPS dump written in a fixed text format. For each
 <code class="docutils literal notranslate"><span class="pre">supercell-xxxxx</span></code>, evaluate the forces once with <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">0</span></code> (no time integration):</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">units</span> <span class="n">metal</span>
@@ -558,8 +558,8 @@ phono3py cell, printing the rotation matrix <code class="docutils literal notran
 </pre></div>
 </div>
 </section>
-<section id="running-the-thermal-conductivity-calculation">
-<span id="lammps-p3-conductivity"></span><h2>Running the thermal conductivity calculation<a class="headerlink" href="#running-the-thermal-conductivity-calculation" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-conductivity">
+<span id="running-the-thermal-conductivity-calculation"></span><h2>Running the thermal conductivity calculation<a class="headerlink" href="#lammps-p3-conductivity" title="Link to this heading">#</a></h2>
 <p>Once <code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code> exists, run <code class="docutils literal notranslate"><span class="pre">phono3py-load</span></code>, which reads <code class="docutils literal notranslate"><span class="pre">phono3py_disp.yaml</span></code>
 and <code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code> automatically. The first run also creates <code class="docutils literal notranslate"><span class="pre">fc3.hdf5</span></code> and
 <code class="docutils literal notranslate"><span class="pre">fc2.hdf5</span></code>. For example, the BTE-RTA lattice thermal conductivity at 300 K with
@@ -569,8 +569,8 @@ an 11x11x11 sampling mesh:</p>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">kappa-m111111.hdf5</span></code> is written with the result.</p>
 </section>
-<section id="examples">
-<span id="lammps-p3-examples"></span><h2>Examples<a class="headerlink" href="#examples" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-examples">
+<span id="examples"></span><h2>Examples<a class="headerlink" href="#lammps-p3-examples" title="Link to this heading">#</a></h2>
 <section id="si-lammps-ace-ace">
 <h3>Si-lammps-ace (ACE)<a class="headerlink" href="#si-lammps-ace-ace" title="Link to this heading">#</a></h3>
 <p>This uses the LAMMPS <code class="docutils literal notranslate"><span class="pre">pair_style</span> <span class="pre">pace</span></code> (atomic cluster expansion). Any LAMMPS
@@ -598,8 +598,8 @@ frequencies around Gamma; relax the cell with the potential to remove it (see th
 appendix below).</p>
 </section>
 </section>
-<section id="appendix-structure-optimization-using-lammps">
-<span id="lammps-p3-structure-optimization"></span><h2>Appendix: structure optimization using LAMMPS<a class="headerlink" href="#appendix-structure-optimization-using-lammps" title="Link to this heading">#</a></h2>
+<section id="lammps-p3-structure-optimization">
+<span id="appendix-structure-optimization-using-lammps"></span><h2>Appendix: structure optimization using LAMMPS<a class="headerlink" href="#lammps-p3-structure-optimization" title="Link to this heading">#</a></h2>
 <p>Relax the crystal structure with the potential before the phonon calculation so
 that the residual forces, and the residual stress on the lattice, vanish. The
 following relaxes both the cell and the internal coordinates:</p>
@@ -675,19 +675,19 @@ instruction is found at
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#workflow">Workflow</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-structure-format">LAMMPS structure format</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#generating-supercells-with-displacements">Generating supercells with displacements</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-structure-format">LAMMPS structure format</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-supercell-generation">Generating supercells with displacements</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#route-a-from-a-lammps-structure-file">Route (a): from a LAMMPS structure file</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#route-b-from-a-unit-cell-defined-in-yaml">Route (b): from a unit cell defined in yaml</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#force-calculation-and-forces-fc3">Force calculation and FORCES_FC3</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#running-the-thermal-conductivity-calculation">Running the thermal conductivity calculation</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#examples">Examples</a><ul class="nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-force-calculation">Force calculation and FORCES_FC3</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-conductivity">Running the thermal conductivity calculation</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-examples">Examples</a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#si-lammps-ace-ace">Si-lammps-ace (ACE)</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#appendix-structure-optimization-using-lammps">Appendix: structure optimization using LAMMPS</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#lammps-p3-structure-optimization">Appendix: structure optimization using LAMMPS</a></li>
 </ul>
   </nav></div>
 

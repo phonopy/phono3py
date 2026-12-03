@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Grids in reciprocal space &#8212; Phono3py v.4.10.0</title>
+    <title>Grids in reciprocal space &#8212; Phono3py v.4.13.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=83681638"></script>
+    <script src="_static/documentation_options.js?v=5d774e4d"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -53,7 +53,7 @@
     <link rel="prev" title="Using phono3py hdf5 files" href="hdf5_howto.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.10" />
+  <meta name="docsearch:version" content="4.13" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -178,7 +178,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.10.0</p>
+    <p class="title logo__title">Phono3py v.4.13.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -381,8 +381,8 @@
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bzgrid-class-instance"><code class="docutils literal notranslate"><span class="pre">BZGrid</span></code> class instance</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-grid-point-index-corresponding-to-grid-point-address">Find grid point index corresponding to grid point address</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#q-points-in-fractional-coordinates-corresponding-to-grid-addresses">q-points in fractional coordinates corresponding to grid addresses</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-point-triplets">Grid point triplets</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-address-to-q">q-points in fractional coordinates corresponding to grid addresses</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-triplets">Grid point triplets</a></li>
 </ul>
             </nav>
         </div>
@@ -394,8 +394,8 @@
 <div id="searchbox"></div>
                 <article class="bd-article">
                   
-  <section class="tex2jax_ignore mathjax_ignore" id="grids-in-reciprocal-space">
-<span id="grid"></span><h1>Grids in reciprocal space<a class="headerlink" href="#grids-in-reciprocal-space" title="Link to this heading">#</a></h1>
+  <section class="tex2jax_ignore mathjax_ignore" id="grid">
+<span id="grids-in-reciprocal-space"></span><h1>Grids in reciprocal space<a class="headerlink" href="#grid" title="Link to this heading">#</a></h1>
 <p>The regular grid can be a conventional regular grid or a generalized regular
 grid. Here the conventional regular grid means that the grids are cut parallel
 to the reciprocal basis vectors. In most cases, the conventional regular grid is
@@ -493,8 +493,8 @@ To get the number corresponding to the phono3py version 1.x,
 </pre></div>
 </div>
 </section>
-<section id="q-points-in-fractional-coordinates-corresponding-to-grid-addresses">
-<span id="grid-address-to-q"></span><h2>q-points in fractional coordinates corresponding to grid addresses<a class="headerlink" href="#q-points-in-fractional-coordinates-corresponding-to-grid-addresses" title="Link to this heading">#</a></h2>
+<section id="grid-address-to-q">
+<span id="q-points-in-fractional-coordinates-corresponding-to-grid-addresses"></span><h2>q-points in fractional coordinates corresponding to grid addresses<a class="headerlink" href="#grid-address-to-q" title="Link to this heading">#</a></h2>
 <p>For Gamma centered regular grid, q-points in fractional coordinates
 are obtained by</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">qpoints</span> <span class="o">=</span> <span class="n">addresses</span> <span class="o">@</span> <span class="n">QDinv</span><span class="o">.</span><span class="n">T</span>
@@ -525,8 +525,8 @@ corresponding q-points. For example,</p>
 </pre></div>
 </div>
 </section>
-<section id="grid-point-triplets">
-<span id="grid-triplets"></span><h2>Grid point triplets<a class="headerlink" href="#grid-point-triplets" title="Link to this heading">#</a></h2>
+<section id="grid-triplets">
+<span id="grid-point-triplets"></span><h2>Grid point triplets<a class="headerlink" href="#grid-triplets" title="Link to this heading">#</a></h2>
 <p>Three grid point indices are used to represent a q-point triplet. For example
 the following command generates <code class="docutils literal notranslate"><span class="pre">gamma_detail-m111111-g5.hdf5</span></code>,</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>phono3py.yaml<span class="w"> </span>--gp<span class="w"> </span><span class="m">5</span><span class="w"> </span>--br<span class="w"> </span>--mesh<span class="w"> </span><span class="m">11</span><span class="w"> </span><span class="m">11</span><span class="w"> </span><span class="m">11</span><span class="w"> </span>--write-gamma-detail
@@ -721,8 +721,8 @@ addresses and their q-points are recovered by</p>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#bzgrid-class-instance"><code class="docutils literal notranslate"><span class="pre">BZGrid</span></code> class instance</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#find-grid-point-index-corresponding-to-grid-point-address">Find grid point index corresponding to grid point address</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#q-points-in-fractional-coordinates-corresponding-to-grid-addresses">q-points in fractional coordinates corresponding to grid addresses</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-point-triplets">Grid point triplets</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-address-to-q">q-points in fractional coordinates corresponding to grid addresses</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#grid-triplets">Grid point triplets</a></li>
 </ul>
   </nav></div>
 
