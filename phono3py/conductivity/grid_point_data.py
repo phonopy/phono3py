@@ -85,6 +85,9 @@ class VelocityResult:
     vm_by_vm : ndarray of cdouble, shape (num_gp, num_band0, num_band, 6), optional
         Off-diagonal velocity operator/matrix outer product.
         Only set by off-diagonal velocity solvers (e.g. NJC23, IBDB19).
+    vm_by_vm_intra : ndarray of double, shape (num_gp, num_band, 6), optional
+        Intra-band products with the mean over the directions at sets of
+        degenerate bands, see ``VelocityMatrixSolver``.
     extra : dict
         Plugin-specific data.  Deprecated and will be removed in v5.0.
 
@@ -93,6 +96,7 @@ class VelocityResult:
     group_velocities: NDArray[np.double]
     gv_by_gv: NDArray[np.double] | None = None
     vm_by_vm: NDArray[np.cdouble] | None = None
+    vm_by_vm_intra: NDArray[np.double] | None = None
     # REMOVE-AT-V5
     extra: InitVar[dict[str, Any] | None] = None
     _extra: dict[str, Any] = field(init=False, repr=False, default_factory=dict)
@@ -204,6 +208,9 @@ class GridPointAggregates:
     ~~~~~~~~~~~~~~~
     vm_by_vm : (num_gp, num_band0, num_band, 6), complex
         Off-diagonal velocity operator outer product (NJC23/IBDB19).
+    vm_by_vm_intra : (num_gp, num_band, 6), real
+        Intra-band products with the mean over the directions at sets of
+        degenerate bands (NJC23/IBDB19 RTA).
     heat_capacity_matrix : (num_temp, num_gp, num_band0, num_band), real
         Heat-capacity matrix (Kubo).
     extra : dict
@@ -219,6 +226,7 @@ class GridPointAggregates:
     gamma_boundary: NDArray[np.double] | None = None
     gamma_elph: NDArray[np.double] | None = None
     vm_by_vm: NDArray[np.cdouble] | None = None
+    vm_by_vm_intra: NDArray[np.double] | None = None
     heat_capacity_matrix: NDArray[np.double] | None = None
     # REMOVE-AT-V5
     extra: InitVar[dict[str, Any] | None] = None

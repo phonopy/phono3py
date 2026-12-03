@@ -135,6 +135,11 @@ class InterBandRTAKappaSolver:
         get_degenerate_ids. shape (num_full_gp, num_band).
     compute_mode_kappa : ComputeModeKappaFn
         Callable that computes the mode-kappa matrix for one grid point.
+    compute_intra_mode_kappa : ComputeModeKappaFn or None, optional
+        Callable that computes the intra-band mode kappa of shape
+        (num_sigma, num_temp, num_band, 6) for one grid point from
+        ``vm_by_vm_intra`` of the aggregates.  It is used when the aggregates
+        have ``vm_by_vm_intra``.  Default None.
     log_level : int
         Verbosity level.
 
@@ -146,6 +151,7 @@ class InterBandRTAKappaSolver:
         frequencies: NDArray[np.double],
         degenerate_ids: NDArray[np.int64],
         compute_mode_kappa: ComputeModeKappaFn,
+        compute_intra_mode_kappa: ComputeModeKappaFn | None = None,
         log_level: int = 0,
     ) -> None:
         """Init method."""
@@ -153,6 +159,7 @@ class InterBandRTAKappaSolver:
         self._frequencies = frequencies
         self._degenerate_ids = degenerate_ids
         self._compute_mode_kappa = compute_mode_kappa
+        self._compute_intra_mode_kappa = compute_intra_mode_kappa
         self._log_level = log_level
 
         self._kappa: NDArray[np.double] | None = None
@@ -161,7 +168,17 @@ class InterBandRTAKappaSolver:
         self._mode_kappa_set_matrix: NDArray[np.double] | None = None
 
     def finalize(self, aggregates: GridPointAggregates) -> None:
-        """Compute kappa and kappa_intra from aggregated data."""
+        """Compute kappa and kappa_intra from aggregated data.
+
+        kappa is the sum of all elements of the mode-kappa matrix.  Without
+        ``vm_by_vm_intra`` in the aggregates, kappa_intra is the sum of its
+        diagonal elements.  With it, kappa_intra is computed from
+        ``vm_by_vm_intra`` by ``compute_intra_mode_kappa``, and the diagonal
+        elements of ``mode_kappa_matrix`` then do not sum to kappa_intra at
+        sets of degenerate bands.  kappa_inter is kappa minus kappa_intra in
+        both cases.
+
+        """
         gamma_eff = compute_effective_gamma(aggregates)
 
         self._mode_kappa_matrix = _fill_mode_kappa_matrix(
@@ -176,9 +193,34 @@ class InterBandRTAKappaSolver:
 
         num_mesh_points = int(np.prod(self._kappa_settings.mesh_numbers))
         self._kappa = self._mode_kappa_matrix.sum(axis=(2, 3, 4)) / num_mesh_points
-        self._kappa_intra = (
-            np.einsum("abijjc->abc", self._mode_kappa_matrix) / num_mesh_points
-        )
+        if aggregates.vm_by_vm_intra is None:
+            self._kappa_intra = (
+                np.einsum("abijjc->abc", self._mode_kappa_matrix) / num_mesh_points
+            )
+        else:
+            self._kappa_intra = (
+                self._sum_intra_mode_kappa(gamma_eff, aggregates) / num_mesh_points
+            )
+
+    def _sum_intra_mode_kappa(
+        self, gamma_eff: NDArray[np.double], aggregates: GridPointAggregates
+    ) -> NDArray[np.double]:
+        """Return the sum over grid points and bands of intra-band mode kappa."""
+        if self._compute_intra_mode_kappa is None:
+            raise RuntimeError(
+                "vm_by_vm_intra is given, but compute_intra_mode_kappa is not."
+            )
+        num_sigma, num_temp = gamma_eff.shape[:2]
+        kappa_intra = np.zeros((num_sigma, num_temp, 6), dtype="double")
+        for i_gp, gp in enumerate(self._kappa_settings.grid_points):
+            kappa_intra += self._compute_intra_mode_kappa(
+                self._frequencies[gp],
+                gamma_eff[:, :, i_gp, :],
+                aggregates,
+                i_gp,
+                self._kappa_settings.conversion_factor,
+            ).sum(axis=2)
+        return kappa_intra
 
     @property
     def kappa(self) -> NDArray[np.double] | None:

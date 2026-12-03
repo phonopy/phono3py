@@ -88,3 +88,48 @@ def compute_interband_mode_kappa(
         vm_by_vm=aggregates.vm_by_vm[i_gp],
         conversion_factor=conversion_factor,
     )
+
+
+def compute_interband_intra_mode_kappa(
+    frequencies: NDArray[np.double],
+    gamma: NDArray[np.double],
+    aggregates: GridPointAggregates,
+    i_gp: int,
+    conversion_factor: float,
+) -> NDArray[np.double]:
+    """Compute intra-band mode-kappa from ``vm_by_vm_intra`` at one grid point.
+
+    The kernel is the diagonal (s = s') of that of
+    ``_compute_interband_mode_kappa_matrix``,
+
+        kappa[s] = C[s,s] * P[s] * g / g^2,  g = 2 * gamma_s,
+
+    where P[s] is ``vm_by_vm_intra`` of band s.  The operations are done in
+    the same order as there, so for a band whose P[s] equals the diagonal of
+    ``vm_by_vm``, the result equals the diagonal element of the mode-kappa
+    matrix.
+
+    Returns
+    -------
+    mode_kappa : ndarray of double, shape (num_sigma, num_temp, num_band, 6)
+
+    """
+    assert aggregates.vm_by_vm_intra is not None
+    assert aggregates.heat_capacity_matrix is not None
+    num_band = len(frequencies)
+    bands = np.arange(num_band)
+    heat_capacity = aggregates.heat_capacity_matrix[:, i_gp, bands, bands]  # tb
+    g_sum = gamma + gamma  # stb
+    denom = g_sum**2
+
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        kappa = (  # stb6
+            heat_capacity[None, :, :, None]
+            * aggregates.vm_by_vm_intra[i_gp][None, None, :, :]
+            * g_sum[:, :, :, None]
+            / denom[:, :, :, None]
+            * conversion_factor
+        )
+        mode_kappa = np.where(np.isfinite(kappa), kappa, 0)
+
+    return mode_kappa

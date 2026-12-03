@@ -214,6 +214,7 @@ class ConductivityCalculatorBase(abc.ABC):
         self._gv_by_gv: NDArray[np.double] | None = None
         self._cv: NDArray[np.double] | None = None
         self._vm_by_vm: NDArray[np.cdouble] | None = None
+        self._vm_by_vm_intra: NDArray[np.double] | None = None
         self._heat_capacity_matrix: NDArray[np.double] | None = None
         self._gamma_iso: NDArray[np.double] | None = None
         self._averaged_pp_interaction: NDArray[np.double] | None = None
@@ -464,6 +465,7 @@ class ConductivityCalculatorBase(abc.ABC):
                     f"{self._vm_by_vm.shape}."
                 )
             self._vm_by_vm = vel_result.vm_by_vm
+        self._vm_by_vm_intra = vel_result.vm_by_vm_intra
 
     def _compute_isotope_if_needed(self) -> None:
         """Compute isotope scattering for all grid points if applicable."""
@@ -506,6 +508,7 @@ class ConductivityCalculatorBase(abc.ABC):
             gamma_boundary=self._gamma_boundary,
             gamma_elph=self._gamma_elph,
             vm_by_vm=self._vm_by_vm,
+            vm_by_vm_intra=self._vm_by_vm_intra,
             heat_capacity_matrix=self._heat_capacity_matrix,
         )
 
