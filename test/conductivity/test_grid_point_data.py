@@ -150,3 +150,39 @@ def test_extra_is_deprecated(cls: type):
     assert record[0].filename == __file__
     with pytest.warns(DeprecationWarning):
         assert result.extra is new_data
+
+
+# REMOVE-AT-V5
+def test_protocol_import_is_deprecated():
+    """Test that importing the Protocols from grid_point_data warns.
+
+    The warnings must point to this file, and the imported classes must be
+    those of phono3py.conductivity.protocols.
+
+    """
+    with pytest.warns(
+        DeprecationWarning, match="grid_point_data is deprecated"
+    ) as record:
+        from phono3py.conductivity.grid_point_data import (
+            HeatCapacitySolver as DeprecatedHeatCapacitySolver,
+        )
+        from phono3py.conductivity.grid_point_data import (
+            ScatteringSolver as DeprecatedScatteringSolver,
+        )
+        from phono3py.conductivity.grid_point_data import (
+            VelocitySolver as DeprecatedVelocitySolver,
+        )
+    assert len(record) == 3
+    assert all(w.filename == __file__ for w in record)
+    assert DeprecatedHeatCapacitySolver is HeatCapacitySolver
+    assert DeprecatedScatteringSolver is ScatteringSolver
+    assert DeprecatedVelocitySolver is VelocitySolver
+
+
+# REMOVE-AT-V5
+def test_unknown_attribute_of_grid_point_data():
+    """Test that other unknown names still raise AttributeError."""
+    import phono3py.conductivity.grid_point_data as grid_point_data
+
+    with pytest.raises(AttributeError, match="has no attribute 'NoSuchName'"):
+        grid_point_data.NoSuchName  # noqa: B018

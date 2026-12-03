@@ -5,8 +5,10 @@ HeatCapacityResult, ScatteringResult) and GridPointAggregates used in
 the conductivity calculation.
 
 Protocol interfaces (VelocitySolver, HeatCapacitySolver,
-ScatteringSolver) are defined in ``phono3py.conductivity.protocols``
-and re-exported here for backward compatibility.
+ScatteringSolver) are defined in ``phono3py.conductivity.protocols`` and
+exported by ``phono3py.conductivity``.  Importing them from this module is
+deprecated.
+
 """
 
 from __future__ import annotations
@@ -276,15 +278,34 @@ def compute_effective_gamma(
 
 
 # ---------------------------------------------------------------------------
-# Re-export Protocol interfaces for backward compatibility.
-# Canonical definitions live in phono3py.conductivity.protocols.
+# Deprecated import of the Protocol interfaces
 # ---------------------------------------------------------------------------
 
-from phono3py.conductivity.protocols import (  # noqa: E402
-    HeatCapacitySolver,
-    ScatteringSolver,
-    VelocitySolver,
-)
+# REMOVE-AT-V5
+_DEPRECATED_PROTOCOLS = ("VelocitySolver", "HeatCapacitySolver", "ScatteringSolver")
+
+
+# REMOVE-AT-V5
+def __getattr__(name: str) -> object:
+    """Return a Protocol formerly re-exported here, with a deprecation warning.
+
+    The Protocols are imported from ``phono3py.conductivity.protocols`` only
+    when they are requested, because that module imports this one.
+
+    """
+    if name in _DEPRECATED_PROTOCOLS:
+        warnings.warn(
+            f"Importing {name} from phono3py.conductivity.grid_point_data is "
+            "deprecated and will be removed in v5.0. Import it from "
+            "phono3py.conductivity instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        from phono3py.conductivity import protocols
+
+        return getattr(protocols, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "GridPointAggregates",
@@ -292,7 +313,4 @@ __all__ = [
     "ScatteringResult",
     "VelocityResult",
     "compute_effective_gamma",
-    "VelocitySolver",
-    "HeatCapacitySolver",
-    "ScatteringSolver",
 ]
