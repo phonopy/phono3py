@@ -286,7 +286,7 @@ class VelocityMatrixSolver:
       yy, zz, yz, xz, xy).
     - ``vm_by_vm_intra`` (num_gp, num_band, 6): real k-star-averaged
       intra-band products, only when ``degenerate_intraband`` is
-      ``"direction-mean"``.
+      ``"direction-mean"`` or ``"intra-set"``.
 
     Notes
     -----
@@ -307,9 +307,10 @@ class VelocityMatrixSolver:
         ``vm_by_vm`` is computed, whose diagonal elements are the products in
         the basis of the eigenvectors chosen by phonopy.  With
         ``"direction-mean"``, ``vm_by_vm_intra`` is also computed, see
-        ``_get_vm_by_vm_intra``.  With ``"intra-set"``, only ``vm_by_vm``
-        is computed, as with ``"n0"``, and the kappa solver sums its
-        elements over the blocks of the sets.  Default "n0".
+        ``_get_vm_by_vm_intra``.  With ``"intra-set"``, the kappa solver
+        sums the elements of ``vm_by_vm`` over the blocks of the sets, and
+        ``vm_by_vm_intra`` is computed only to be written to the output
+        file, see ``_get_vm_by_vm_set_mean``.  Default "n0".
     log_level : int, optional
         Verbosity level. Default 0.
 
@@ -366,7 +367,8 @@ class VelocityMatrixSolver:
             ``group_velocities`` (num_gp, num_band, 3) real and ``vm_by_vm``
             (num_gp, num_band, num_band, 6) complex are set.
             ``vm_by_vm_intra`` (num_gp, num_band, 6) real is set when
-            ``degenerate_intraband`` is ``"direction-mean"``.
+            ``degenerate_intraband`` is ``"direction-mean"`` or
+            ``"intra-set"``.
 
         """
         grid_points = np.asarray(grid_points, dtype="int64")
@@ -376,7 +378,7 @@ class VelocityMatrixSolver:
             (len(grid_points), num_band, num_band, 6), dtype="cdouble", order="C"
         )
         vm_by_vm_intra = None
-        if self._degenerate_intraband == "direction-mean":
+        if self._degenerate_intraband != "n0":
             vm_by_vm_intra = np.zeros(
                 (len(grid_points), num_band, 6), dtype="double", order="C"
             )
@@ -390,8 +392,14 @@ class VelocityMatrixSolver:
             for i_gp, grid_point in enumerate(grid_points):
                 vm = self._velocity_obj.velocity_matrices[i_gp]
                 vm_by_vm[i_gp] = self._get_vm_by_vm(int(grid_point), vm)
-                if vm_by_vm_intra is not None:
+                if vm_by_vm_intra is None:
+                    continue
+                if self._degenerate_intraband == "direction-mean":
                     vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra(int(grid_point), vm)
+                else:
+                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_set_mean(
+                        int(grid_point), vm_by_vm[i_gp]
+                    )
         return VelocityResult(
             group_velocities=gv, vm_by_vm=vm_by_vm, vm_by_vm_intra=vm_by_vm_intra
         )
@@ -483,6 +491,48 @@ class VelocityMatrixSolver:
                 vm_by_vm_intra[:, i_pair] += rotated[:, a, b]
         vm_by_vm_intra /= self._get_multiplicity(grid_point)
         return vm_by_vm_intra
+
+    def _get_vm_by_vm_set_mean(
+        self,
+        grid_point: int,
+        vm_by_vm: NDArray[np.cdouble],
+    ) -> NDArray[np.double]:
+        """Return the sums of vm_by_vm over the blocks of the sets per band.
+
+        For a set I of degenerate bands, each band of I is given
+
+            sum_{s, s' in I} Re vm_by_vm[s, s'] / |I|,
+
+        and a band that is not degenerate is given its diagonal element.  The
+        sum of these products times C_s / (2 gamma_s) over the bands is the
+        intra-band part with ``"intra-set"`` when the frequencies and the
+        linewidths of the bands of each set are equal.  The sets are those of
+        the degenerate_ids of the phonons.
+
+        Parameters
+        ----------
+        grid_point : int
+            BZ grid point index.
+        vm_by_vm : ndarray of cdouble, shape (num_band, num_band, 6)
+            k-star-averaged products at the grid point, see ``_get_vm_by_vm``.
+
+        Returns
+        -------
+        ndarray of double, shape (num_band, 6)
+
+        """
+        phonons = self._pp.phonons
+        assert phonons is not None
+        ids = phonons.degenerate_ids[grid_point]
+        bands = np.arange(len(ids))
+        set_mean = vm_by_vm[bands, bands].real.copy()
+        for set_id in np.unique(ids):
+            set_bands = np.flatnonzero(ids == set_id)
+            if len(set_bands) < 2:
+                continue
+            block = vm_by_vm[np.ix_(set_bands, set_bands)].real
+            set_mean[set_bands] = block.sum(axis=(0, 1)) / len(set_bands)
+        return set_mean
 
     def _get_vm_by_vm(
         self,

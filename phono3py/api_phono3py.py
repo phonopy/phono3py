@@ -54,6 +54,7 @@ from phonopy.structure.cells import (
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import resolve_lang
+from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.lbte_init import get_thermal_conductivity_LBTE
 from phono3py.conductivity.rta_init import get_thermal_conductivity_RTA
@@ -2438,6 +2439,7 @@ class Phono3py:
         read_gamma: bool = False,
         is_N_U: bool = False,
         transport_type: str | None = None,
+        degenerate_intraband: DegenerateIntraband = "n0",
         write_kappa: bool = False,
         write_gamma_detail: bool = False,
         write_collision: bool = False,
@@ -2572,6 +2574,14 @@ class Phono3py:
         transport_type : str, optional
             ``"NJC23"``, ``"IBDB19"``, or ``None``. Default
             is ``None``.
+        degenerate_intraband : str, optional
+            Experimental. RTA with ``transport_type`` ``"NJC23"`` or
+            ``"IBDB19"`` only. Intra-band part at sets of degenerate bands,
+            ``"n0"``, ``"direction-mean"`` or ``"intra-set"``. The total
+            thermal conductivity does not depend on it. With
+            ``"direction-mean"`` or ``"intra-set"``, the intra-band velocity
+            products ``vm_by_vm_intra`` and this choice are written to the
+            kappa file. Default is ``"n0"``.
         write_kappa : bool, optional
             Write thermal conductivity and related properties to a
             file. With multiple :attr:`sigmas`, one file is written per
@@ -2668,6 +2678,7 @@ class Phono3py:
                 gv_delta_q=gv_delta_q,
                 is_full_pp=is_full_pp,
                 transport_type=transport_type,
+                degenerate_intraband=degenerate_intraband,
                 pinv_cutoff=pinv_cutoff,
                 pinv_solver=pinv_solver,
                 pinv_method=pinv_method,
@@ -2700,6 +2711,7 @@ class Phono3py:
                 is_full_pp=is_full_pp,
                 is_N_U=is_N_U,
                 transport_type=transport_type,
+                degenerate_intraband=degenerate_intraband,
                 write_gamma=write_gamma,
                 read_gamma=read_gamma,
                 write_kappa=write_kappa,

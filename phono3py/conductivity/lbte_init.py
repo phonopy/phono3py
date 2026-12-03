@@ -13,6 +13,7 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy.phonon.grid import get_ir_grid_points
 
+from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import LBTECalculator
 from phono3py.conductivity.exceptions import LBTECollisionReadError, LBTEInputError
 from phono3py.conductivity.factory import conductivity_calculator
@@ -293,6 +294,7 @@ def get_thermal_conductivity_LBTE(
     gv_delta_q: float | None = None,
     is_full_pp: bool = False,
     transport_type: str | None = None,
+    degenerate_intraband: DegenerateIntraband = "n0",
     pinv_cutoff: float | None = None,
     pinv_solver: int = 0,  # default: dsyev in lapacke
     pinv_method: int = 0,  # default: abs(eig) < cutoff
@@ -366,6 +368,7 @@ def get_thermal_conductivity_LBTE(
         is_kappa_star=is_kappa_star,
         gv_delta_q=gv_delta_q,
         is_full_pp=is_full_pp,
+        degenerate_intraband=degenerate_intraband,
         pinv_cutoff=_pinv_cutoff,
         pinv_solver=pinv_solver,
         pinv_method=pinv_method,
@@ -399,6 +402,7 @@ def _run_standard_lbte(
     is_kappa_star: bool,
     gv_delta_q: float | None,
     is_full_pp: bool,
+    degenerate_intraband: DegenerateIntraband,
     pinv_cutoff: float,
     pinv_solver: int,
     pinv_method: int,
@@ -435,6 +439,7 @@ def _run_standard_lbte(
         pinv_cutoff=pinv_cutoff,
         pinv_solver=pinv_solver,
         pinv_method=pinv_method,
+        degenerate_intraband=degenerate_intraband,
         log_level=log_level,
         lang=lang,
     )

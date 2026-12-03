@@ -155,6 +155,91 @@ K_TOT     300.0       3.724      3.976      3.975      0.000      0.000      0.0
 For this system the two built-in variants `njc23` and `ibdb19` give `K_inter`
 values that agree to within about 1%.
 
+(degenerate_intraband)=
+
+## Intra-band part at degenerate bands
+
+At some q-points two or more bands have the same frequency, for example the
+transverse acoustic bands along a high-symmetry line of a cubic crystal. Such a
+set of degenerate bands has no unique eigenvectors: any orthonormal combination
+of the eigenvectors phonopy chooses is also a valid set of eigenvectors. The
+velocity matrix elements between bands of the same set change with this choice.
+
+`K_TOT` does not depend on the choice. The diagonal elements of the velocity
+matrix in a set do depend on it, and so does the split of `K_TOT` into `K_intra`
+and `K_inter`. The option `--degenerate-intraband` (experimental) selects how
+`K_intra` is formed at such sets. It is used with `--br` and `--tt njc23` or
+`--tt ibdb19`:
+
+```
+phono3py ... --br --tt njc23 --degenerate-intraband direction-mean
+```
+
+- `n0` (default) forms `K_intra` from the diagonal elements of the velocity
+  matrix with the eigenvectors that phonopy chooses. `K_intra` therefore depends
+  on that choice at the sets of degenerate bands.
+- `direction-mean` uses the group velocities near the q-point. Away from the
+  q-point the degenerate bands split, and the group velocity of each band
+  depends on the direction from which the q-point is approached. `K_intra` is
+  formed from the products of these group velocities, averaged over the
+  directions. It does not depend on the choice of the eigenvectors. Away from
+  the sets of degenerate bands, it is the same as with `n0`.
+- `intra-set` counts every pair of bands of the same set in `K_intra`, the
+  pairs of different bands included. `K_inter` then has only the pairs of bands
+  of different sets. This `K_intra` does not depend on the choice of the
+  eigenvectors either. It differs more from the other two choices, and the
+  difference decreases slowly as the sampling mesh is refined, so a converged
+  `K_intra` needs a denser mesh.
+
+The group velocities shown on the screen and written as `group_velocity` in
+the kappa file are those of the eigenvectors that phonopy chooses, for every
+choice of this option. At the sets of degenerate bands, `K_intra` with
+`direction-mean` or `intra-set` is not formed from these group velocities, and
+the products of the group velocities in the file do not give this `K_intra`.
+
+With `direction-mean` or `intra-set`, the kappa file contains two more
+datasets. `degenerate_intraband` is the choice. `vm_by_vm_intra` contains the
+products $P^{\alpha\beta}_{\mathbf{q}j}$ of the velocities from which `K_intra`
+is formed, for each irreducible q-point and band, summed over the arms of the
+star of $\mathbf{q}$. The six components are in the order xx, yy, zz, yz, xz,
+xy. With `intra-set`, each band of a set has the sum of the velocity products
+over all pairs of bands of the set, divided by the number of bands of the set.
+`K_intra` is
+
+$$
+\kappa^{\alpha\beta}_{\mathrm{intra}} =
+\frac{c}{N} \sum_{\mathbf{q}} \sum_{j}
+\frac{C_{\mathbf{q}j}}{2\Gamma_{\mathbf{q}j}} P^{\alpha\beta}_{\mathbf{q}j} ,
+$$
+
+where the sum runs over the irreducible q-points, $N$ is the number of grid
+points of the mesh, $c$ is `kappa_unit_conversion`, $C_{\mathbf{q}j}$ is
+`heat_capacity` and $\Gamma_{\mathbf{q}j}$ is `gamma`. Modes with
+$\Gamma_{\mathbf{q}j} = 0$ are left out of the sum. When isotope scattering
+is included, $\Gamma_{\mathbf{q}j}$ is the sum of `gamma` and `gamma_isotope`.
+With boundary scattering (`--bmfp`), $\Gamma_{\mathbf{q}j}$ also includes the
+boundary scattering rate, which is not written in the file. Without isotope and
+boundary scattering, for the 8x8x8 mesh,
+
+```python
+import h5py
+import numpy as np
+
+with h5py.File("kappa-m888.hdf5") as f:
+    cv = f["heat_capacity"][:]
+    gamma = f["gamma"][:]
+    products = f["vm_by_vm_intra"][:]
+    conversion = f["kappa_unit_conversion"][()]
+    num_grid_points = np.prod(f["mesh"][:])
+
+weights = np.zeros_like(gamma)
+weights[gamma > 0] = cv[gamma > 0] / (2 * gamma[gamma > 0])
+kappa_intra = np.einsum("tgj,gjc->tc", weights, products) * conversion / num_grid_points
+```
+
+gives `kappa_intra` with the shape (temperatures, 6), the same as the
+`kappa_intra` dataset of the file.
+
 ## `--tt wte`
 
 The solution of the Wigner transport equation is provided as a separate plugin,

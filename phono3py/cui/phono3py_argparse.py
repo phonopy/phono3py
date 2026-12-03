@@ -896,6 +896,16 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help=("Transport type of thermal conductivity calculation"),
     )
     parser.add_argument(
+        "--degenerate-intraband",
+        dest="degenerate_intraband",
+        default=None,
+        help=(
+            "Experimental. Intra-band part at sets of degenerate bands with "
+            "--tt NJC23 or IBDB19 in RTA: n0 (default), direction-mean or "
+            "intra-set"
+        ),
+    )
+    parser.add_argument(
         "--ts",
         "--temperature",
         nargs="+",
@@ -1165,6 +1175,7 @@ class Phono3pyMockArgs:
     create_forces_fc2: Sequence[str | os.PathLike] | None = None
     create_forces_fc3: Sequence[str | os.PathLike] | None = None
     create_forces_fc3_file: str | os.PathLike | None = None
+    degenerate_intraband: str | None = None
     exclude_gamma_acoustic: bool | None = None
     fc_calculator: str | None = None
     fc_calculator_options: str | None = None

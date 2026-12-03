@@ -51,6 +51,7 @@ from phono3py._lang import (
     c_omp_max_threads,
     have_c_ext,
 )
+from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.exceptions import LBTEInputError
 from phono3py.cui.create_force_constants import (
     develop_or_load_pypolymlp,
@@ -1036,6 +1037,11 @@ def _init_phph_interaction(
 
         if settings.transport_type is not None:
             print(f"Optional transport type: {settings.transport_type.upper()}")
+        if settings.degenerate_intraband.lower() != "n0":
+            print(
+                "Intra-band part at degenerate bands (experimental): "
+                f"{settings.degenerate_intraband.lower()}"
+            )
         if settings.pinv_cutoff is not None:
             print(
                 f"Pseudo inversion cutoff of collision matrix: {settings.pinv_cutoff}"
@@ -1668,6 +1674,9 @@ def main(**argparse_control: Any) -> None:
                 write_kappa=True,
                 is_N_U=settings.is_N_U,
                 transport_type=settings.transport_type,
+                degenerate_intraband=cast(
+                    DegenerateIntraband, settings.degenerate_intraband.lower()
+                ),
                 write_gamma_detail=settings.write_gamma_detail,
                 write_collision=settings.write_collision,
                 read_collision=settings.read_collision,
