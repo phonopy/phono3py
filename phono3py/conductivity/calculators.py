@@ -633,6 +633,16 @@ class RTACalculator(ConductivityCalculatorBase):
         """Return symmetrised v-outer-v, shape (num_gp, num_band0, 6)."""
         return self._gv_by_gv
 
+    @property
+    def vm_by_vm_intra(self) -> NDArray[np.double] | None:
+        """Return intra-band velocity products, shape (num_gp, num_band, 6).
+
+        These are set when ``degenerate_intraband`` of the kappa settings is
+        ``"direction-mean"`` or ``"intra-set"``, see ``VelocityMatrixSolver``.
+
+        """
+        return self._vm_by_vm_intra
+
     @ConductivityCalculatorBase.gamma.setter  # type: ignore[attr-defined]
     def gamma(self, gamma: NDArray[np.double]) -> None:
         """Set gamma and mark as read from file."""

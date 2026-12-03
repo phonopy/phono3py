@@ -870,6 +870,14 @@ experimental.
 `wte` invokes the external phono3py-wte plugin. More detail is documented at
 {ref}`inter_band_transport`.
 
+### `--degenerate-intraband` (`DEGENERATE_INTRABAND`)
+
+Experimental. Select how the intra-band part of the thermal conductivity is
+formed at sets of degenerate bands, with `--br` and `--tt njc23` or `--tt
+ibdb19`. The choices are `n0` (default), `direction-mean` and `intra-set`. The
+total thermal conductivity is the same for every choice. More detail is
+documented at {ref}`degenerate_intraband`.
+
 ## Scattering
 
 ### `--isotope` (`ISOTOPE =.TRUE.`)

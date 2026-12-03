@@ -184,6 +184,12 @@ class ConductivityRTAWriter:
         kappa = br.kappa
         gv = br.group_velocities
         gv_by_gv = br.gv_by_gv
+        vm_by_vm_intra = br.vm_by_vm_intra
+        degenerate_intraband = (
+            br.kappa_settings.degenerate_intraband
+            if vm_by_vm_intra is not None
+            else None
+        )
         mode_cv = br.mode_heat_capacities
         ave_pp = br.averaged_pp_interaction
         qpoints = br.qpoints
@@ -211,6 +217,8 @@ class ConductivityRTAWriter:
                 frequency=frequencies,
                 group_velocity=gv,
                 gv_by_gv=gv_by_gv,
+                vm_by_vm_intra=vm_by_vm_intra,
+                degenerate_intraband=degenerate_intraband,
                 heat_capacity=mode_cv,
                 kappa=kappa[i],
                 extra_datasets=extra_at_sigma,

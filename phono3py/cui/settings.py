@@ -87,6 +87,7 @@ class Phono3pySettings(Settings):
         self.subtract_forces_fc2: str | None = None
         self.temperatures: list[float] | None = None
         self.transport_type: str | None = None
+        self.degenerate_intraband: str = "n0"
         self.use_ave_pp: bool = False
         self.use_grg: bool = False
         self.use_legacy_backend: bool = False
@@ -340,6 +341,10 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "transport_type" in arg_list:
             if args.transport_type:
                 self._confs["transport_type"] = args.transport_type
+
+        if "degenerate_intraband" in arg_list:
+            if args.degenerate_intraband:
+                self._confs["degenerate_intraband"] = args.degenerate_intraband
 
         if "lapack_zheev_uplo" in arg_list:
             if args.lapack_zheev_uplo is not None:
@@ -603,6 +608,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             # string
             if conf_key in (
                 "transport_type",
+                "degenerate_intraband",
                 "create_forces_fc3_file",
                 "output_yaml_filename",
                 "subtract_forces",
@@ -723,6 +729,10 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         # Choice of thermal conductivity type
         if "transport_type" in params:
             settings.transport_type = params["transport_type"]
+
+        # Choice of intra-band part at sets of degenerate bands (experimental)
+        if "degenerate_intraband" in params:
+            settings.degenerate_intraband = params["degenerate_intraband"]
 
         # Compact force constants or full force constants
         if "compact_fc" in params:

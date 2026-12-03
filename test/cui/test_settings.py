@@ -79,3 +79,27 @@ def test_v5_tag(tmp_path: pathlib.Path, name: str):
     settings = Phono3pyConfParser(filename=conf, args=args).settings
     for other in V5_OPTIONS:
         assert getattr(settings, BOOLEAN_OPTIONS[other]) is (other != name)
+
+
+@pytest.mark.parametrize(
+    "options,expected",
+    [([], "n0"), (["--degenerate-intraband", "direction-mean"], "direction-mean")],
+)
+def test_degenerate_intraband_option(options: list[str], expected: str):
+    """--degenerate-intraband sets the choice, which is n0 without it."""
+    parser, _ = get_run_parser()
+    args = parser.parse_args(options)
+    settings = Phono3pyConfParser(args=args).settings
+    assert settings.degenerate_intraband == expected
+
+
+def test_degenerate_intraband_tag(tmp_path: pathlib.Path):
+    """DEGENERATE_INTRABAND in a conf file is read, and the option overrides it."""
+    conf = tmp_path / "phono3py.conf"
+    conf.write_text("DEGENERATE_INTRABAND = intra-set\n")
+    parser, _ = get_run_parser()
+    settings = Phono3pyConfParser(filename=conf, args=parser.parse_args([])).settings
+    assert settings.degenerate_intraband == "intra-set"
+    args = parser.parse_args(["--degenerate-intraband", "direction-mean"])
+    settings = Phono3pyConfParser(filename=conf, args=args).settings
+    assert settings.degenerate_intraband == "direction-mean"

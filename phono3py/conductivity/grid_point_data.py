@@ -88,8 +88,8 @@ class VelocityResult:
         Off-diagonal velocity operator/matrix outer product.
         Only set by off-diagonal velocity solvers (e.g. NJC23, IBDB19).
     vm_by_vm_intra : ndarray of double, shape (num_gp, num_band, 6), optional
-        Intra-band products with the mean over the directions at sets of
-        degenerate bands, see ``VelocityMatrixSolver``.
+        Intra-band products at sets of degenerate bands with the choice
+        ``"direction-mean"`` or ``"intra-set"``, see ``VelocityMatrixSolver``.
     extra : dict
         Plugin-specific data.  Deprecated and will be removed in v5.0.
 
@@ -211,8 +211,8 @@ class GridPointAggregates:
     vm_by_vm : (num_gp, num_band0, num_band, 6), complex
         Off-diagonal velocity operator outer product (NJC23/IBDB19).
     vm_by_vm_intra : (num_gp, num_band, 6), real
-        Intra-band products with the mean over the directions at sets of
-        degenerate bands (NJC23/IBDB19 RTA).
+        Intra-band products at sets of degenerate bands with the choice
+        ``"direction-mean"`` or ``"intra-set"`` (NJC23/IBDB19 RTA).
     heat_capacity_matrix : (num_temp, num_gp, num_band0, num_band), real
         Heat-capacity matrix (Kubo).
     extra : dict

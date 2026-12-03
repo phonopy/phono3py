@@ -912,6 +912,8 @@ def write_kappa_to_hdf5(
     frequency: NDArray[np.double] | None = None,
     group_velocity: NDArray[np.double] | None = None,
     gv_by_gv: NDArray[np.double] | None = None,
+    vm_by_vm_intra: NDArray[np.double] | None = None,
+    degenerate_intraband: str | None = None,
     mean_free_path: NDArray[np.double] | None = None,
     heat_capacity: NDArray[np.double] | None = None,
     kappa: NDArray[np.double] | None = None,
@@ -941,6 +943,10 @@ def write_kappa_to_hdf5(
 
     ``extra_datasets`` is a plugin extension point: each key becomes an HDF5
     dataset name and the corresponding array is written with compression.
+
+    ``vm_by_vm_intra`` is the intra-band velocity products of the inter-band
+    RTA methods, and ``degenerate_intraband`` is the choice of the intra-band
+    part at sets of degenerate bands with which they were computed.
 
     """
     if band_index is None:
@@ -975,6 +981,14 @@ def write_kappa_to_hdf5(
             )
         if gv_by_gv is not None:
             w.create_dataset("gv_by_gv", data=gv_by_gv)
+        if vm_by_vm_intra is not None:
+            w.create_dataset(
+                "vm_by_vm_intra", data=vm_by_vm_intra, compression=compression
+            )
+        if degenerate_intraband is not None:
+            w.create_dataset(
+                "degenerate_intraband", data=np.bytes_(degenerate_intraband)
+            )
         # if mean_free_path is not None:
         #     w.create_dataset('mean_free_path', data=mean_free_path,
         #                      compression=compression)
