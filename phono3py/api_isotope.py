@@ -36,6 +36,7 @@ class Phono3pyIsotope:
         symmetrize_tetrahedra: bool = False,
         average_degenerate_weights: bool = False,
         exclude_gamma_acoustic: bool = False,
+        use_two_sided_weights: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
     ) -> None:
         """Init method.
@@ -59,8 +60,8 @@ class Phono3pyIsotope:
             Widths of the Gaussian smearing in THz, one calculation for each.
             None in the list means the tetrahedron method. If None, [None].
         frequency_factor_to_THz : float, optional
-            Deprecated. Passing a non-None value emits a
-            ``DeprecationWarning``. If None,
+            Deprecated and will be removed in v5.0. Passing a non-None value
+            emits a ``DeprecationWarning``. If None,
             ``get_physical_units().DefaultToTHz``.
         use_grg : bool, optional, default=False
             Use a generalized regular grid.
@@ -70,8 +71,9 @@ class Phono3pyIsotope:
             Phonon modes with frequency below this value in THz are left out.
             If None, 0.
         lapack_zheev_uplo : str, optional
-            Deprecated. 'L' or 'U' passed to the LAPACK zheev phonon solver.
-            Passing it emits a ``DeprecationWarning``. If None, 'L'.
+            Deprecated and will be removed in v5.0. 'L' or 'U' passed to the
+            LAPACK zheev phonon solver. Passing it emits a
+            ``DeprecationWarning``. If None, 'L'.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -88,6 +90,11 @@ class Phono3pyIsotope:
             smallest absolute values are set to zero after the phonons are
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
+        use_two_sided_weights : bool, optional, default=False
+            When True, the integration weights of the tetrahedron method are
+            the mean of those at the frequency points shifted by -1e-12 and
+            +1e-12 THz, see ``Isotope``. Used only with the tetrahedron method
+            (``sigma=None``).
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'.
 
@@ -98,21 +105,25 @@ class Phono3pyIsotope:
         else:
             self._sigmas = sigmas
 
+        # REMOVE-AT-V5
         if frequency_factor_to_THz is None:
             _frequency_factor_to_THz = get_physical_units().DefaultToTHz
         else:
             warnings.warn(
-                "frequency_factor_to_THz parameter is deprecated.",
+                "frequency_factor_to_THz parameter is deprecated and will be "
+                "removed in v5.0.",
                 DeprecationWarning,
                 stacklevel=2,
             )
             _frequency_factor_to_THz = frequency_factor_to_THz
 
+        # REMOVE-AT-V5
         if lapack_zheev_uplo is None:
             _lapack_zheev_uplo: Literal["L", "U"] = "L"
         else:
             warnings.warn(
-                "lapack_zheev_uplo parameter is deprecated.",
+                "lapack_zheev_uplo parameter is deprecated and will be "
+                "removed in v5.0.",
                 DeprecationWarning,
                 stacklevel=2,
             )
@@ -123,14 +134,15 @@ class Phono3pyIsotope:
             primitive,
             mass_variances=mass_variances,
             band_indices=band_indices,
-            frequency_factor_to_THz=_frequency_factor_to_THz,
+            frequency_factor_to_THz=_frequency_factor_to_THz,  # REMOVE-AT-V5
             use_grg=use_grg,
             symprec=symprec,
             cutoff_frequency=cutoff_frequency,
-            lapack_zheev_uplo=_lapack_zheev_uplo,
+            lapack_zheev_uplo=_lapack_zheev_uplo,  # REMOVE-AT-V5
             symmetrize_tetrahedra=symmetrize_tetrahedra,
             average_degenerate_weights=average_degenerate_weights,
             exclude_gamma_acoustic=exclude_gamma_acoustic,
+            use_two_sided_weights=use_two_sided_weights,
             lang=lang,
         )
 

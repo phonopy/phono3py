@@ -184,6 +184,12 @@ class ConductivityRTAWriter:
         kappa = br.kappa
         gv = br.group_velocities
         gv_by_gv = br.gv_by_gv
+        vm_by_vm_intra = br.vm_by_vm_intra
+        degenerate_intraband = (
+            br.kappa_settings.degenerate_intraband
+            if vm_by_vm_intra is not None
+            else None
+        )
         mode_cv = br.mode_heat_capacities
         ave_pp = br.averaged_pp_interaction
         qpoints = br.qpoints
@@ -211,6 +217,8 @@ class ConductivityRTAWriter:
                 frequency=frequencies,
                 group_velocity=gv,
                 gv_by_gv=gv_by_gv,
+                vm_by_vm_intra=vm_by_vm_intra,
+                degenerate_intraband=degenerate_intraband,
                 heat_capacity=mode_cv,
                 kappa=kappa[i],
                 extra_datasets=extra_at_sigma,
@@ -316,25 +324,26 @@ class ConductivityLBTEWriter:
 
         if i is not None:
             gp = grid_points[i]
+            # Index of the grid point in the collision matrix. gamma and
+            # gamma_isotope are indexed by i.
             if is_one_gp_colmat:
-                igp = 0
+                i_colmat = 0
+            elif is_reducible_collision_matrix:
+                i_colmat = int(interaction.bz_grid.bzg2grg[gp])
             else:
-                if is_reducible_collision_matrix:
-                    igp = interaction.bz_grid.bzg2grg[gp]
-                else:
-                    igp = i
+                i_colmat = i
             if all_bands_exist(interaction):
                 for j, sigma in enumerate(sigmas):
                     if gamma_isotope is not None:
-                        gamma_isotope_at_sigma = gamma_isotope[j, igp]
+                        gamma_isotope_at_sigma = gamma_isotope[j, i]
                     else:
                         gamma_isotope_at_sigma = None
                     write_collision_to_hdf5(
                         temperatures,
                         mesh,
-                        gamma=gamma[j, :, igp],
+                        gamma=gamma[j, :, i],
                         gamma_isotope=gamma_isotope_at_sigma,
-                        collision_matrix=collision_matrix[j, :, igp],
+                        collision_matrix=collision_matrix[j, :, i_colmat],
                         grid_point=gp,
                         sigma=sigma,
                         sigma_cutoff=sigma_cutoff,
@@ -344,15 +353,15 @@ class ConductivityLBTEWriter:
                 for j, sigma in enumerate(sigmas):
                     for k, bi in enumerate(interaction.band_indices):
                         if gamma_isotope is not None:
-                            gamma_isotope_at_sigma = gamma_isotope[j, igp, k]
+                            gamma_isotope_at_sigma = gamma_isotope[j, i, k]
                         else:
                             gamma_isotope_at_sigma = None
                         write_collision_to_hdf5(
                             temperatures,
                             mesh,
-                            gamma=gamma[j, :, igp, k],
+                            gamma=gamma[j, :, i, k],
                             gamma_isotope=gamma_isotope_at_sigma,
-                            collision_matrix=collision_matrix[j, :, igp, k],
+                            collision_matrix=collision_matrix[j, :, i_colmat, k],
                             grid_point=gp,
                             band_index=bi,
                             sigma=sigma,
@@ -407,8 +416,6 @@ class ConductivityLBTEWriter:
         gamma_isotope = lbte.gamma_isotope
         f_vector = lbte.f_vectors
         mode_cv = lbte.mode_heat_capacities
-        mfp = lbte.mfp
-        assert mfp is not None
         boundary_mfp = lbte.boundary_mfp
 
         coleigs = lbte.collision_eigenvalues
@@ -435,7 +442,6 @@ class ConductivityLBTEWriter:
                 bz_grid=bz_grid,
                 frequency=frequencies,
                 group_velocity=gv,
-                mean_free_path=mfp[i],
                 heat_capacity=mode_cv,
                 kappa=kappa[i],
                 kappa_RTA=kappa_RTA[i],

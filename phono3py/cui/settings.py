@@ -11,6 +11,13 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy.cui.settings import ConfParser, Settings, fracval
 
+# Conf keys turned on by V5 = .TRUE. (--v5) unless given explicitly.
+V5_DEFAULT_KEYS = (
+    "exclude_gamma_acoustic",
+    "average_degenerate_weights",
+    "isotope_two_sided_weights",
+)
+
 
 class Phono3pySettings(Settings):
     """Setting parameter container."""
@@ -38,6 +45,7 @@ class Phono3pySettings(Settings):
         self.is_gruneisen: bool = False
         self.is_imag_self_energy: bool = False
         self.is_isotope: bool = False
+        self.use_isotope_two_sided_weights: bool = False
         self.is_joint_dos: bool = False
         self.is_kappa_star: bool = True
         self.is_lbte: bool = False
@@ -72,7 +80,6 @@ class Phono3pySettings(Settings):
         self.random_displacements_fc2: int | Literal["auto"] | None = None
         self.scattering_event_class: int | None = None  # scattering event class 1 or 2
         self.sigma_cutoff_width: float | None = None
-        self.solve_collective_phonon: bool = False
         self.show_symfc_memory_usage: bool = False
         self.use_symfc_projector: bool = False
         self.symfc_memory_size: float | None = None
@@ -80,6 +87,7 @@ class Phono3pySettings(Settings):
         self.subtract_forces_fc2: str | None = None
         self.temperatures: list[float] | None = None
         self.transport_type: str | None = None
+        self.degenerate_intraband: str = "n0"
         self.use_ave_pp: bool = False
         self.use_grg: bool = False
         self.use_legacy_backend: bool = False
@@ -115,9 +123,23 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             self._read_file(filename)
         if args is not None:
             self._read_options(args)
+        self._set_v5_defaults()
         self._parse_conf()
         self.settings = Phono3pySettings(load_phono3py_yaml=load_phono3py_yaml)
         self._set_settings(self.settings)
+
+    def _set_v5_defaults(self) -> None:
+        """Turn on the options that will be on by default in v5.0.
+
+        With V5 = .TRUE. in the conf file or --v5, the conf keys in
+        V5_DEFAULT_KEYS are set to .TRUE. unless they are given in the conf
+        file or by command options, which take precedence.
+
+        """
+        if self._confs.get("v5", "").lower() != ".true.":
+            return
+        for key in V5_DEFAULT_KEYS:
+            self._confs.setdefault(key, ".true.")
 
     def _read_options(self, args: argparse.Namespace) -> None:
         super()._read_options(args)  # store data in self._confs
@@ -222,6 +244,16 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             elif args.is_isotope is False:
                 self._confs["isotope"] = ".false."
 
+        if "use_isotope_two_sided_weights" in arg_list:
+            if args.use_isotope_two_sided_weights:
+                self._confs["isotope_two_sided_weights"] = ".true."
+            elif args.use_isotope_two_sided_weights is False:
+                self._confs["isotope_two_sided_weights"] = ".false."
+
+        if "v5" in arg_list:
+            if args.v5:
+                self._confs["v5"] = ".true."
+
         if "is_joint_dos" in arg_list:
             if args.is_joint_dos:
                 self._confs["joint_dos"] = ".true."
@@ -309,6 +341,10 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "transport_type" in arg_list:
             if args.transport_type:
                 self._confs["transport_type"] = args.transport_type
+
+        if "degenerate_intraband" in arg_list:
+            if args.degenerate_intraband:
+                self._confs["degenerate_intraband"] = args.degenerate_intraband
 
         if "lapack_zheev_uplo" in arg_list:
             if args.lapack_zheev_uplo is not None:
@@ -401,12 +437,6 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             if args.sigma_cutoff_width is not None:
                 self._confs["sigma_cutoff_width"] = args.sigma_cutoff_width
 
-        if "solve_collective_phonon" in arg_list:
-            if args.solve_collective_phonon:
-                self._confs["collective_phonon"] = ".true."
-            elif args.solve_collective_phonon is False:
-                self._confs["collective_phonon"] = ".false."
-
         if "show_symfc_memory_usage" in arg_list:
             if args.show_symfc_memory_usage:
                 self._confs["show_symfc_memory_usage"] = ".true."
@@ -447,13 +477,14 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             elif args.use_grg is False:
                 self._confs["use_grg"] = ".false."
 
+        # REMOVE-AT-V5
         if "use_rust" in arg_list and args.use_rust:
             import warnings
 
             warnings.warn(
-                "--rust is a deprecated no-op in phono3py v4; the Rust backend "
-                "is now the default. Pass --legacy-backend to opt back into "
-                "the C extension.",
+                "--rust is a deprecated no-op and will be removed in v5.0. The Rust "
+                "backend is now the default. Pass --legacy-backend to opt back "
+                "into the C extension.",
                 DeprecationWarning,
                 stacklevel=2,
             )
@@ -515,7 +546,6 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 "use_ave_pp",
                 "use_grg",
                 "use_legacy_backend",
-                "collective_phonon",
                 "write_gamma_detail",
                 "write_gamma",
                 "write_collision",
@@ -531,6 +561,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 "gruneisen",
                 "imag_self_energy",
                 "isotope",
+                "isotope_two_sided_weights",
                 "joint_dos",
                 "lbte",
                 "N_U",
@@ -577,6 +608,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             # string
             if conf_key in (
                 "transport_type",
+                "degenerate_intraband",
                 "create_forces_fc3_file",
                 "output_yaml_filename",
                 "subtract_forces",
@@ -698,9 +730,9 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "transport_type" in params:
             settings.transport_type = params["transport_type"]
 
-        # Solve collective phonons
-        if "collective_phonon" in params:
-            settings.solve_collective_phonon = params["collective_phonon"]
+        # Choice of intra-band part at sets of degenerate bands (experimental)
+        if "degenerate_intraband" in params:
+            settings.degenerate_intraband = params["degenerate_intraband"]
 
         # Compact force constants or full force constants
         if "compact_fc" in params:
@@ -766,6 +798,10 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         # Calculate lifetime due to isotope scattering
         if "isotope" in params:
             settings.is_isotope = params["isotope"]
+
+        # Tetrahedron weights of isotope scattering from both sides of vertices
+        if "isotope_two_sided_weights" in params:
+            settings.use_isotope_two_sided_weights = params["isotope_two_sided_weights"]
 
         # Calculate joint-DOS
         if "joint_dos" in params:

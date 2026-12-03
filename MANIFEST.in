@@ -1,6 +1,3 @@
-graft c
-graft example
-include __nanoversion__.txt
-include LICENSE
-recursive-include test *
-recursive-exclude test *.pyc
+prune .github
+prune doc
+exclude .clang-format .gitignore .pre-commit-config.yaml cmake-format.py

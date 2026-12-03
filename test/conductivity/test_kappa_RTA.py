@@ -1,11 +1,13 @@
 """Test for Conductivity_RTA.py."""
 
 import itertools
+import pathlib
 
 import numpy as np
 import pytest
 
 from phono3py import Phono3py
+from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
 
 
 @pytest.mark.parametrize(
@@ -209,6 +211,62 @@ def test_kappa_RTA_si_N_U(si_pbesol):
     np.testing.assert_allclose(np.sum(gU_ref, axis=1), gU[0, 0].sum(axis=1), atol=0.05)
 
 
+def test_kappa_RTA_si_read_gamma_ave_pp(
+    si_pbesol: Phono3py, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Test RTA with averaged ph-ph interaction read with gamma by Si.
+
+    Gamma is recomputed with the averaged ph-ph interaction stored in
+    kappa-m*.hdf5 by is_full_pp=True.
+
+    """
+    monkeypatch.chdir(tmp_path)
+    ph3 = si_pbesol
+    ph3.mesh_numbers = [4, 4, 4]
+    ph3.init_phph_interaction()
+    ph3.run_thermal_conductivity(temperatures=[300], is_full_pp=True, write_kappa=True)
+    tc = ph3.thermal_conductivity
+    gamma_full_pp = tc.gamma[0, 0].copy()
+    ave_pp = tc.averaged_pp_interaction.copy()
+    grid_points = tc.grid_points.copy()
+
+    ph3.run_thermal_conductivity(temperatures=[300], read_gamma=True, use_ave_pp=True)
+    gamma = ph3.thermal_conductivity.gamma[0, 0]
+
+    gamma_ref = _get_gamma_with_ave_pp(ph3, grid_points, ave_pp, 300)
+    assert not np.allclose(gamma_ref, gamma_full_pp, atol=1e-5)
+    np.testing.assert_allclose(gamma, gamma_ref, atol=1e-8)
+
+
+def test_kappa_RTA_si_ave_pp_without_ave_pp(si_pbesol: Phono3py):
+    """Test that use_ave_pp without averaged ph-ph interaction fails."""
+    ph3 = si_pbesol
+    ph3.mesh_numbers = [4, 4, 4]
+    ph3.init_phph_interaction()
+    with pytest.raises(RuntimeError, match="Averaged ph-ph interaction"):
+        ph3.run_thermal_conductivity(temperatures=[300], use_ave_pp=True)
+
+
+def _get_gamma_with_ave_pp(
+    ph3: Phono3py,
+    grid_points: np.ndarray,
+    ave_pp: np.ndarray,
+    temperature: float,
+) -> np.ndarray:
+    """Return gamma at grid points computed with averaged ph-ph interaction."""
+    ise = ImagSelfEnergy(ph3.phph_interaction)
+    gamma = np.zeros_like(ave_pp)
+    for i, gp in enumerate(grid_points):
+        ise.set_grid_point(gp)
+        ise.set_sigma(None)
+        ise.run_integration_weights()
+        ise.set_averaged_pp_interaction(ave_pp[i])
+        ise.temperature = temperature
+        ise.run()
+        gamma[i] = ise.imag_self_energy
+    return gamma
+
+
 def test_kappa_RTA_nacl(nacl_pbe: Phono3py):
     """Test RTA by NaCl."""
     ref_kappa_RTA = [7.881, 7.881, 7.881, 0, 0, 0]
@@ -329,6 +387,38 @@ def test_kappa_RTA_aln_iso_average_degenerate_weights(aln_lda: Phono3py):
     np.testing.assert_allclose(ref_kappa_RTA_iso_average, kappa_average, atol=0.1)
 
 
+def test_kappa_RTA_si_iso_two_sided_weights(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
+):
+    """Test RTA with isotope tetrahedron weights from both sides by Si.
+
+    With the weights also averaged over degenerate bands, kappa depends
+    neither on rounding errors nor on the eigenvectors in the degenerate
+    subspaces. The two-sided weights lower kappa from 96.935 to 96.851.
+
+    """
+    import phono3py.conductivity.calculators as calculators
+
+    flags = []
+    isotope_class = calculators.Isotope
+
+    def _isotope(*args, **kwargs):
+        flags.append(kwargs["use_two_sided_weights"])
+        return isotope_class(*args, **kwargs)
+
+    monkeypatch.setattr(calculators, "Isotope", _isotope)
+    ref_kappa_RTA_iso = [96.851, 96.851, 96.851, 0, 0, 0]
+    kappa = _get_kappa(
+        si_pbesol,
+        [9, 9, 9],
+        is_isotope=True,
+        average_degenerate_weights=True,
+        use_isotope_two_sided_weights=True,
+    ).ravel()
+    assert flags == [True]
+    np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.05)
+
+
 def test_kappa_RTA_aln_symmetrize_tetrahedra(
     aln_lda: Phono3py, monkeypatch: pytest.MonkeyPatch
 ):
@@ -409,6 +499,7 @@ def _get_kappa(
     symmetrize_tetrahedra=False,
     exclude_gamma_acoustic=False,
     average_degenerate_weights=False,
+    use_isotope_two_sided_weights=False,
 ):
     ph3.mesh_numbers = mesh
     ph3.init_phph_interaction(
@@ -422,6 +513,7 @@ def _get_kappa(
             300,
         ],
         is_isotope=is_isotope,
+        use_isotope_two_sided_weights=use_isotope_two_sided_weights,
         is_full_pp=is_full_pp,
         transport_type=transport_type,
     )

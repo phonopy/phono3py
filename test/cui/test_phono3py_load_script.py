@@ -184,6 +184,47 @@ def test_phono3py_load_exclude_gamma_acoustic():
             os.chdir(original_cwd)
 
 
+def test_phono3py_load_isotope_two_sided_weights(monkeypatch: pytest.MonkeyPatch):
+    """Test phono3py-load script with --isotope-two-sided-weights by Si.
+
+    The option reaches Isotope, and it is off without the option.
+
+    """
+    import phono3py.conductivity.calculators as calculators
+
+    flags = []
+    isotope_class = calculators.Isotope
+
+    def _isotope(*args, **kwargs):
+        flags.append(kwargs["use_two_sided_weights"])
+        return isotope_class(*args, **kwargs)
+
+    monkeypatch.setattr(calculators, "Isotope", _isotope)
+    for use_isotope_two_sided_weights in (None, True):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            original_cwd = pathlib.Path.cwd()
+            os.chdir(temp_dir)
+
+            try:
+                argparse_control = _get_phono3py_load_args(
+                    cwd / ".." / "phono3py_params_Si-111-222.yaml",
+                    is_bterta=True,
+                    is_isotope=True,
+                    use_isotope_two_sided_weights=use_isotope_two_sided_weights,
+                    temperatures=[
+                        "300",
+                    ],
+                    mesh_numbers=["5", "5", "5"],
+                )
+                with pytest.raises(SystemExit) as excinfo:
+                    main(**argparse_control)
+                assert excinfo.value.code == 0
+            finally:
+                os.chdir(original_cwd)
+
+    assert flags == [False, True]
+
+
 def test_phono3py_load_generates_kappa_hdf5_contents():
     """Run phono3py-load and validate generated kappa hdf5 content."""
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -312,6 +353,46 @@ def test_phono3py_load_lbte():
             os.chdir(original_cwd)
 
 
+@pytest.mark.parametrize("write_collision", [None, True])
+def test_phono3py_load_lbte_with_band_indices(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    write_collision: bool | None,
+):
+    """Test direct solution with a part of bands.
+
+    Without --write-collision, the error message is shown and exit code is 1.
+    With it, collisions of the bands are written and kappa is not computed.
+
+    """
+    monkeypatch.chdir(tmp_path)
+    argparse_control = _get_phono3py_load_args(
+        cwd / ".." / "phono3py_params_Si111.yaml",
+        is_lbte=True,
+        band_indices=["5", "6"],
+        temperatures=["300"],
+        mesh_numbers=["3", "3", "3"],
+        write_collision=write_collision,
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        main(**argparse_control)
+    out = capsys.readouterr().out
+
+    if write_collision:
+        assert excinfo.value.code == 0
+        filenames = {p.name for p in tmp_path.glob("collision-*.hdf5")}
+        assert filenames == {
+            f"collision-m333-g{gp}-b{bi}.hdf5" for gp in (0, 1, 4, 5) for bi in (5, 6)
+        }
+        assert not list(tmp_path.glob("kappa-*.hdf5"))
+        assert "Only collisions are computed" in out
+    else:
+        assert excinfo.value.code == 1
+        assert "Direct solution of LBTE needs all bands." in out
+        assert not list(tmp_path.glob("collision-*.hdf5"))
+
+
 @pytest.mark.parametrize(
     "load_phono3py_yaml,fc_calculator,fc_calculator_options",
     [
@@ -339,7 +420,7 @@ def test_phono3py_load_with_typeII_dataset(
 
         try:
             argparse_control = _get_phono3py_load_args(
-                cwd / ".." / "phono3py_params-Si111-rd.yaml.xz",
+                cwd / ".." / "phono3py_params_Si-111-222-rd.yaml.xz",
                 load_phono3py_yaml=load_phono3py_yaml,
                 fc_calculator=fc_calculator,
                 fc_calculator_options=fc_calculator_options,
@@ -1495,6 +1576,7 @@ def test_phono3py_init_mode_requires_init_flag(
             os.chdir(original_cwd)
 
 
+# REMOVE-AT-V5
 def test_phono3py_load_deprecation_warning(
     capsys: pytest.CaptureFixture[str],
 ):
@@ -1541,11 +1623,14 @@ def _get_phono3py_load_args(
     fc_calculator: str | None = None,
     fc_calculator_options: str | None = None,
     load_phono3py_yaml: bool = True,
+    band_indices: Sequence | None = None,
+    grid_points: Sequence | None = None,
     is_bterta: bool | None = None,
     is_displacement: bool | None = None,
     is_fc3_r0_average: bool | None = None,
     is_full_fc: bool | None = None,
     is_isotope: bool | None = None,
+    use_isotope_two_sided_weights: bool | None = None,
     is_N_U: bool | None = None,
     is_lbte: bool | None = None,
     mesh_numbers: Sequence | None = None,
@@ -1560,6 +1645,7 @@ def _get_phono3py_load_args(
     exclude_gamma_acoustic: bool | None = None,
     temperatures: Sequence | None = None,
     use_pypolymlp: bool | None = None,
+    write_collision: bool | None = None,
     write_gamma: bool | None = None,
     write_gamma_detail: bool | None = None,
     write_phonon: bool | None = None,
@@ -1573,6 +1659,8 @@ def _get_phono3py_load_args(
         # assert phono3py_yaml_filepath is not None
         mockargs = Phono3pyMockArgs(
             filename=filename,
+            band_indices=band_indices,
+            grid_points=grid_points,
             create_forces_fc2=create_forces_fc2,
             create_forces_fc3=create_forces_fc3,
             create_forces_fc3_file=create_forces_fc3_file,
@@ -1583,6 +1671,7 @@ def _get_phono3py_load_args(
             is_fc3_r0_average=is_fc3_r0_average,
             is_full_fc=is_full_fc,
             is_isotope=is_isotope,
+            use_isotope_two_sided_weights=use_isotope_two_sided_weights,
             is_N_U=is_N_U,
             is_lbte=is_lbte,
             log_level=1,
@@ -1598,6 +1687,7 @@ def _get_phono3py_load_args(
             exclude_gamma_acoustic=exclude_gamma_acoustic,
             temperatures=temperatures,
             use_pypolymlp=use_pypolymlp,
+            write_collision=write_collision,
             write_gamma=write_gamma,
             write_gamma_detail=write_gamma_detail,
             write_phonon=write_phonon,
@@ -1617,6 +1707,7 @@ def _get_phono3py_load_args(
             is_fc3_r0_average=is_fc3_r0_average,
             is_full_fc=is_full_fc,
             is_isotope=is_isotope,
+            use_isotope_two_sided_weights=use_isotope_two_sided_weights,
             is_N_U=is_N_U,
             is_lbte=is_lbte,
             mesh_numbers=mesh_numbers,

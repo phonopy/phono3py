@@ -1,17 +1,13 @@
 cmake_minimum_required(VERSION 3.20)
 
-if(DEFINED ENV{PHONO3PY_NO_C_EXT} AND NOT "$ENV{PHONO3PY_NO_C_EXT}" STREQUAL "0")
-    # Declare project with no language so CMake skips C/C++ compiler detection.
-    # scikit-build-core's build step still calls CMake even with no targets, so the
-    # project() call has to happen before we bail out.
-    project(${SKBUILD_PROJECT_NAME} NONE)
-    message(STATUS "PHONO3PY_NO_C_EXT is set; skipping _phono3py and _phononcalc")
-    return()
+if(NOT SKBUILD_PROJECT_NAME)
+    set(SKBUILD_PROJECT_NAME phono3py)
 endif()
 
 option(PHONO3PY_USE_OMP "Option to search OpenMP library" ON)
 option(PHONO3PY_USE_MTBLAS "Use multithread BLAS if it exists" ON)
 option(BUILD_WITHOUT_LAPACKE "Option to build without LAPACKE" ON)
+option(USE_CONDA_PATH "Search LAPACKE in CONDA_PREFIX" ON)
 
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 project(${SKBUILD_PROJECT_NAME})

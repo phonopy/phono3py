@@ -1,6 +1,6 @@
 [build-system]
-requires = ["scikit-build-core", "nanobind<2.10.0", "numpy"]
-build-backend = "scikit_build_core.build"
+requires = ["setuptools>=77", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "phono3py"
@@ -10,7 +10,8 @@ description = "This is the phono3py module."
 authors = [{ name = "Atsushi Togo", email = "atztogo@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
-    "phonopy>=4.10.0,<4.11.0",
+    "phonopy>=4.13.0,<4.14.0",
+    "phonors>=0.9.0",
 ]
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
@@ -22,33 +23,14 @@ Repository = "https://github.com/phonopy/phono3py"
 [project.scripts]
 phono3py = "phono3py.scripts.phono3py:run"
 phono3py-init = "phono3py.scripts.phono3py_init:run"
-phono3py-load = "phono3py.scripts.phono3py_load:run"
+phono3py-load = "phono3py.scripts.phono3py_load:run"  # REMOVE-AT-V5
 phono3py-coleigplot = "phono3py.scripts.phono3py_coleigplot:run"
 phono3py-kaccum = "phono3py.scripts.phono3py_kaccum:run"
 phono3py-kdeplot = "phono3py.scripts.phono3py_kdeplot:run"
 
 
-[tool.scikit-build]
-build.verbose = true
-logging.level = "INFO"
-metadata.version.provider = "scikit_build_core.metadata.setuptools_scm"
-sdist.exclude = ["*"]
-sdist.include = [
-    "test",
-    "LICENSE",
-    "c",
-    "example",
-    "phono3py",
-    "pyproject.toml",
-    "CMakeLists.txt",
-    "README.md",
-]
-
-[tool.scikit-build.cmake.define]
-PHONO3PY_USE_MTBLAS = {env="PHONO3PY_USE_MTBLAS", default="ON"}
-USE_CONDA_PATH = {env="USE_CONDA_PATH", default="ON"}
-PHONO3PY_USE_OMP = {env="PHONO3PY_USE_OMP", default="ON"}
-BUILD_WITHOUT_LAPACKE = {env="BUILD_WITHOUT_LAPACKE", default="ON"}
+[tool.setuptools.packages.find]
+include = ["phono3py*"]
 
 [tool.setuptools_scm]
 write_to = "phono3py/_version.py"

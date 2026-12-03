@@ -51,6 +51,45 @@ def test_supercell_displacements_AlN(aln_cell: PhonopyAtoms):
     assert len(ph3.phonon_supercells_with_displacements) == 6
 
 
+@pytest.mark.parametrize("is_random", [False, True])
+def test_supercell_displacements_keep_species(is_random: bool):
+    """Test that displaced supercells keep the species of the perfect supercell.
+
+    Species labels such as B1 and B2 share an atomic number, so they are lost
+    if the displaced supercells are rebuilt from atomic numbers.
+
+    """
+    cell = PhonopyAtoms(
+        symbols=["B1", "N1", "B2", "N2"],
+        masses=[10.811, 14.007, 11.0, 14.007],
+        cell=np.diag([3.0, 3.1, 3.2]),
+        scaled_positions=[[0, 0, 0], [0.5, 0, 0], [0.5, 0.5, 0], [0, 0.5, 0]],
+    )
+    ph3 = Phono3py(
+        cell,
+        supercell_matrix=[2, 1, 1],
+        phonon_supercell_matrix=[2, 2, 1],
+        primitive_matrix="P",
+    )
+    if is_random:
+        ph3.generate_displacements(number_of_snapshots=2, random_seed=1)
+        ph3.generate_fc2_displacements(number_of_snapshots=2, random_seed=1)
+    else:
+        ph3.generate_displacements()
+        ph3.generate_fc2_displacements()
+
+    for perfect, displaced in (
+        (ph3.supercell, ph3.supercells_with_displacements),
+        (ph3.phonon_supercell, ph3.phonon_supercells_with_displacements),
+    ):
+        cells = [c for c in displaced if c is not None]
+        assert cells
+        for c in cells:
+            assert c.symbols == perfect.symbols
+            np.testing.assert_array_equal(c.species_ids, perfect.species_ids)
+            np.testing.assert_allclose(c.masses, perfect.masses)
+
+
 def test_displacements_setter_Si(si_pbesol_111_222_fd: Phono3py):
     """Test Phono3py.displacements setter and Phono3py.phonon_displacements setter.
 
@@ -240,6 +279,41 @@ def test_use_pypolymlp_mgo(mgo_222rd_444rd: Phono3py):
     assert isinstance(ph3.thermal_conductivity, RTACalculator)
     assert ph3.thermal_conductivity.kappa is not None
     assert pytest.approx(63.547, abs=2e-1) == ph3.thermal_conductivity.kappa[0, 0, 0]
+
+
+def _produce_fc3_si_111_symfc(fc_calculator_options: str | None) -> Phono3py:
+    """Return Phono3py of Si 1x1x1 after produce_fc3 by symfc."""
+    ph3 = phono3py.load(
+        cwd.parent / "phono3py_params_Si-111-222.yaml", produce_fc=False, log_level=0
+    )
+    ph3.produce_fc3(fc_calculator="symfc", fc_calculator_options=fc_calculator_options)
+    return ph3
+
+
+@pytest.mark.parametrize("fc_calculator_options", ["cutoff=4|cutoff=3", "|cutoff=3"])
+def test_produce_fc3_symfc_options_with_pipe(fc_calculator_options: str):
+    """Test that produce_fc3 forwards the fc3 part of options separated by "|"."""
+    ph3_ref = _produce_fc3_si_111_symfc("cutoff=3")
+    ph3 = _produce_fc3_si_111_symfc(fc_calculator_options)
+    assert ph3.fc3_cutoff == pytest.approx(3)
+    assert ph3.fc3 is not None
+    assert ph3_ref.fc3 is not None
+    np.testing.assert_allclose(ph3.fc3, ph3_ref.fc3, atol=1e-8)
+
+
+def test_produce_fc3_symfc_penalty():
+    """Test that penalty in fc_calculator_options reaches symfc.
+
+    For this dataset, penalty=1e-6 shrinks the largest element of fc3 from
+    about 32 to about 1, so the factor 0.1 below fails when the penalty is
+    not passed to symfc.
+
+    """
+    ph3_ref = _produce_fc3_si_111_symfc(None)
+    ph3 = _produce_fc3_si_111_symfc("penalty=1e-6")
+    assert ph3.fc3 is not None
+    assert ph3_ref.fc3 is not None
+    assert np.abs(ph3.fc3).max() < 0.1 * np.abs(ph3_ref.fc3).max()
 
 
 @pytest.mark.parametrize("is_compact_fc", [True, False])

@@ -6,10 +6,6 @@ Built-in methods
     Standard BTE in the relaxation time approximation.
 "std-lbte"
     Standard BTE via direct LBTE solution.
-"SMM19-rta"
-    SMM19 transport equation in RTA (experimental).
-"SMM19-lbte"
-    SMM19 transport equation via direct solution (experimental).
 "NJC23-rta"
     Green-Kubo formula in RTA.
 "NJC23-lbte"
@@ -39,13 +35,14 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Sequence
-from typing import Any, Literal, TypeAlias
+from typing import Any, Literal, TypeAlias, get_args
 
 import numpy as np
 from numpy.typing import NDArray
 
 from phono3py.conductivity.build_components import (
     CalculatorConfig,
+    DegenerateIntraband,
     VariantContext,
     build_lbte_kappa_settings,
     build_rot_grid_points,
@@ -55,6 +52,7 @@ from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.collision_matrix_kernel import (
     create_collision_matrix_kernel,
 )
+from phono3py.conductivity.exceptions import LBTEInputError
 from phono3py.conductivity.heat_capacity_solvers import ModeHeatCapacitySolver
 from phono3py.conductivity.kappa_solvers import LBTEKappaSolver, RTAKappaSolver
 from phono3py.conductivity.lbte_collision_solver import LBTECollisionSolver
@@ -73,6 +71,18 @@ _InternalFactory: TypeAlias = Callable[["Interaction", "CalculatorConfig"], Any]
 # Populated at module load with all built-in factories.
 # External plugins are added via register_variant().
 _REGISTRY: dict[str, _InternalFactory] = {}
+
+# Methods removed from phono3py, mapped to the error message shown when one
+# of them is requested and no plugin has registered it.
+_SMM19_REMOVED_MESSAGE = (
+    "The SMM19 transport type was removed from phono3py. The Wigner "
+    "transport equation is provided by the plugin 'phono3py-wte' "
+    "(https://github.com/MSimoncelli/phono3py-wte), invoked via '--tt wte'."
+)
+_REMOVED_METHODS: dict[str, str] = {
+    "smm19-rta": _SMM19_REMOVED_MESSAGE,
+    "smm19-lbte": _SMM19_REMOVED_MESSAGE,
+}
 
 
 def _run_phonon_solver(interaction: Interaction) -> None:
@@ -130,6 +140,7 @@ def _build_rta_calculator(
         kappa_settings=kappa_settings,
         is_isotope=config.is_isotope,
         mass_variances=config.mass_variances,
+        use_isotope_two_sided_weights=config.use_isotope_two_sided_weights,
         is_N_U=config.is_N_U,
         is_gamma_detail=config.is_gamma_detail,
         sigma_cutoff_width=config.sigma_cutoff,
@@ -149,6 +160,9 @@ def _build_lbte_calculator(
     """Build an LBTECalculator from variant component factories."""
     _run_phonon_solver(interaction)
     kappa_settings = build_lbte_kappa_settings(interaction, config)
+    grid_point_indices = _get_lbte_grid_point_indices(
+        kappa_settings.grid_points, config.grid_points
+    )
     assert interaction.phonons is not None
     frequencies = interaction.phonons.frequencies
     rot_grid_points = build_rot_grid_points(kappa_settings)
@@ -175,12 +189,12 @@ def _build_lbte_calculator(
         frequencies=frequencies,
         degenerate_ids=interaction.phonons.degenerate_ids,
         rot_grid_points=rot_grid_points,
-        solve_collective_phonon=config.solve_collective_phonon,
         pinv_cutoff=config.pinv_cutoff,
         pinv_solver=config.pinv_solver,
         pinv_method=config.pinv_method,
         lang=config.lang,
         log_level=config.log_level,
+        is_one_gp_colmat=grid_point_indices is not None,
     )
     ctx = VariantContext(
         interaction=interaction,
@@ -205,11 +219,47 @@ def _build_lbte_calculator(
         kappa_settings=kappa_settings,
         is_isotope=config.is_isotope,
         mass_variances=config.mass_variances,
+        use_isotope_two_sided_weights=config.use_isotope_two_sided_weights,
         is_full_pp=config.is_full_pp,
         sigma_cutoff_width=config.sigma_cutoff,
         log_level=config.log_level,
         lang=config.lang,
+        grid_point_indices=grid_point_indices,
     )
+
+
+def _get_lbte_grid_point_indices(
+    lbte_grid_points: NDArray[np.int64],
+    grid_points: NDArray[np.int64] | None,
+) -> NDArray[np.int64] | None:
+    """Return indices of specified grid points in grid points of LBTE.
+
+    Parameters
+    ----------
+    lbte_grid_points : ndarray of int64
+        BZ grid points whose collisions form the collision matrix, i.e.,
+        irreducible grid points, or all grid points without k-star.
+    grid_points : ndarray of int64 or None
+        BZ grid points where collisions are computed. None means all.
+
+    Returns
+    -------
+    ndarray of int64 or None
+        Indices in ``lbte_grid_points``. None when ``grid_points`` is None.
+
+    """
+    if grid_points is None:
+        return None
+    indices = []
+    for gp in grid_points:
+        matched = np.where(lbte_grid_points == gp)[0]
+        if len(matched) == 0:
+            raise LBTEInputError(
+                f"Grid point {gp} is not an irreducible grid point. Collisions "
+                "of the direct solution are computed at irreducible grid points."
+            )
+        indices.append(matched[0])
+    return np.array(indices, dtype="int64")
 
 
 def register_variant(
@@ -233,7 +283,7 @@ def register_variant(
     Parameters
     ----------
     name : str
-        Variant name (e.g. ``"std"``, ``"SMM19"``, ``"NJC23"``).  Becomes
+        Variant name (e.g. ``"std"``, ``"NJC23"``, ``"IBDB19"``).  Becomes
         the prefix of the registered method names.
     make_velocity_solver : callable
         ``(ctx: VariantContext) -> VelocitySolver``.
@@ -297,6 +347,7 @@ def conductivity_calculator(
     sigma_cutoff: float | None = None,
     is_isotope: bool = False,
     mass_variances: NDArray[np.double] | None = None,
+    use_isotope_two_sided_weights: bool = False,
     boundary_mfp: float | None = None,
     use_ave_pp: bool = False,
     is_kappa_star: bool = True,
@@ -308,7 +359,7 @@ def conductivity_calculator(
     is_N_U: bool = False,
     is_gamma_detail: bool = False,
     is_reducible_collision_matrix: bool = False,
-    solve_collective_phonon: bool = False,
+    degenerate_intraband: DegenerateIntraband = "n0",
     pinv_cutoff: float = 1.0e-8,
     pinv_solver: int = 0,
     pinv_method: int = 0,
@@ -327,9 +378,8 @@ def conductivity_calculator(
     sigmas : sequence of (float or None)
         Smearing widths.  A None entry selects the tetrahedron method.
     method : str, optional
-        Calculation method.  Built-in: "std-rta", "std-lbte", "SMM19-rta",
-        "SMM19-lbte", "NJC23-rta", "NJC23-lbte", "IBDB19-rta",
-        "IBDB19-lbte".  Default "std-rta".
+        Calculation method.  Built-in: "std-rta", "std-lbte", "NJC23-rta",
+        "NJC23-lbte", "IBDB19-rta", "IBDB19-lbte".  Default "std-rta".
     grid_points : array-like or None, optional
         BZ grid point indices.  None uses irreducible grid points.  Default None.
     sigma_cutoff : float or None, optional
@@ -338,6 +388,10 @@ def conductivity_calculator(
         Include isotope scattering.  Default False.
     mass_variances : array-like or None, optional
         Mass variances for isotope scattering.  Default None.
+    use_isotope_two_sided_weights : bool, optional
+        Tetrahedron weights of isotope scattering are the mean of those at
+        the frequency points shifted by -1e-12 and +1e-12 THz.  See
+        ``use_two_sided_weights`` of ``Isotope``.  Default False.
     boundary_mfp : float or None, optional
         Boundary mean free path in micrometres.  Default None.
     use_ave_pp : bool, optional
@@ -360,8 +414,19 @@ def conductivity_calculator(
         Store per-triplet gamma (RTA only).  Default False.
     is_reducible_collision_matrix : bool, optional
         Use full reducible collision matrix (LBTE only).  Default False.
-    solve_collective_phonon : bool, optional
-        Use Chaput collective-phonon method (LBTE only).  Default False.
+    degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
+        Intra-band part at sets of degenerate bands, for the methods
+        "NJC23-rta" and "IBDB19-rta" only.  With "n0", it is formed from the
+        diagonal elements of the velocity matrix in the basis of the
+        eigenvectors chosen by phonopy, which depends on this choice.  With
+        "direction-mean", it is formed from the mean over the directions of
+        the products of the group velocities in the limit to the q-point,
+        which does not.  With "intra-set", it is the sum of the elements of
+        the mode-kappa matrix over the pairs of bands of the same set, and
+        the inter-band part has only the pairs of bands of different sets.
+        This sum does not depend on the choice when the frequencies and the
+        linewidths of the bands of each set are equal.  The total kappa is the
+        same.  Default "n0".
     pinv_cutoff : float, optional
         Eigenvalue cutoff for pseudo-inversion (LBTE only).  Default 1e-8.
     pinv_solver : int, optional
@@ -369,9 +434,9 @@ def conductivity_calculator(
     pinv_method : int, optional
         Pseudo-inverse criterion (LBTE only).  Default 0.
     lang : {"C", "Python", "Rust"}, optional
-        Backend for scattering-kernel operations.  ``"Rust"`` is
-        currently only wired through the RTA low-memory collision path;
-        LBTE and other paths fall back to the C backend.  Default "C".
+        Backend of the scattering computations and the operations on the
+        collision matrix.  ``"C"`` falls back to ``"Rust"`` when the C
+        extension is not installed.  Default "Rust".
     log_level : int, optional
         Verbosity.  Default 0.
     rust_gp_batch_size : int or None, optional
@@ -389,6 +454,8 @@ def conductivity_calculator(
 
     """
     if method.lower() not in _REGISTRY:
+        if method.lower() in _REMOVED_METHODS:
+            raise NotImplementedError(_REMOVED_METHODS[method.lower()])
         raise NotImplementedError(
             f"method='{method}' is not implemented. "
             f"Registered methods: {sorted(_REGISTRY)}. "
@@ -396,6 +463,20 @@ def conductivity_calculator(
         )
 
     from phono3py._lang import log_dispatch
+
+    if degenerate_intraband not in get_args(DegenerateIntraband):
+        raise ValueError(
+            f"degenerate_intraband='{degenerate_intraband}' is not one of "
+            f"{get_args(DegenerateIntraband)}."
+        )
+    if degenerate_intraband != "n0" and method.lower() not in (
+        "njc23-rta",
+        "ibdb19-rta",
+    ):
+        raise ValueError(
+            f"degenerate_intraband='{degenerate_intraband}' is implemented only "
+            f"for the methods 'NJC23-rta' and 'IBDB19-rta', not '{method}'."
+        )
 
     log_dispatch(lang, f"conductivity_calculator[{method.lower()}]")
 
@@ -406,6 +487,7 @@ def conductivity_calculator(
         sigma_cutoff=sigma_cutoff,
         is_isotope=is_isotope,
         mass_variances=mass_variances,
+        use_isotope_two_sided_weights=use_isotope_two_sided_weights,
         boundary_mfp=boundary_mfp,
         use_ave_pp=use_ave_pp,
         is_kappa_star=is_kappa_star,
@@ -417,7 +499,7 @@ def conductivity_calculator(
         is_N_U=is_N_U,
         is_gamma_detail=is_gamma_detail,
         is_reducible_collision_matrix=is_reducible_collision_matrix,
-        solve_collective_phonon=solve_collective_phonon,
+        degenerate_intraband=degenerate_intraband,
         pinv_cutoff=pinv_cutoff,
         pinv_solver=pinv_solver,
         pinv_method=pinv_method,
@@ -475,11 +557,6 @@ except ImportError:
 
 try:
     import phono3py.conductivity.ibdb19  # noqa: F401, E402
-except ImportError:
-    pass
-
-try:
-    import phono3py.conductivity.smm19  # noqa: F401, E402
 except ImportError:
     pass
 

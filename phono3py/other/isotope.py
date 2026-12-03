@@ -19,7 +19,7 @@ from phonopy.phonon.tetrahedron_method import (
     get_tetrahedra_relative_gr_grid_address,
 )
 from phonopy.structure.atomic_data import get_atomic_data
-from phonopy.structure.atoms import PhonopyAtoms
+from phonopy.structure.atoms import PhonopyAtoms, split_symbol_and_index
 from phonopy.structure.cells import Primitive
 from phonopy.structure.symmetry import Symmetry
 
@@ -33,6 +33,9 @@ from phono3py.phonon.solver import (
     run_phonon_solver_rust,
     zero_gamma_acoustic_frequencies,
 )
+
+# Shift of frequency points in THz, see use_two_sided_weights of Isotope.
+_FREQUENCY_POINT_SHIFT = 1e-12
 
 
 def get_unique_grid_points(
@@ -97,12 +100,33 @@ def get_unique_grid_points(
     return np.array(np.unique(neighboring_grid_points), dtype="int64")
 
 
+def get_isotope_symbol(symbol: str) -> str:
+    """Return the element symbol used to look up isotope data.
+
+    A labeled symbol such as "B1" gives "B". A symbol that is not a single
+    element with an optional index, such as "GeSn" of a merged mixed-species
+    site, is returned unchanged.
+
+    """
+    try:
+        element, _ = split_symbol_and_index(symbol)
+    except RuntimeError:
+        return symbol
+    return element
+
+
 def get_mass_variances(
     primitive: PhonopyAtoms | None = None,
     symbols: Sequence[str] | None = None,
     isotope_data: dict | None = None,
 ) -> NDArray[np.double]:
-    """Calculate mass variances."""
+    """Calculate mass variances.
+
+    The isotope data of a symbol is taken from ``isotope_data`` by the symbol
+    itself (e.g. "B1"), then from ``isotope_data`` by its element (e.g. "B"),
+    and otherwise from the database of phonopy by its element.
+
+    """
     _symbols: Sequence[str]
     if primitive is not None:
         _symbols = primitive.symbols
@@ -114,10 +138,13 @@ def get_mass_variances(
     _isotope_data = {}
     phonopy_isotope_data = get_atomic_data().isotope_data
     for s in _symbols:
+        element = get_isotope_symbol(s)
         if isotope_data is not None and s in isotope_data:
             _isotope_data[s] = isotope_data[s]
+        elif isotope_data is not None and element in isotope_data:
+            _isotope_data[s] = isotope_data[element]
         else:
-            _isotope_data[s] = phonopy_isotope_data[s]
+            _isotope_data[s] = phonopy_isotope_data[element]
 
     mass_variances = []
     for s in _symbols:
@@ -152,6 +179,7 @@ class Isotope:
         symmetrize_tetrahedra: bool = False,
         average_degenerate_weights: bool = False,
         exclude_gamma_acoustic: bool = False,
+        use_two_sided_weights: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
     ):
         """Init method.
@@ -222,6 +250,15 @@ class Isotope:
             smallest absolute values are set to zero after the phonons are
             solved or set. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
+        use_two_sided_weights : bool, optional, default=False
+            When True, the integration weights of the tetrahedron method are
+            the mean of those at the frequency points shifted by -1e-12 and
+            +1e-12 THz. The frequency points equal vertex frequencies at the
+            grid point and at q' equivalent to it by symmetry, but only up to
+            rounding errors of about 1e-14 THz, on which the weights then
+            depend. The shift is larger than these errors and smaller than
+            THM_EPSILON (1e-10) of the tetrahedron method. Used only with the
+            tetrahedron method (``sigma=None``).
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'.
 
@@ -245,6 +282,7 @@ class Isotope:
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._average_degenerate_weights = average_degenerate_weights
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        self._use_two_sided_weights = use_two_sided_weights
         if lang in ("C", "Rust"):
             lang = resolve_lang(lang)
         self._lang: Literal["C", "Python", "Rust"] = lang
@@ -359,6 +397,7 @@ class Isotope:
         """
         return self._phonons
 
+    # REMOVE-AT-V5
     def get_phonons(
         self,
     ) -> tuple[
@@ -412,6 +451,7 @@ class Isotope:
             keyword.
 
         """
+        # REMOVE-AT-V5
         if not isinstance(phonons, PhononData):
             if eigenvectors is None or phonon_done is None:
                 raise TypeError(
@@ -575,6 +615,9 @@ class Isotope:
         The frequencies are those on all BZ-grid. So all those grid points in
         BZ-grid, i.e., self._grid_points, are passed to get_integration_weights.
 
+        With use_two_sided_weights, the weights are the mean of those at the
+        shifted frequency points (see ``__init__``).
+
         """
         assert self._phonons is not None
         assert self._grid_points is not None
@@ -591,15 +634,19 @@ class Isotope:
             dtype="double",
             order="C",
         )
-        self._integration_weights = self._finalize_integration_weights(
+        integration_weights = [
             get_integration_weights(
-                freq_points,
+                freq_points + shift,
                 self._phonons.frequencies,
                 self._bz_grid,
                 grid_points=self._grid_points,
                 lang=lang,
                 symmetrize_tetrahedra=self._symmetrize_tetrahedra,
             )
+            for shift in self._frequency_point_shifts
+        ]
+        self._integration_weights = self._finalize_integration_weights(
+            np.mean(integration_weights, axis=0)
         )
 
     def _set_integration_weights_py(self) -> None:
@@ -623,6 +670,8 @@ class Isotope:
             (num_grid_points, len(calc_band_indices), num_band), dtype="double"
         )
 
+        freq_points = self._phonons.frequencies[self._grid_point, calc_band_indices]
+        shifts = self._frequency_point_shifts
         for i, gp in enumerate(self._grid_points):
             tfreqs = get_tetrahedra_frequencies(
                 gp, self._bz_grid, relative_grid_address, self._phonons.frequencies
@@ -630,9 +679,11 @@ class Isotope:
 
             for bi, frequencies in enumerate(tfreqs):
                 thm.set_tetrahedra_omegas(frequencies)
-                thm.run(self._phonons.frequencies[self._grid_point, calc_band_indices])
-                iw = thm.get_integration_weight()
-                integration_weights[i, :, bi] = iw
+                for shift in shifts:
+                    thm.run(freq_points + shift)
+                    integration_weights[i, :, bi] += thm.get_integration_weight()
+
+        integration_weights /= len(shifts)
 
         self._integration_weights = self._finalize_integration_weights(
             integration_weights
@@ -651,19 +702,27 @@ class Isotope:
         return self._band_indices
 
     def _average_over_initial_bands(self) -> bool:
-        """Return whether band_indices include degenerate bands to average."""
-        if not self._averaging:
-            return False
+        """Return whether band_indices include degenerate bands to average.
+
+        np.bincount(degenerate_ids) gives the size of each degenerate set at
+        its smallest band index, which is the value of degenerate_ids.
+
+        """
         assert self._phonons is not None
         degenerate_ids = self._phonons.degenerate_ids[self._grid_point]
-        # bincount gives the size of each degenerate set at its smallest band
-        # index, which is the value of degenerate_ids.
         set_sizes = np.bincount(degenerate_ids)[degenerate_ids[self._band_indices]]
         return bool((set_sizes > 1).any())
 
     @property
+    def _frequency_point_shifts(self) -> tuple[float, ...]:
+        """Return shifts of frequency points whose weights are averaged."""
+        if self._use_two_sided_weights:
+            return (-_FREQUENCY_POINT_SHIFT, _FREQUENCY_POINT_SHIFT)
+        return (0.0,)
+
+    @property
     def _averaging(self) -> bool:
-        """Return whether degenerate bands are averaged."""
+        """Return whether integration weights are averaged by degeneracy."""
         return self._average_degenerate_weights and self._sigma is None
 
     def _finalize_integration_weights(
@@ -702,10 +761,11 @@ class Isotope:
 
         Nothing is done when band_indices have no degenerate bands.
 
-        With the weights equal among the degenerate bands, the sum of gamma
-        over a degenerate set does not depend on the choice of eigenvectors,
-        but gamma of each band does. Gamma is therefore averaged over each
-        set.
+        With the tetrahedron method, the degenerate bands at q' get different
+        integration weights unless average_degenerate_weights is set, and
+        then gamma differs among the degenerate bands at the given grid
+        point.  Gamma is averaged over each degenerate set in any case, as
+        the imaginary part of the self-energy is.
 
         """
         if not self._average_over_initial_bands():

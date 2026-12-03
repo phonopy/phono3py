@@ -1,8 +1,6 @@
-"""Shared kappa solvers for inter-band methods (SMM19, NJC23, etc.)."""
+"""Shared kappa solvers for inter-band methods (NJC23, IBDB19, etc.)."""
 
 from __future__ import annotations
-
-from collections.abc import Callable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,23 +11,17 @@ from phono3py.conductivity.grid_point_data import (
     GridPointAggregates,
     compute_effective_gamma,
 )
+from phono3py.conductivity.interband_kappa_formula import (
+    compute_interband_intra_mode_kappa,
+    compute_interband_mode_kappa_matrix,
+)
 from phono3py.conductivity.lbte_collision_solver import LBTECollisionResult
 from phono3py.conductivity.utils import (
     log_kappa_header,
     log_kappa_row,
     log_sigma_header,
 )
-
-ComputeModeKappaFn = Callable[
-    [
-        NDArray[np.double],  # frequencies at grid point
-        NDArray[np.double],  # gamma slice
-        GridPointAggregates,  # aggregates
-        int,  # i_gp
-        float,  # conversion_factor
-    ],
-    NDArray[np.double],
-]
+from phono3py.phonon.degeneracy import average_over_degenerate_sets
 
 
 def _fill_mode_kappa_matrix(
@@ -37,7 +29,6 @@ def _fill_mode_kappa_matrix(
     frequencies: NDArray[np.double],
     gamma_eff: NDArray[np.double],
     aggregates: GridPointAggregates,
-    compute_mode_kappa: ComputeModeKappaFn,
 ) -> NDArray[np.double]:
     """Compute mode-kappa matrix for all grid points.
 
@@ -47,6 +38,8 @@ def _fill_mode_kappa_matrix(
         shape (num_sigma, num_temp, num_gp, num_band, num_band, 6)
 
     """
+    assert aggregates.vm_by_vm is not None
+    assert aggregates.heat_capacity_matrix is not None
     num_sigma, num_temp, num_gp, num_band = gamma_eff.shape
     mode_kappa_matrix = np.zeros(
         (num_sigma, num_temp, num_gp, num_band, num_band, 6),
@@ -54,21 +47,117 @@ def _fill_mode_kappa_matrix(
         order="C",
     )
     for i_gp, gp in enumerate(kappa_settings.grid_points):
-        mode_kappa_matrix[:, :, i_gp, :, :, :] = compute_mode_kappa(
-            frequencies[gp],
-            gamma_eff[:, :, i_gp, :],
-            aggregates,
-            i_gp,
-            kappa_settings.conversion_factor,
+        mode_kappa_matrix[:, :, i_gp, :, :, :] = compute_interband_mode_kappa_matrix(
+            frequencies=frequencies[gp],
+            gamma=gamma_eff[:, :, i_gp, :],
+            heat_capacity_matrix=aggregates.heat_capacity_matrix[:, i_gp],
+            vm_by_vm=aggregates.vm_by_vm[i_gp],
+            conversion_factor=kappa_settings.conversion_factor,
         )
     return mode_kappa_matrix
 
 
-class InterBandRTAKappaSolver:
-    """RTA kappa solver for inter-band methods (SMM19, NJC23, etc.).
+def _average_mode_kappa_matrix_over_sets(
+    mode_kappa_matrix: NDArray[np.double],
+    degenerate_ids: NDArray[np.int64],
+    grid_points: NDArray[np.int64],
+) -> NDArray[np.double]:
+    """Average mode-kappa matrix over the blocks of pairs of degenerate sets.
 
-    The per-grid-point mode-kappa computation is delegated to the callable
-    ``compute_mode_kappa`` passed at construction time.
+    At each grid point, the element (s, s') is replaced by the mean of the
+    elements over the block (I, J), where I and J are the degenerate sets
+    that contain s and s'. The sum of the elements over each block, and
+    therefore the sum over all elements, is unchanged.
+
+    When the frequencies and the linewidths of the bands of each set are
+    equal, the sum over a block is, up to the unit conversion factor and the
+    sum over the star of the grid point,
+
+        F(I, J) * Re sum_{s in I} sum_{s' in J} V^a[s, s'] V^b*[s, s'],
+
+    where F(I, J) is the common value of the kernel over the block. This sum
+    does not change under unitary rotations of the eigenvectors within
+    the sets. The averaged matrix therefore does not depend on the choice of
+    eigenvectors of degenerate bands, unlike the elements of the mode-kappa
+    matrix.
+
+    Parameters
+    ----------
+    mode_kappa_matrix : ndarray of double
+        shape (num_sigma, num_temp, num_gp, num_band, num_band, 6)
+    degenerate_ids : ndarray of int64
+        Smallest band index in the degenerate set of each band at the BZ grid
+        points, see phonopy's get_degenerate_ids.
+        shape (num_bzgp, num_band)
+    grid_points : ndarray of int64
+        BZ grid points of the third axis of ``mode_kappa_matrix``.
+        shape (num_gp,)
+
+    Returns
+    -------
+    ndarray of double
+        Averaged matrix in the shape of ``mode_kappa_matrix``.
+
+    """
+    averaged = np.empty_like(mode_kappa_matrix)
+    for i_gp, gp in enumerate(grid_points):
+        ids = degenerate_ids[gp]
+        averaged[:, :, i_gp] = average_over_degenerate_sets(
+            average_over_degenerate_sets(mode_kappa_matrix[:, :, i_gp], ids, 2),
+            ids,
+            3,
+        )
+    return averaged
+
+
+def _sum_mode_kappa_matrix_over_set_blocks(
+    mode_kappa_matrix: NDArray[np.double],
+    degenerate_ids: NDArray[np.int64],
+    grid_points: NDArray[np.int64],
+) -> NDArray[np.double]:
+    """Return the sum of mode-kappa matrix over all pairs of bands of the same set.
+
+    The elements (s, s') with s and s' in the same degenerate set are summed
+    over all sets at all grid points into one value for each sigma,
+    temperature and tensor component; the sums of the single blocks are not
+    kept.  This is the sum over the diagonal blocks (I, I) of
+    ``_average_mode_kappa_matrix_over_sets``, so it does not depend on the
+    choice of eigenvectors of degenerate bands when the frequencies and the
+    linewidths of the bands of each set are equal.
+
+    Parameters
+    ----------
+    mode_kappa_matrix : ndarray of double
+        shape (num_sigma, num_temp, num_gp, num_band, num_band, 6)
+    degenerate_ids : ndarray of int64
+        Smallest band index in the degenerate set of each band at the BZ grid
+        points, see phonopy's get_degenerate_ids.
+        shape (num_bzgp, num_band)
+    grid_points : ndarray of int64
+        BZ grid points of the third axis of ``mode_kappa_matrix``.
+        shape (num_gp,)
+
+    Returns
+    -------
+    ndarray of double
+        Sum over the grid points and the pairs of bands of the same set.
+        shape (num_sigma, num_temp, 6)
+
+    """
+    num_sigma, num_temp = mode_kappa_matrix.shape[:2]
+    block_sum = np.zeros((num_sigma, num_temp, 6), dtype="double")
+    for i_gp, gp in enumerate(grid_points):
+        ids = degenerate_ids[gp]
+        same_set = ids[:, None] == ids[None, :]
+        block_sum += mode_kappa_matrix[:, :, i_gp][:, :, same_set].sum(axis=2)
+    return block_sum
+
+
+class InterBandRTAKappaSolver:
+    """RTA kappa solver for inter-band methods (NJC23, IBDB19, etc.).
+
+    The mode-kappa matrix at each grid point is computed by
+    ``compute_interband_mode_kappa_matrix``.
 
     Parameters
     ----------
@@ -76,8 +165,9 @@ class InterBandRTAKappaSolver:
         Shared computation metadata (grid, phonon, symmetry, configuration).
     frequencies : ndarray of double
         Phonon frequencies, shape (num_full_gp, num_band).
-    compute_mode_kappa : ComputeModeKappaFn
-        Callable that computes the mode-kappa matrix for one grid point.
+    degenerate_ids : ndarray of int64
+        Smallest band index in the degenerate set of each band, see phonopy's
+        get_degenerate_ids. shape (num_full_gp, num_band).
     log_level : int
         Verbosity level.
 
@@ -87,21 +177,36 @@ class InterBandRTAKappaSolver:
         self,
         kappa_settings: KappaSettings,
         frequencies: NDArray[np.double],
-        compute_mode_kappa: ComputeModeKappaFn,
+        degenerate_ids: NDArray[np.int64],
         log_level: int = 0,
     ) -> None:
         """Init method."""
         self._kappa_settings = kappa_settings
         self._frequencies = frequencies
-        self._compute_mode_kappa = compute_mode_kappa
+        self._degenerate_ids = degenerate_ids
         self._log_level = log_level
 
         self._kappa: NDArray[np.double] | None = None
         self._kappa_intra: NDArray[np.double] | None = None
         self._mode_kappa_matrix: NDArray[np.double] | None = None
+        self._mode_kappa_set_matrix: NDArray[np.double] | None = None
 
     def finalize(self, aggregates: GridPointAggregates) -> None:
-        """Compute kappa and kappa_intra from aggregated data."""
+        """Compute kappa and kappa_intra from aggregated data.
+
+        kappa is the sum of all elements of the mode-kappa matrix.
+        kappa_intra depends on ``degenerate_intraband`` of the kappa settings.
+        With "intra-set", it is the sum of the elements over the pairs of
+        bands of the same degenerate set, see
+        ``_sum_mode_kappa_matrix_over_set_blocks``.  With "direction-mean",
+        it is computed from ``vm_by_vm_intra`` of the aggregates by
+        ``compute_interband_intra_mode_kappa``.  In these two cases, the
+        diagonal elements of ``mode_kappa_matrix`` do not sum to kappa_intra
+        at sets of degenerate bands.  With "n0", kappa_intra is the sum of the
+        diagonal elements.  kappa_inter is kappa minus kappa_intra in all
+        cases.
+
+        """
         gamma_eff = compute_effective_gamma(aggregates)
 
         self._mode_kappa_matrix = _fill_mode_kappa_matrix(
@@ -109,14 +214,47 @@ class InterBandRTAKappaSolver:
             self._frequencies,
             gamma_eff,
             aggregates,
-            self._compute_mode_kappa,
         )
+
+        self._mode_kappa_set_matrix = None
 
         num_mesh_points = int(np.prod(self._kappa_settings.mesh_numbers))
         self._kappa = self._mode_kappa_matrix.sum(axis=(2, 3, 4)) / num_mesh_points
-        self._kappa_intra = (
-            np.einsum("abijjc->abc", self._mode_kappa_matrix) / num_mesh_points
-        )
+        if self._kappa_settings.degenerate_intraband == "intra-set":
+            self._kappa_intra = (
+                _sum_mode_kappa_matrix_over_set_blocks(
+                    self._mode_kappa_matrix,
+                    self._degenerate_ids,
+                    self._kappa_settings.grid_points,
+                )
+                / num_mesh_points
+            )
+        elif aggregates.vm_by_vm_intra is None:
+            self._kappa_intra = (
+                np.einsum("abijjc->abc", self._mode_kappa_matrix) / num_mesh_points
+            )
+        else:
+            self._kappa_intra = (
+                self._sum_intra_mode_kappa(gamma_eff, aggregates) / num_mesh_points
+            )
+
+    def _sum_intra_mode_kappa(
+        self, gamma_eff: NDArray[np.double], aggregates: GridPointAggregates
+    ) -> NDArray[np.double]:
+        """Return the sum over grid points and bands of intra-band mode kappa."""
+        assert aggregates.vm_by_vm_intra is not None
+        assert aggregates.heat_capacity_matrix is not None
+        num_sigma, num_temp, num_gp, num_band = gamma_eff.shape
+        bands = np.arange(num_band)
+        kappa_intra = np.zeros((num_sigma, num_temp, 6), dtype="double")
+        for i_gp in range(num_gp):
+            kappa_intra += compute_interband_intra_mode_kappa(
+                gamma=gamma_eff[:, :, i_gp, :],
+                heat_capacity=aggregates.heat_capacity_matrix[:, i_gp, bands, bands],
+                vm_by_vm_intra=aggregates.vm_by_vm_intra[i_gp],
+                conversion_factor=self._kappa_settings.conversion_factor,
+            ).sum(axis=2)
+        return kappa_intra
 
     @property
     def kappa(self) -> NDArray[np.double] | None:
@@ -156,6 +294,26 @@ class InterBandRTAKappaSolver:
 
         """
         return self._mode_kappa_matrix
+
+    @property
+    def mode_kappa_set_matrix(self) -> NDArray[np.double] | None:
+        """Return mode-kappa matrix averaged over pairs of degenerate sets.
+
+        See ``_average_mode_kappa_matrix_over_sets``. It is computed at the
+        first access after ``finalize``.
+
+        Shape: (num_sigma, num_temp, num_gp, num_band0, num_band, 6).
+
+        """
+        if self._mode_kappa_matrix is None:
+            return None
+        if self._mode_kappa_set_matrix is None:
+            self._mode_kappa_set_matrix = _average_mode_kappa_matrix_over_sets(
+                self._mode_kappa_matrix,
+                self._degenerate_ids,
+                self._kappa_settings.grid_points,
+            )
+        return self._mode_kappa_set_matrix
 
     def get_extra_kappa_output(self) -> dict[str, NDArray[np.double] | None]:
         """Return extra kappa arrays keyed by HDF5 dataset name."""
@@ -201,11 +359,11 @@ class InterBandRTAKappaSolver:
 
 
 class InterBandLBTEKappaSolver:
-    """LBTE kappa solver for inter-band methods (SMM19, NJC23, etc.).
+    """LBTE kappa solver for inter-band methods (NJC23, IBDB19, etc.).
 
     Composes a CollisionMatrixKernel for the standard LBTE solve (intra-band)
-    and adds the inter-band kappa computed by the callable
-    ``compute_mode_kappa`` passed at construction time.
+    and adds the inter-band kappa from the mode-kappa matrix computed by
+    ``compute_interband_mode_kappa_matrix``.
 
     Parameters
     ----------
@@ -215,8 +373,9 @@ class InterBandLBTEKappaSolver:
         Shared computation metadata (grid, phonon, symmetry, configuration).
     frequencies : ndarray of double
         Phonon frequencies, shape (num_full_gp, num_band).
-    compute_mode_kappa : ComputeModeKappaFn
-        Callable that computes the mode-kappa matrix for one grid point.
+    degenerate_ids : ndarray of int64
+        Smallest band index in the degenerate set of each band, see phonopy's
+        get_degenerate_ids. shape (num_full_gp, num_band).
     log_level : int, optional
         Verbosity level. Default 0.
 
@@ -227,20 +386,21 @@ class InterBandLBTEKappaSolver:
         solver: CollisionMatrixKernel,
         kappa_settings: KappaSettings,
         frequencies: NDArray[np.double],
-        compute_mode_kappa: ComputeModeKappaFn,
+        degenerate_ids: NDArray[np.int64],
         log_level: int = 0,
     ) -> None:
         """Init method."""
         self._solver = solver
         self._kappa_settings = kappa_settings
         self._frequencies = frequencies
-        self._compute_mode_kappa = compute_mode_kappa
+        self._degenerate_ids = degenerate_ids
         self._log_level = log_level
 
         num_sigma = len(kappa_settings.sigmas)
         num_temp = len(kappa_settings.temperatures)
         self._kappa_inter = np.zeros((num_sigma, num_temp, 6), dtype="double")
         self._mode_kappa_matrix: NDArray[np.double] | None = None
+        self._mode_kappa_set_matrix: NDArray[np.double] | None = None
 
     # ------------------------------------------------------------------
     # Public interface
@@ -277,8 +437,8 @@ class InterBandLBTEKappaSolver:
             self._frequencies,
             gamma_eff,
             aggregates,
-            self._compute_mode_kappa,
         )
+        self._mode_kappa_set_matrix = None
 
         num_mesh_points = int(np.prod(self._kappa_settings.mesh_numbers))
         prev_sigma = -1
@@ -350,6 +510,27 @@ class InterBandLBTEKappaSolver:
 
         """
         return self._mode_kappa_matrix
+
+    @property
+    def mode_kappa_set_matrix(self) -> NDArray[np.double] | None:
+        """Return mode-kappa matrix averaged over pairs of degenerate sets.
+
+        See ``_average_mode_kappa_matrix_over_sets``. It is computed at the
+        first access after ``finalize``. The linewidths are those of RTA, as
+        in ``mode_kappa_matrix``.
+
+        Shape: (num_sigma, num_temp, num_gp, num_band0, num_band, 6).
+
+        """
+        if self._mode_kappa_matrix is None:
+            return None
+        if self._mode_kappa_set_matrix is None:
+            self._mode_kappa_set_matrix = _average_mode_kappa_matrix_over_sets(
+                self._mode_kappa_matrix,
+                self._degenerate_ids,
+                self._kappa_settings.grid_points,
+            )
+        return self._mode_kappa_set_matrix
 
     def get_extra_kappa_output(self) -> dict[str, NDArray[np.double] | None]:
         """Return extra LBTE kappa arrays keyed by HDF5 dataset name."""

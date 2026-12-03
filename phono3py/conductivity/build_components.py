@@ -30,6 +30,8 @@ from phono3py.phonon3.interaction import Interaction
 if TYPE_CHECKING:
     from phono3py.conductivity.collision_matrix_kernel import CollisionMatrixKernel
 
+DegenerateIntraband = Literal["n0", "direction-mean", "intra-set"]
+
 
 @dataclass(frozen=True)
 class KappaSettings:
@@ -90,6 +92,9 @@ class KappaSettings:
     is_reducible_collision_matrix: bool
     """Whether the full reducible collision matrix is used (LBTE only)."""
 
+    degenerate_intraband: DegenerateIntraband = "n0"
+    """Intra-band part at sets of degenerate bands (NJC23/IBDB19 RTA)."""
+
 
 @dataclass
 class VariantContext:
@@ -142,6 +147,10 @@ class CalculatorConfig:
         Include isotope scattering.
     mass_variances : ndarray of double or None
         Mass variances for isotope scattering.
+    use_isotope_two_sided_weights : bool
+        Tetrahedron weights of isotope scattering are the mean of those at
+        the frequency points shifted by -1e-12 and +1e-12 THz. See
+        ``use_two_sided_weights`` of ``Isotope``.
     boundary_mfp : float or None
         Boundary mean free path in micrometres.
     use_ave_pp : bool
@@ -164,8 +173,9 @@ class CalculatorConfig:
         Store per-triplet gamma (RTA only).
     is_reducible_collision_matrix : bool
         Use full reducible collision matrix (LBTE only).
-    solve_collective_phonon : bool
-        Use Chaput collective-phonon method (LBTE only).
+    degenerate_intraband : {"n0", "direction-mean", "intra-set"}
+        Intra-band part at sets of degenerate bands (NJC23 and IBDB19 RTA
+        only).
     pinv_cutoff : float
         Eigenvalue cutoff for pseudo-inversion (LBTE only).
     pinv_solver : int
@@ -173,9 +183,9 @@ class CalculatorConfig:
     pinv_method : int
         Pseudo-inverse criterion (LBTE only).
     lang : {"C", "Python", "Rust"}
-        Backend for scattering-kernel operations.  ``"Rust"`` is
-        currently only wired through the RTA low-memory collision path;
-        LBTE and other paths fall back to the C backend.
+        Backend of the scattering computations and the operations on the
+        collision matrix.  ``"C"`` falls back to ``"Rust"`` when the C
+        extension is not installed.
     log_level : int
         Verbosity.
     rust_gp_batch_size : int or None
@@ -193,6 +203,7 @@ class CalculatorConfig:
     sigma_cutoff: float | None = None
     is_isotope: bool = False
     mass_variances: NDArray[np.double] | None = None
+    use_isotope_two_sided_weights: bool = False
     boundary_mfp: float | None = None
     use_ave_pp: bool = False
     is_kappa_star: bool = True
@@ -204,7 +215,7 @@ class CalculatorConfig:
     is_N_U: bool = False
     is_gamma_detail: bool = False
     is_reducible_collision_matrix: bool = False
-    solve_collective_phonon: bool = False
+    degenerate_intraband: DegenerateIntraband = "n0"
     pinv_cutoff: float = 1.0e-8
     pinv_solver: int = 0
     pinv_method: int = 0
@@ -344,4 +355,5 @@ def build_rta_kappa_settings(
         conversion_factor=conversion_factor,
         gv_delta_q=config.gv_delta_q,
         is_reducible_collision_matrix=False,
+        degenerate_intraband=config.degenerate_intraband,
     )

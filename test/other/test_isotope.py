@@ -3,8 +3,10 @@
 import numpy as np
 import pytest
 from phonopy.phonon.degeneracy import get_degenerate_ids
+from phonopy.structure.atoms import PhonopyAtoms
 
 from phono3py import Phono3pyIsotope
+from phono3py.other import isotope as isotope_module
 from phono3py.other.isotope import Isotope, get_mass_variances
 
 si_pbesol_iso = [
@@ -79,6 +81,32 @@ def test_get_mass_variances_custom_isotope_data():
     np.testing.assert_allclose(mv, [0.0], atol=1e-10)
 
 
+def test_get_mass_variances_labeled_symbols():
+    """Labeled symbols such as B1 use the isotope data of the element."""
+    mv_label = get_mass_variances(symbols=["B1", "N1", "B2", "N2"])
+    mv_element = get_mass_variances(symbols=["B", "N", "B", "N"])
+    np.testing.assert_allclose(mv_label, mv_element)
+
+    cell = PhonopyAtoms(
+        symbols=["B1", "N1", "B2", "N2"],
+        cell=np.diag([3.0, 3.1, 3.2]),
+        scaled_positions=[[0, 0, 0], [0.5, 0, 0], [0.5, 0.5, 0], [0, 0.5, 0]],
+    )
+    np.testing.assert_allclose(get_mass_variances(primitive=cell), mv_element)
+
+
+def test_get_mass_variances_custom_isotope_data_labeled():
+    """Custom isotope data given by label overrides that given by element."""
+    pure = [(14, 28.0, 1.0)]
+    mv_natural = get_mass_variances(symbols=["Si"])[0]
+    mv = get_mass_variances(symbols=["Si1", "Si2"], isotope_data={"Si1": pure})
+    np.testing.assert_allclose(mv, [0.0, mv_natural], atol=1e-10)
+    mv = get_mass_variances(
+        symbols=["Si1", "Si2"], isotope_data={"Si": pure, "Si2": [(14, 30.0, 1.0)]}
+    )
+    np.testing.assert_allclose(mv, [0.0, 0.0], atol=1e-10)
+
+
 def test_get_mass_variances_no_args_raises():
     """get_mass_variances raises RuntimeError with no primitive or symbols."""
     with pytest.raises(RuntimeError):
@@ -88,8 +116,6 @@ def test_get_mass_variances_no_args_raises():
 @pytest.mark.parametrize("lang", ["C", "Rust"])
 def test_Phono3pyIsotope(si_pbesol, lang):
     """Phono3pyIsotope with tetrahedron method."""
-    if lang == "C":
-        pytest.importorskip("phonopy._phonopy")
     si_pbesol.mesh_numbers = [21, 21, 21]
     iso = Phono3pyIsotope(
         si_pbesol.mesh_numbers,
@@ -135,8 +161,6 @@ def test_Phono3pyIsotope_with_sigma(si_pbesol, lang):
 @pytest.mark.parametrize("lang", ["C", "Rust"])
 def test_Phono3pyIsotope_grg(si_pbesol_grg, lang):
     """Phono3pyIsotope with tetrahedron method and GR-grid."""
-    if lang == "C":
-        pytest.importorskip("phonopy._phonopy")
     ph3 = si_pbesol_grg
     iso = Phono3pyIsotope(
         80,
@@ -233,8 +257,9 @@ def test_Phono3pyIsotope_symmetrize_tetrahedra(aln_lda):
         ("aln_lda", [4, 4, 2], False, True),
     ],
 )
+@pytest.mark.parametrize("use_two_sided_weights", [False, True])
 def test_Isotope_python_matches_rust(
-    request, ph3_name, mesh, use_grg, symmetrize_tetrahedra
+    request, ph3_name, mesh, use_grg, symmetrize_tetrahedra, use_two_sided_weights
 ):
     """The pure-Python tetrahedron path gives the gamma of the Rust path.
 
@@ -255,6 +280,7 @@ def test_Isotope_python_matches_rust(
             symprec=ph3.symmetry.tolerance,
             use_grg=use_grg,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
+            use_two_sided_weights=use_two_sided_weights,
             lang=lang,
         )
         iso.init_dynamical_matrix(
@@ -275,6 +301,7 @@ def test_Isotope_python_matches_rust(
         )
 
 
+# REMOVE-AT-V5
 def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
     """get_phonons and set_phonons of arrays are deprecated but still work."""
     iso = _run_isotope(si_pbesol, "Rust", False, 10)
@@ -319,13 +346,21 @@ def _rotate_degenerate_eigenvectors(frequencies, eigenvectors, seed=0):
     return rotated
 
 
-def _run_isotope(ph3, lang, average_degenerate_weights, grid_point, phonons=None):
+def _run_isotope(
+    ph3,
+    lang,
+    average_degenerate_weights,
+    grid_point,
+    phonons=None,
+    use_two_sided_weights=False,
+):
     iso = Isotope(
         [6, 6, 6],
         ph3.phonon_primitive,
         symprec=ph3.symmetry.tolerance,
         average_degenerate_weights=average_degenerate_weights,
         exclude_gamma_acoustic=True,
+        use_two_sided_weights=use_two_sided_weights,
         lang=lang,
     )
     iso.init_dynamical_matrix(
@@ -356,10 +391,35 @@ def test_Isotope_average_degenerate_weights(si_pbesol, lang):
         np.testing.assert_allclose(iso_ave.gamma, iso.gamma, rtol=1e-8, atol=1e-14)
 
 
+@pytest.mark.parametrize("lang", ["Rust", "Python"])
+def test_Isotope_gamma_averaged_by_degeneracy(si_pbesol, lang):
+    """Gamma is equal among degenerate bands without averaged weights.
+
+    Without average_degenerate_weights, the degenerate bands at q' get
+    different integration weights, and gamma is averaged over each degenerate
+    set at the given grid point afterwards.
+
+    """
+    num_sets = 0
+    for grid_point in (1, 10):
+        iso = _run_isotope(si_pbesol, lang, False, grid_point)
+        ids = iso.phonons.degenerate_ids[grid_point]
+        for start in np.unique(ids):
+            bands = np.flatnonzero(ids == start)
+            if len(bands) == 1:
+                continue
+            num_sets += 1
+            np.testing.assert_allclose(
+                iso.gamma[bands], iso.gamma[bands[0]], rtol=1e-10
+            )
+    assert num_sets > 0
+
+
+@pytest.mark.parametrize("average_degenerate_weights", [False, True])
 @pytest.mark.parametrize("grid_point", [0, 1, 10])
 @pytest.mark.parametrize("band_indices", [[1, 4], [3], [0, 1, 2]])
 def test_Isotope_average_degenerate_weights_band_indices(
-    si_pbesol, grid_point, band_indices
+    si_pbesol, grid_point, band_indices, average_degenerate_weights
 ):
     """Band indices select the averaged gamma of all bands.
 
@@ -373,7 +433,7 @@ def test_Isotope_average_degenerate_weights_band_indices(
             si_pbesol.phonon_primitive,
             symprec=si_pbesol.symmetry.tolerance,
             band_indices=bi,
-            average_degenerate_weights=True,
+            average_degenerate_weights=average_degenerate_weights,
             exclude_gamma_acoustic=True,
         )
         iso.init_dynamical_matrix(
@@ -392,3 +452,51 @@ def test_Isotope_average_degenerate_weights_changes_gamma(si_pbesol):
     """Averaging changes gamma where degenerate bands have different weights."""
     gamma = [_run_isotope(si_pbesol, "Rust", ave, 10).gamma for ave in (False, True)]
     assert abs(gamma[0] - gamma[1]).max() > 1e-8
+
+
+@pytest.mark.parametrize("average_degenerate_weights", [False, True])
+def test_Isotope_two_sided_weights(si_pbesol, monkeypatch, average_degenerate_weights):
+    """With use_two_sided_weights, gamma does not depend on rounding errors.
+
+    The frequency points equal vertex frequencies of the tetrahedra up to
+    rounding errors of about 1e-14 THz. Frequency points shifted by -1e-13
+    and +1e-13 THz, larger than these errors, fall on either side of these
+    vertices. In Si, without use_two_sided_weights, gamma on both sides
+    agree, and the unshifted frequency points give gamma different from them
+    by more than 1% of the largest gamma.
+
+    """
+    get_integration_weights = isotope_module.get_integration_weights
+    for use_two_sided_weights in (False, True):
+        gammas = []
+        for shift in (0.0, -1e-13, 1e-13):
+            monkeypatch.setattr(
+                isotope_module,
+                "get_integration_weights",
+                lambda freq_points, *args, shift=shift, **kwargs: (
+                    get_integration_weights(freq_points + shift, *args, **kwargs)
+                ),
+            )
+            gammas.append(
+                np.array(
+                    [
+                        _run_isotope(
+                            si_pbesol,
+                            "Rust",
+                            average_degenerate_weights,
+                            gp,
+                            use_two_sided_weights=use_two_sided_weights,
+                        ).gamma
+                        for gp in (1, 10)
+                    ]
+                )
+            )
+        gamma, gamma_below, gamma_above = gammas
+        if use_two_sided_weights:
+            for gamma_shifted in (gamma_below, gamma_above):
+                np.testing.assert_allclose(gamma_shifted, gamma, rtol=1e-6, atol=1e-12)
+        else:
+            np.testing.assert_allclose(
+                gamma_below, gamma_above, atol=1e-6 * gamma.max()
+            )
+            assert abs(gamma_above - gamma).max() > 1e-2 * gamma.max()

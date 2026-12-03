@@ -355,14 +355,6 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help="Calculate full supercell force constants matrix",
     )
     parser.add_argument(
-        "--cph",
-        "--collective-phonon",
-        dest="solve_collective_phonon",
-        action="store_true",
-        default=None,
-        help="Solve collective phonons",
-    )
-    parser.add_argument(
         "--const-ave-pp",
         dest="const_ave_pp",
         type=float,
@@ -515,6 +507,18 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         default=None,
         help="Isotope scattering lifetime",
+    )
+    parser.add_argument(
+        "--isotope-two-sided-weights",
+        dest="use_isotope_two_sided_weights",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Tetrahedron weights of isotope scattering are the mean of those "
+            "at the frequency points shifted by -1e-12 and +1e-12 THz, so "
+            "that they do not depend on rounding errors of the frequencies "
+            "(default: off)"
+        ),
     )
     parser.add_argument(
         "--jdos",
@@ -738,15 +742,16 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Calculate real part of self energy",
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--rust",
         dest="use_rust",
         action="store_true",
         default=None,
         help=(
-            "Deprecated no-op: the Rust backend (phonors) is the default in "
-            "phono3py v4. Pass --legacy-backend to opt back into the C "
-            "extension."
+            "Deprecated no-op that will be removed in v5.0. The Rust backend "
+            "(phonors) is the default in phono3py v4. Pass --legacy-backend "
+            "to opt back into the C extension."
         ),
     )
     parser.add_argument(
@@ -891,6 +896,16 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help=("Transport type of thermal conductivity calculation"),
     )
     parser.add_argument(
+        "--degenerate-intraband",
+        dest="degenerate_intraband",
+        default=None,
+        help=(
+            "Experimental. Intra-band part at sets of degenerate bands with "
+            "--tt NJC23 or IBDB19 in RTA: n0 (default), direction-mean or "
+            "intra-set"
+        ),
+    )
+    parser.add_argument(
         "--ts",
         "--temperature",
         nargs="+",
@@ -916,6 +931,17 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         action="store_false",
         default=None,
         help="Disable taking average in fc3-r2q transformation around three atoms",
+    )
+    parser.add_argument(
+        "--v5",
+        dest="v5",
+        action="store_true",
+        default=None,
+        help=(
+            "Turn on the options that will be on by default in v5.0, which "
+            "are listed in the documentation of --v5. Each of these options "
+            "given explicitly takes precedence"
+        ),
     )
     parser.add_argument(
         "--wgp",
@@ -1143,11 +1169,13 @@ class Phono3pyMockArgs:
     """
 
     average_degenerate_weights: bool | None = None
+    band_indices: Sequence[str] | None = None
     cell_filename: str | os.PathLike | None = None
     conf_filename: str | os.PathLike | None = None
     create_forces_fc2: Sequence[str | os.PathLike] | None = None
     create_forces_fc3: Sequence[str | os.PathLike] | None = None
     create_forces_fc3_file: str | os.PathLike | None = None
+    degenerate_intraband: str | None = None
     exclude_gamma_acoustic: bool | None = None
     fc_calculator: str | None = None
     fc_calculator_options: str | None = None
@@ -1156,6 +1184,7 @@ class Phono3pyMockArgs:
     filename: Sequence[str | os.PathLike] | None = None
     force_sets_mode: bool | None = None
     force_sets_to_forces_fc2_mode: bool | None = None
+    grid_points: Sequence[str] | None = None
     input_filename: None = None
     input_output_filename: None = None
     log_level: int | None = None
@@ -1164,6 +1193,7 @@ class Phono3pyMockArgs:
     is_fc3_r0_average: bool | None = None
     is_full_fc: bool | None = None
     is_isotope: bool | None = None
+    use_isotope_two_sided_weights: bool | None = None
     is_N_U: bool | None = None
     is_lbte: bool | None = None
     mesh_numbers: Sequence[str] | None = None
@@ -1182,8 +1212,10 @@ class Phono3pyMockArgs:
     temperatures: Sequence[str] | None = None
     transport_type: str | None = None
     use_pypolymlp: bool | None = None
-    use_rust: bool | None = None
+    use_rust: bool | None = None  # REMOVE-AT-V5
     use_legacy_backend: bool | None = None
+    v5: bool | None = None
+    write_collision: bool | None = None
     write_gamma: bool | None = None
     write_gamma_detail: bool | None = None
     write_grid_points: bool | None = None

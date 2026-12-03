@@ -5,17 +5,62 @@ HeatCapacityResult, ScatteringResult) and GridPointAggregates used in
 the conductivity calculation.
 
 Protocol interfaces (VelocitySolver, HeatCapacitySolver,
-ScatteringSolver) are defined in ``phono3py.conductivity.protocols``
-and re-exported here for backward compatibility.
+ScatteringSolver) are defined in ``phono3py.conductivity.protocols`` and
+exported by ``phono3py.conductivity``.  Importing them from this module is
+deprecated.
+
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Any
+import warnings
+from dataclasses import InitVar, dataclass, field
+from typing import Any, TypeVar
 
 import numpy as np
 from numpy.typing import NDArray
+
+# ---------------------------------------------------------------------------
+# Deprecated extra
+# ---------------------------------------------------------------------------
+
+# REMOVE-AT-V5
+_T = TypeVar("_T")
+
+
+# REMOVE-AT-V5
+def _warn_extra_deprecated(name: str, stacklevel: int) -> None:
+    warnings.warn(
+        f"{name}.extra is deprecated and will be removed in v5.0. "
+        "Keep plugin-specific data in the plugin instead.",
+        DeprecationWarning,
+        stacklevel=stacklevel + 1,
+    )
+
+
+# REMOVE-AT-V5
+def _deprecate_extra(cls: type[_T]) -> type[_T]:
+    """Add the deprecated extra property to a dataclass.
+
+    The dataclass has the init-only variable extra and the private field
+    _extra.  extra cannot be a field and a property at the same time, so the
+    property is added after the dataclass is created.
+
+    """
+    name = cls.__name__
+
+    def _get(self: Any) -> dict[str, Any]:
+        _warn_extra_deprecated(name, 2)
+        return self._extra
+
+    def _set(self: Any, value: dict[str, Any]) -> None:
+        _warn_extra_deprecated(name, 2)
+        self._extra = value
+
+    target: Any = cls
+    target.extra = property(_get, _set, doc="Deprecated and will be removed in v5.0.")
+    return cls
+
 
 # ---------------------------------------------------------------------------
 # Per-grid-point data containers
@@ -27,30 +72,46 @@ from numpy.typing import NDArray
 # ---------------------------------------------------------------------------
 
 
+# REMOVE-AT-V5
+@_deprecate_extra
 @dataclass
 class VelocityResult:
-    """Result from a velocity solver at a single grid point.
+    """Result from a velocity solver at grid points.
 
     Parameters
     ----------
-    group_velocities : ndarray of double, shape (num_band0, 3)
+    group_velocities : ndarray of double, shape (num_gp, num_band0, 3)
         Diagonal (standard) group velocities.
-    gv_by_gv : ndarray of double, shape (num_band0, 6)
+    gv_by_gv : ndarray of double, shape (num_gp, num_band0, 6)
         Symmetrised outer product v x v in Voigt notation.
-    vm_by_vm : ndarray of cdouble, shape (num_band0, num_band, 6), optional
+    vm_by_vm : ndarray of cdouble, shape (num_gp, num_band0, num_band, 6), optional
         Off-diagonal velocity operator/matrix outer product.
-        Only set by off-diagonal velocity solvers (e.g. SMM19, NJC23).
+        Only set by off-diagonal velocity solvers (e.g. NJC23, IBDB19).
+    vm_by_vm_intra : ndarray of double, shape (num_gp, num_band, 6), optional
+        Intra-band products at sets of degenerate bands with the choice
+        ``"direction-mean"`` or ``"intra-set"``, see ``VelocityMatrixSolver``.
     extra : dict
-        Plugin-specific data (e.g. velocity_operator for HDF5 output).
+        Plugin-specific data.  Deprecated and will be removed in v5.0.
 
     """
 
     group_velocities: NDArray[np.double]
     gv_by_gv: NDArray[np.double] | None = None
     vm_by_vm: NDArray[np.cdouble] | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
+    vm_by_vm_intra: NDArray[np.double] | None = None
+    # REMOVE-AT-V5
+    extra: InitVar[dict[str, Any] | None] = None
+    _extra: dict[str, Any] = field(init=False, repr=False, default_factory=dict)
+
+    def __post_init__(self, extra: dict[str, Any] | None) -> None:
+        """Keep extra given at construction with a deprecation warning."""
+        if extra is not None:
+            _warn_extra_deprecated(type(self).__name__, 3)
+            self._extra = extra
 
 
+# REMOVE-AT-V5
+@_deprecate_extra
 @dataclass
 class HeatCapacityResult:
     """Result from a heat capacity solver (bulk computation).
@@ -63,15 +124,25 @@ class HeatCapacityResult:
         Shape (num_temp, num_gp, num_band0, num_band).
         Only set by HeatCapacityMatrixSolver (Kubo).
     extra : dict
-        Plugin-specific data.
+        Plugin-specific data.  Deprecated and will be removed in v5.0.
 
     """
 
     heat_capacities: NDArray[np.double]
     heat_capacity_matrix: NDArray[np.double] | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
+    # REMOVE-AT-V5
+    extra: InitVar[dict[str, Any] | None] = None
+    _extra: dict[str, Any] = field(init=False, repr=False, default_factory=dict)
+
+    def __post_init__(self, extra: dict[str, Any] | None) -> None:
+        """Keep extra given at construction with a deprecation warning."""
+        if extra is not None:
+            _warn_extra_deprecated(type(self).__name__, 3)
+            self._extra = extra
 
 
+# REMOVE-AT-V5
+@_deprecate_extra
 @dataclass
 class ScatteringResult:
     """Result from a scattering solver at a single grid point.
@@ -83,13 +154,21 @@ class ScatteringResult:
     averaged_pp_interaction : ndarray of double, shape (num_band0,), optional
         Averaged ph-ph interaction strength.
     extra : dict
-        Plugin-specific data.
+        Plugin-specific data.  Deprecated and will be removed in v5.0.
 
     """
 
     gamma: NDArray[np.double]
     averaged_pp_interaction: NDArray[np.double] | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
+    # REMOVE-AT-V5
+    extra: InitVar[dict[str, Any] | None] = None
+    _extra: dict[str, Any] = field(init=False, repr=False, default_factory=dict)
+
+    def __post_init__(self, extra: dict[str, Any] | None) -> None:
+        """Keep extra given at construction with a deprecation warning."""
+        if extra is not None:
+            _warn_extra_deprecated(type(self).__name__, 3)
+            self._extra = extra
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +176,8 @@ class ScatteringResult:
 # ---------------------------------------------------------------------------
 
 
+# REMOVE-AT-V5
+@_deprecate_extra
 @dataclass
 class GridPointAggregates:
     """Aggregated per-grid-point data passed from Calculator to KappaSolver.
@@ -128,11 +209,14 @@ class GridPointAggregates:
     Plugin-specific
     ~~~~~~~~~~~~~~~
     vm_by_vm : (num_gp, num_band0, num_band, 6), complex
-        Off-diagonal velocity operator outer product (SMM19/NJC23).
+        Off-diagonal velocity operator outer product (NJC23/IBDB19).
+    vm_by_vm_intra : (num_gp, num_band, 6), real
+        Intra-band products at sets of degenerate bands with the choice
+        ``"direction-mean"`` or ``"intra-set"`` (NJC23/IBDB19 RTA).
     heat_capacity_matrix : (num_temp, num_gp, num_band0, num_band), real
         Heat-capacity matrix (Kubo).
     extra : dict
-        Plugin-specific data (e.g. velocity_operator).
+        Plugin-specific data.  Deprecated and will be removed in v5.0.
 
     """
 
@@ -144,8 +228,17 @@ class GridPointAggregates:
     gamma_boundary: NDArray[np.double] | None = None
     gamma_elph: NDArray[np.double] | None = None
     vm_by_vm: NDArray[np.cdouble] | None = None
+    vm_by_vm_intra: NDArray[np.double] | None = None
     heat_capacity_matrix: NDArray[np.double] | None = None
-    extra: dict[str, Any] = field(default_factory=dict)
+    # REMOVE-AT-V5
+    extra: InitVar[dict[str, Any] | None] = None
+    _extra: dict[str, Any] = field(init=False, repr=False, default_factory=dict)
+
+    def __post_init__(self, extra: dict[str, Any] | None) -> None:
+        """Keep extra given at construction with a deprecation warning."""
+        if extra is not None:
+            _warn_extra_deprecated(type(self).__name__, 3)
+            self._extra = extra
 
 
 # ---------------------------------------------------------------------------
@@ -185,15 +278,34 @@ def compute_effective_gamma(
 
 
 # ---------------------------------------------------------------------------
-# Re-export Protocol interfaces for backward compatibility.
-# Canonical definitions live in phono3py.conductivity.protocols.
+# Deprecated import of the Protocol interfaces
 # ---------------------------------------------------------------------------
 
-from phono3py.conductivity.protocols import (  # noqa: E402
-    HeatCapacitySolver,
-    ScatteringSolver,
-    VelocitySolver,
-)
+# REMOVE-AT-V5
+_DEPRECATED_PROTOCOLS = ("VelocitySolver", "HeatCapacitySolver", "ScatteringSolver")
+
+
+# REMOVE-AT-V5
+def __getattr__(name: str) -> object:
+    """Return a Protocol formerly re-exported here, with a deprecation warning.
+
+    The Protocols are imported from ``phono3py.conductivity.protocols`` only
+    when they are requested, because that module imports this one.
+
+    """
+    if name in _DEPRECATED_PROTOCOLS:
+        warnings.warn(
+            f"Importing {name} from phono3py.conductivity.grid_point_data is "
+            "deprecated and will be removed in v5.0. Import it from "
+            "phono3py.conductivity instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        from phono3py.conductivity import protocols
+
+        return getattr(protocols, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "GridPointAggregates",
@@ -201,7 +313,4 @@ __all__ = [
     "ScatteringResult",
     "VelocityResult",
     "compute_effective_gamma",
-    "VelocitySolver",
-    "HeatCapacitySolver",
-    "ScatteringSolver",
 ]

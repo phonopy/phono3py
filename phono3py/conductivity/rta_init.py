@@ -11,6 +11,7 @@ import h5py
 import numpy as np
 from numpy.typing import NDArray
 
+from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import RTACalculator
 from phono3py.conductivity.factory import conductivity_calculator
 from phono3py.conductivity.output import ConductivityRTAWriter
@@ -195,6 +196,7 @@ def get_thermal_conductivity_RTA(
     sigmas: Sequence[float | None] | None = None,
     sigma_cutoff: float | None = None,
     mass_variances: Sequence[float] | NDArray[np.double] | None = None,
+    use_isotope_two_sided_weights: bool = False,
     grid_points: Sequence[int] | NDArray[np.int64] | None = None,
     is_isotope: bool = False,
     boundary_mfp: float | None = None,  # in micrometer
@@ -204,6 +206,7 @@ def get_thermal_conductivity_RTA(
     is_full_pp: bool = False,
     is_N_U: bool = False,
     transport_type: str | None = None,
+    degenerate_intraband: DegenerateIntraband = "n0",
     write_gamma: bool = False,
     read_gamma: bool = False,
     write_kappa: bool = False,
@@ -243,6 +246,7 @@ def get_thermal_conductivity_RTA(
         sigmas=_sigmas,
         sigma_cutoff=sigma_cutoff,
         mass_variances=_mass_variances,
+        use_isotope_two_sided_weights=use_isotope_two_sided_weights,
         grid_points=_grid_points,
         is_isotope=is_isotope,
         boundary_mfp=boundary_mfp,
@@ -251,6 +255,7 @@ def get_thermal_conductivity_RTA(
         gv_delta_q=gv_delta_q,
         is_full_pp=is_full_pp,
         is_N_U=is_N_U,
+        degenerate_intraband=degenerate_intraband,
         write_gamma=write_gamma,
         read_gamma=read_gamma,
         write_kappa=write_kappa,
@@ -274,6 +279,7 @@ def _run_standard_rta(
     sigmas: Sequence[float | None],
     sigma_cutoff: float | None,
     mass_variances: NDArray[np.double] | None,
+    use_isotope_two_sided_weights: bool,
     grid_points: NDArray[np.int64] | None,
     is_isotope: bool,
     boundary_mfp: float | None,
@@ -282,6 +288,7 @@ def _run_standard_rta(
     gv_delta_q: float | None,
     is_full_pp: bool,
     is_N_U: bool,
+    degenerate_intraband: DegenerateIntraband,
     write_gamma: bool,
     read_gamma: bool,
     write_kappa: bool,
@@ -305,6 +312,7 @@ def _run_standard_rta(
         sigma_cutoff=sigma_cutoff,
         is_isotope=is_isotope,
         mass_variances=mass_variances,
+        use_isotope_two_sided_weights=use_isotope_two_sided_weights,
         boundary_mfp=boundary_mfp,
         use_ave_pp=use_ave_pp,
         is_kappa_star=is_kappa_star,
@@ -315,6 +323,7 @@ def _run_standard_rta(
         pp_filename=input_filename,
         is_N_U=is_N_U,
         is_gamma_detail=write_gamma_detail,
+        degenerate_intraband=degenerate_intraband,
         log_level=log_level,
         lang=lang,
     )
