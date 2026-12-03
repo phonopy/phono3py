@@ -110,6 +110,49 @@ def _average_mode_kappa_matrix_over_sets(
     return averaged
 
 
+def _sum_mode_kappa_matrix_over_set_blocks(
+    mode_kappa_matrix: NDArray[np.double],
+    degenerate_ids: NDArray[np.int64],
+    grid_points: NDArray[np.int64],
+) -> NDArray[np.double]:
+    """Return the sum of mode-kappa matrix over all pairs of bands of the same set.
+
+    The elements (s, s') with s and s' in the same degenerate set are summed
+    over all sets at all grid points into one value for each sigma,
+    temperature and tensor component; the sums of the single blocks are not
+    kept.  This is the sum over the diagonal blocks (I, I) of
+    ``_average_mode_kappa_matrix_over_sets``, so it does not depend on the
+    choice of eigenvectors of degenerate bands when the frequencies and the
+    linewidths of the bands of each set are equal.
+
+    Parameters
+    ----------
+    mode_kappa_matrix : ndarray of double
+        shape (num_sigma, num_temp, num_gp, num_band, num_band, 6)
+    degenerate_ids : ndarray of int64
+        Smallest band index in the degenerate set of each band at the BZ grid
+        points, see phonopy's get_degenerate_ids.
+        shape (num_bzgp, num_band)
+    grid_points : ndarray of int64
+        BZ grid points of the third axis of ``mode_kappa_matrix``.
+        shape (num_gp,)
+
+    Returns
+    -------
+    ndarray of double
+        Sum over the grid points and the pairs of bands of the same set.
+        shape (num_sigma, num_temp, 6)
+
+    """
+    num_sigma, num_temp = mode_kappa_matrix.shape[:2]
+    block_sum = np.zeros((num_sigma, num_temp, 6), dtype="double")
+    for i_gp, gp in enumerate(grid_points):
+        ids = degenerate_ids[gp]
+        same_set = ids[:, None] == ids[None, :]
+        block_sum += mode_kappa_matrix[:, :, i_gp][:, :, same_set].sum(axis=2)
+    return block_sum
+
+
 class InterBandRTAKappaSolver:
     """RTA kappa solver for inter-band methods (NJC23, IBDB19, etc.).
 
@@ -151,13 +194,17 @@ class InterBandRTAKappaSolver:
     def finalize(self, aggregates: GridPointAggregates) -> None:
         """Compute kappa and kappa_intra from aggregated data.
 
-        kappa is the sum of all elements of the mode-kappa matrix.  Without
-        ``vm_by_vm_intra`` in the aggregates, kappa_intra is the sum of its
-        diagonal elements.  With it, kappa_intra is computed from
-        ``vm_by_vm_intra`` by ``compute_interband_intra_mode_kappa``, and the
-        diagonal elements of ``mode_kappa_matrix`` then do not sum to
-        kappa_intra at sets of degenerate bands.  kappa_inter is kappa minus
-        kappa_intra in both cases.
+        kappa is the sum of all elements of the mode-kappa matrix.
+        kappa_intra depends on ``degenerate_intraband`` of the kappa settings.
+        With "intra-set", it is the sum of the elements over the pairs of
+        bands of the same degenerate set, see
+        ``_sum_mode_kappa_matrix_over_set_blocks``.  With "direction-mean",
+        it is computed from ``vm_by_vm_intra`` of the aggregates by
+        ``compute_interband_intra_mode_kappa``.  In these two cases, the
+        diagonal elements of ``mode_kappa_matrix`` do not sum to kappa_intra
+        at sets of degenerate bands.  With "n0", kappa_intra is the sum of the
+        diagonal elements.  kappa_inter is kappa minus kappa_intra in all
+        cases.
 
         """
         gamma_eff = compute_effective_gamma(aggregates)
@@ -173,7 +220,16 @@ class InterBandRTAKappaSolver:
 
         num_mesh_points = int(np.prod(self._kappa_settings.mesh_numbers))
         self._kappa = self._mode_kappa_matrix.sum(axis=(2, 3, 4)) / num_mesh_points
-        if aggregates.vm_by_vm_intra is None:
+        if self._kappa_settings.degenerate_intraband == "intra-set":
+            self._kappa_intra = (
+                _sum_mode_kappa_matrix_over_set_blocks(
+                    self._mode_kappa_matrix,
+                    self._degenerate_ids,
+                    self._kappa_settings.grid_points,
+                )
+                / num_mesh_points
+            )
+        elif aggregates.vm_by_vm_intra is None:
             self._kappa_intra = (
                 np.einsum("abijjc->abc", self._mode_kappa_matrix) / num_mesh_points
             )
