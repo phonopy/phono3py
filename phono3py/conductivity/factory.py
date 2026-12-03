@@ -35,13 +35,14 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Sequence
-from typing import Any, Literal, TypeAlias
+from typing import Any, Literal, TypeAlias, get_args
 
 import numpy as np
 from numpy.typing import NDArray
 
 from phono3py.conductivity.build_components import (
     CalculatorConfig,
+    DegenerateIntraband,
     VariantContext,
     build_lbte_kappa_settings,
     build_rot_grid_points,
@@ -358,7 +359,7 @@ def conductivity_calculator(
     is_N_U: bool = False,
     is_gamma_detail: bool = False,
     is_reducible_collision_matrix: bool = False,
-    degenerate_intraband: Literal["n0", "direction-mean"] = "n0",
+    degenerate_intraband: DegenerateIntraband = "n0",
     pinv_cutoff: float = 1.0e-8,
     pinv_solver: int = 0,
     pinv_method: int = 0,
@@ -413,14 +414,19 @@ def conductivity_calculator(
         Store per-triplet gamma (RTA only).  Default False.
     is_reducible_collision_matrix : bool, optional
         Use full reducible collision matrix (LBTE only).  Default False.
-    degenerate_intraband : {"n0", "direction-mean"}, optional
+    degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
         Intra-band part at sets of degenerate bands, for the methods
         "NJC23-rta" and "IBDB19-rta" only.  With "n0", it is formed from the
         diagonal elements of the velocity matrix in the basis of the
         eigenvectors chosen by phonopy, which depends on this choice.  With
         "direction-mean", it is formed from the mean over the directions of
         the products of the group velocities in the limit to the q-point,
-        which does not.  The total kappa is the same.  Default "n0".
+        which does not.  With "intra-set", it is the sum of the elements of
+        the mode-kappa matrix over the pairs of bands of the same set, and
+        the inter-band part has only the pairs of bands of different sets.
+        This sum does not depend on the choice when the frequencies and the
+        linewidths of the bands of each set are equal.  The total kappa is the
+        same.  Default "n0".
     pinv_cutoff : float, optional
         Eigenvalue cutoff for pseudo-inversion (LBTE only).  Default 1e-8.
     pinv_solver : int, optional
@@ -458,10 +464,10 @@ def conductivity_calculator(
 
     from phono3py._lang import log_dispatch
 
-    if degenerate_intraband not in ("n0", "direction-mean"):
+    if degenerate_intraband not in get_args(DegenerateIntraband):
         raise ValueError(
-            f"degenerate_intraband='{degenerate_intraband}' is not "
-            "'n0' or 'direction-mean'."
+            f"degenerate_intraband='{degenerate_intraband}' is not one of "
+            f"{get_args(DegenerateIntraband)}."
         )
     if degenerate_intraband != "n0" and method.lower() not in (
         "njc23-rta",

@@ -132,6 +132,8 @@ def test_direction_mean_njc23_si(si_pbesol: Phono3py, monkeypatch):
         ("NJC23-rta", "projection"),
         ("std-rta", "direction-mean"),
         ("NJC23-lbte", "direction-mean"),
+        ("std-rta", "intra-set"),
+        ("NJC23-lbte", "intra-set"),
     ],
 )
 def test_degenerate_intraband_not_implemented(

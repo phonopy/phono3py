@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import get_args
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,11 +13,10 @@ from phonopy.phonon.grid import (
 from phonopy.phonon.group_velocity import GroupVelocity
 from phonopy.phonon.velocity_matrix import VelocityMatrix
 
+from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.grid_point_data import VelocityResult
 from phono3py.conductivity.utils import VOIGT_INDEX_PAIRS, get_kappa_star_operations
 from phono3py.phonon3.interaction import Interaction
-
-DegenerateIntraband = Literal["n0", "direction-mean"]
 
 
 def _make_direction_rule() -> tuple[NDArray[np.double], NDArray[np.double]]:
@@ -303,12 +302,14 @@ class VelocityMatrixSolver:
         When True use the full k-star for symmetry averaging. Default True.
     gv_delta_q : float or None, optional
         Finite-difference step for velocity matrix. Default None.
-    degenerate_intraband : {"n0", "direction-mean"}, optional
+    degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
         Intra-band products at sets of degenerate bands.  With ``"n0"``, only
         ``vm_by_vm`` is computed, whose diagonal elements are the products in
         the basis of the eigenvectors chosen by phonopy.  With
         ``"direction-mean"``, ``vm_by_vm_intra`` is also computed, see
-        ``_get_vm_by_vm_intra``.  Default "n0".
+        ``_get_vm_by_vm_intra``.  With ``"intra-set"``, only ``vm_by_vm``
+        is computed, as with ``"n0"``, and the kappa solver sums its
+        elements over the blocks of the sets.  Default "n0".
     log_level : int, optional
         Verbosity level. Default 0.
 
@@ -328,10 +329,10 @@ class VelocityMatrixSolver:
         """Init method."""
         if pp.dynamical_matrix is None:
             raise RuntimeError("Interaction.init_dynamical_matrix() must be called.")
-        if degenerate_intraband not in ("n0", "direction-mean"):
+        if degenerate_intraband not in get_args(DegenerateIntraband):
             raise ValueError(
-                f"degenerate_intraband='{degenerate_intraband}' is not "
-                "'n0' or 'direction-mean'."
+                f"degenerate_intraband='{degenerate_intraband}' is not one of "
+                f"{get_args(DegenerateIntraband)}."
             )
         self._pp = pp
         self._is_kappa_star = is_kappa_star

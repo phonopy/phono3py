@@ -30,6 +30,8 @@ from phono3py.phonon3.interaction import Interaction
 if TYPE_CHECKING:
     from phono3py.conductivity.collision_matrix_kernel import CollisionMatrixKernel
 
+DegenerateIntraband = Literal["n0", "direction-mean", "intra-set"]
+
 
 @dataclass(frozen=True)
 class KappaSettings:
@@ -90,8 +92,8 @@ class KappaSettings:
     is_reducible_collision_matrix: bool
     """Whether the full reducible collision matrix is used (LBTE only)."""
 
-    degenerate_intraband: Literal["n0", "direction-mean"] = "n0"
-    """Intra-band products at sets of degenerate bands (NJC23/IBDB19 RTA)."""
+    degenerate_intraband: DegenerateIntraband = "n0"
+    """Intra-band part at sets of degenerate bands (NJC23/IBDB19 RTA)."""
 
 
 @dataclass
@@ -171,9 +173,9 @@ class CalculatorConfig:
         Store per-triplet gamma (RTA only).
     is_reducible_collision_matrix : bool
         Use full reducible collision matrix (LBTE only).
-    degenerate_intraband : {"n0", "direction-mean"}
-        Intra-band products at sets of degenerate bands (NJC23 and IBDB19
-        RTA only).
+    degenerate_intraband : {"n0", "direction-mean", "intra-set"}
+        Intra-band part at sets of degenerate bands (NJC23 and IBDB19 RTA
+        only).
     pinv_cutoff : float
         Eigenvalue cutoff for pseudo-inversion (LBTE only).
     pinv_solver : int
@@ -213,7 +215,7 @@ class CalculatorConfig:
     is_N_U: bool = False
     is_gamma_detail: bool = False
     is_reducible_collision_matrix: bool = False
-    degenerate_intraband: Literal["n0", "direction-mean"] = "n0"
+    degenerate_intraband: DegenerateIntraband = "n0"
     pinv_cutoff: float = 1.0e-8
     pinv_solver: int = 0
     pinv_method: int = 0
