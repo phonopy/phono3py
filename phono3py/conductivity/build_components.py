@@ -90,6 +90,9 @@ class KappaSettings:
     is_reducible_collision_matrix: bool
     """Whether the full reducible collision matrix is used (LBTE only)."""
 
+    degenerate_intraband: Literal["n0", "direction-mean"] = "n0"
+    """Intra-band products at sets of degenerate bands (NJC23/IBDB19 RTA)."""
+
 
 @dataclass
 class VariantContext:
@@ -168,6 +171,9 @@ class CalculatorConfig:
         Store per-triplet gamma (RTA only).
     is_reducible_collision_matrix : bool
         Use full reducible collision matrix (LBTE only).
+    degenerate_intraband : {"n0", "direction-mean"}
+        Intra-band products at sets of degenerate bands (NJC23 and IBDB19
+        RTA only).
     pinv_cutoff : float
         Eigenvalue cutoff for pseudo-inversion (LBTE only).
     pinv_solver : int
@@ -207,6 +213,7 @@ class CalculatorConfig:
     is_N_U: bool = False
     is_gamma_detail: bool = False
     is_reducible_collision_matrix: bool = False
+    degenerate_intraband: Literal["n0", "direction-mean"] = "n0"
     pinv_cutoff: float = 1.0e-8
     pinv_solver: int = 0
     pinv_method: int = 0
@@ -346,4 +353,5 @@ def build_rta_kappa_settings(
         conversion_factor=conversion_factor,
         gv_delta_q=config.gv_delta_q,
         is_reducible_collision_matrix=False,
+        degenerate_intraband=config.degenerate_intraband,
     )

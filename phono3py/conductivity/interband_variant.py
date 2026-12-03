@@ -34,6 +34,7 @@ from phono3py.conductivity.heat_capacity_solvers import (
     ModeHeatCapacitySolver,
 )
 from phono3py.conductivity.interband_kappa_formula import (
+    compute_interband_intra_mode_kappa,
     compute_interband_mode_kappa,
 )
 from phono3py.conductivity.interband_kappa_solvers import (
@@ -70,6 +71,12 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
         ctx: VariantContext,
     ) -> VelocityMatrixSolver | GroupVelocitySolver:
         if not all_bands_exist(ctx.interaction):
+            if ctx.kappa_settings.degenerate_intraband != "n0":
+                raise ValueError(
+                    "degenerate_intraband='"
+                    f"{ctx.kappa_settings.degenerate_intraband}' needs all bands "
+                    "in their order."
+                )
             if ctx.log_level:
                 message = (
                     f"Velocity matrix and heat capacity matrix of {name} are not "
@@ -88,6 +95,7 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
             ctx.interaction,
             is_kappa_star=ctx.kappa_settings.is_kappa_star,
             gv_delta_q=ctx.kappa_settings.gv_delta_q,
+            degenerate_intraband=ctx.kappa_settings.degenerate_intraband,
             log_level=ctx.log_level,
         )
 
@@ -120,6 +128,7 @@ def register_interband_variant(name: str, cv_matrix_func: CvMatrixFunc) -> None:
             frequencies=frequencies,
             degenerate_ids=ctx.interaction.phonons.degenerate_ids,
             compute_mode_kappa=compute_interband_mode_kappa,
+            compute_intra_mode_kappa=compute_interband_intra_mode_kappa,
             log_level=ctx.log_level,
         )
 

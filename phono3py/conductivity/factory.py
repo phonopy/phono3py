@@ -358,6 +358,7 @@ def conductivity_calculator(
     is_N_U: bool = False,
     is_gamma_detail: bool = False,
     is_reducible_collision_matrix: bool = False,
+    degenerate_intraband: Literal["n0", "direction-mean"] = "n0",
     pinv_cutoff: float = 1.0e-8,
     pinv_solver: int = 0,
     pinv_method: int = 0,
@@ -412,6 +413,14 @@ def conductivity_calculator(
         Store per-triplet gamma (RTA only).  Default False.
     is_reducible_collision_matrix : bool, optional
         Use full reducible collision matrix (LBTE only).  Default False.
+    degenerate_intraband : {"n0", "direction-mean"}, optional
+        Intra-band part at sets of degenerate bands, for the methods
+        "NJC23-rta" and "IBDB19-rta" only.  With "n0", it is formed from the
+        diagonal elements of the velocity matrix in the basis of the
+        eigenvectors chosen by phonopy, which depends on this choice.  With
+        "direction-mean", it is formed from the mean over the directions of
+        the products of the group velocities in the limit to the q-point,
+        which does not.  The total kappa is the same.  Default "n0".
     pinv_cutoff : float, optional
         Eigenvalue cutoff for pseudo-inversion (LBTE only).  Default 1e-8.
     pinv_solver : int, optional
@@ -449,6 +458,20 @@ def conductivity_calculator(
 
     from phono3py._lang import log_dispatch
 
+    if degenerate_intraband not in ("n0", "direction-mean"):
+        raise ValueError(
+            f"degenerate_intraband='{degenerate_intraband}' is not "
+            "'n0' or 'direction-mean'."
+        )
+    if degenerate_intraband != "n0" and method.lower() not in (
+        "njc23-rta",
+        "ibdb19-rta",
+    ):
+        raise ValueError(
+            f"degenerate_intraband='{degenerate_intraband}' is implemented only "
+            f"for the methods 'NJC23-rta' and 'IBDB19-rta', not '{method}'."
+        )
+
     log_dispatch(lang, f"conductivity_calculator[{method.lower()}]")
 
     config = CalculatorConfig(
@@ -470,6 +493,7 @@ def conductivity_calculator(
         is_N_U=is_N_U,
         is_gamma_detail=is_gamma_detail,
         is_reducible_collision_matrix=is_reducible_collision_matrix,
+        degenerate_intraband=degenerate_intraband,
         pinv_cutoff=pinv_cutoff,
         pinv_solver=pinv_solver,
         pinv_method=pinv_method,
