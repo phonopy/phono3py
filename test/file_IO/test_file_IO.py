@@ -32,6 +32,7 @@ from phono3py.file_IO import (
     write_gamma_detail_to_hdf5,
     write_imag_self_energy_at_grid_point,
     write_joint_dos_at_t,
+    write_kappa_to_hdf5,
     write_phonon_to_hdf5,
     write_pp_to_hdf5,
     write_real_self_energy_at_grid_point,
@@ -775,3 +776,21 @@ def test_read_gamma_from_hdf5_file_not_found(tmp_path):
         os.chdir(orig_dir)
     assert result is None
     assert "kappa" in fname
+
+
+# REMOVE-AT-V5
+def test_write_kappa_mean_free_path_is_deprecated(tmp_path, monkeypatch):
+    """Test that mean_free_path warns and is not written to the file."""
+    monkeypatch.chdir(tmp_path)
+    with pytest.warns(DeprecationWarning, match="mean_free_path") as record:
+        filename = write_kappa_to_hdf5(
+            np.array([300.0]),
+            [2, 2, 2],
+            mean_free_path=np.zeros((1, 1, 3, 3)),
+            verbose=False,
+        )
+    assert len(record) == 1
+    assert record[0].filename == __file__
+    with h5py.File(tmp_path / filename) as f:
+        assert "temperature" in f
+        assert "mean_free_path" not in f
