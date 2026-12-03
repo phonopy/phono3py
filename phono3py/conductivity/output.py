@@ -416,8 +416,6 @@ class ConductivityLBTEWriter:
         gamma_isotope = lbte.gamma_isotope
         f_vector = lbte.f_vectors
         mode_cv = lbte.mode_heat_capacities
-        mfp = lbte.mfp
-        assert mfp is not None
         boundary_mfp = lbte.boundary_mfp
 
         coleigs = lbte.collision_eigenvalues
@@ -444,7 +442,6 @@ class ConductivityLBTEWriter:
                 bz_grid=bz_grid,
                 frequency=frequencies,
                 group_velocity=gv,
-                mean_free_path=mfp[i],
                 heat_capacity=mode_cv,
                 kappa=kappa[i],
                 kappa_RTA=kappa_RTA[i],
