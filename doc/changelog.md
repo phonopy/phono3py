@@ -58,6 +58,12 @@
   over degenerate bands now.
 - `phono3py.phonon.velocity_matrix` is removed. `VelocityMatrix` is in
   `phonopy.phonon.velocity_matrix`.
+- The inter-band part of the thermal conductivity of `--tt njc23`,
+  `--tt ibdb19` and `--tt smm19` changed, because the velocity matrix is no
+  longer averaged over the little group of the q-point. Instead, the products
+  of its elements (`vm_by_vm`) are averaged over the little group. This item
+  was missing from the release notes of version 4.11.0 and was added on
+  Dec-4-2026.
 - `read_collision_from_hdf5` is deprecated and will be removed in v5.0.
 - `extra` of `VelocityResult`, `HeatCapacityResult`, `ScatteringResult` and
   `GridPointAggregates` is deprecated and will be removed in v5.0.
