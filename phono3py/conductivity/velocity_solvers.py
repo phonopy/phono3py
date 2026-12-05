@@ -160,6 +160,57 @@ def _get_set_direction_mean(
     return mean / len(little_group)
 
 
+_LIFTING_DIRECTION = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
+
+
+def _rotate_to_lifting_basis(
+    vm: NDArray[np.cdouble],
+    degenerate_ids: NDArray[np.int64],
+    direction: NDArray[np.double] = _LIFTING_DIRECTION,
+) -> NDArray[np.cdouble]:
+    """Return the velocity matrix in the basis that lifts the degeneracy.
+
+    For each set I of degenerate bands, the unitary matrix U_I that
+    diagonalizes sum_a n_a V^a_II, with the eigenvalues in ascending order,
+    transforms the rows and the columns of the bands of I as
+    V^a -> W^dagger V^a W, where W is block diagonal with the blocks U_I.
+    When the frequencies of the bands of each set are equal, this is the
+    basis that phonopy's ``lift_degeneracy`` chooses with the derivative of
+    the dynamical matrix along n, up to the phases of the eigenvectors, which
+    do not change the products V^a conj(V^b).  The default n is that of
+    phonopy, (1, 2, 3) / sqrt(14) in Cartesian coordinates.  When sum_a n_a
+    V^a_II has equal eigenvalues, the basis within their eigenspace is not
+    determined, as in phonopy, and depends on rounding errors.
+
+    Parameters
+    ----------
+    vm : ndarray of cdouble, shape (3, num_band, num_band)
+        Velocity matrix at a q-point.  The first index is the Cartesian
+        component of the velocity.
+    degenerate_ids : ndarray of int64, shape (num_band,)
+        Smallest band index in the degenerate set of each band.
+    direction : ndarray of double, shape (3,)
+        Unit vector n in Cartesian coordinates.
+
+    Returns
+    -------
+    ndarray of cdouble, shape (3, num_band, num_band)
+
+    """
+    rotated = vm.copy()
+    for set_id in np.unique(degenerate_ids):
+        bands = np.flatnonzero(degenerate_ids == set_id)
+        if len(bands) < 2:
+            continue
+        block = np.einsum("a,aij->ij", direction, rotated[:, bands][:, :, bands])
+        _, unitary = np.linalg.eigh(block)
+        rotated[:, bands, :] = np.einsum(
+            "ji,ajk->aik", unitary.conj(), rotated[:, bands, :]
+        )
+        rotated[:, :, bands] = np.einsum("aij,jk->aik", rotated[:, :, bands], unitary)
+    return rotated
+
+
 class GroupVelocitySolver:
     """Compute group velocities and their products summed over the star.
 
