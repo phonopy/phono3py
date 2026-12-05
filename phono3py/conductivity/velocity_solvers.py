@@ -212,6 +212,50 @@ def _rotate_to_lifting_basis(
     return rotated
 
 
+_LITTLE_GROUP_TOLERANCE = 1e-5
+
+
+def _get_group_velocities(
+    vm: NDArray[np.cdouble],
+    qpoint: NDArray[np.double],
+    reciprocal_operations: NDArray[np.int64],
+    rotations_cartesian: NDArray[np.double],
+) -> NDArray[np.double]:
+    """Return the group velocities projected by the little group.
+
+    The group velocities are the real parts of the diagonal elements of the
+    velocity matrix, multiplied by the mean of the Cartesian matrices of the
+    operations that map q to itself.  As in ``VelocityMatrix`` of phonopy, an
+    operation is taken when R q = q for q reduced to [-1/2, 1/2] by
+    ``np.rint``, within ``_LITTLE_GROUP_TOLERANCE``, so that the operations
+    that map q to q + G with G != 0 on the boundary of the Brillouin zone are
+    not taken.
+
+    Parameters
+    ----------
+    vm : ndarray of cdouble, shape (3, num_band, num_band)
+        Velocity matrix at the q-point.  The first index is the Cartesian
+        component of the velocity.
+    qpoint : ndarray of double, shape (3,)
+        q-point in reduced coordinates.
+    reciprocal_operations : ndarray of int64, shape (num_ops, 3, 3)
+        Operations on q-points in reduced coordinates.
+    rotations_cartesian : ndarray of double, shape (num_ops, 3, 3)
+        Cartesian matrices of the same operations.
+
+    Returns
+    -------
+    ndarray of double, shape (num_band, 3)
+
+    """
+    q_reduced = qpoint - np.rint(qpoint)
+    diff = q_reduced - np.einsum("rij,j->ri", reciprocal_operations, q_reduced)
+    little_group = (np.abs(diff) < _LITTLE_GROUP_TOLERANCE).all(axis=1)
+    projector = rotations_cartesian[little_group].mean(axis=0)
+    diagonal = np.einsum("aii->ia", vm).real
+    return np.einsum("ab,sb->sa", projector, diagonal)
+
+
 class GroupVelocitySolver:
     """Compute group velocities and their products summed over the star.
 
@@ -415,12 +459,13 @@ class VelocityMatrixSolver:
         """Compute velocity matrix quantities at grid points.
 
         Velocity matrices at all grid points are computed by one call of
-        ``VelocityMatrix.run`` of phonopy.  With ``"n0"``, they are rotated to
-        the basis of ``_LIFTING_DIRECTION`` by ``_rotate_to_lifting_basis``.
-        The other choices of ``degenerate_intraband`` do not depend on the
-        basis.  The phonons are solved at the grid points where they are not
-        yet, because the sets of degenerate bands are taken from their
-        degenerate_ids.
+        ``VelocityMatrix.run`` of phonopy.  The group velocities are obtained
+        from them in the basis of ``_LIFTING_DIRECTION`` by
+        ``_get_group_velocities``.  With ``"n0"``, the products are also
+        formed in this basis.  The other choices of ``degenerate_intraband``
+        do not depend on the basis.  The phonons are solved at the grid points
+        where they are not yet, because the sets of degenerate bands are taken
+        from their degenerate_ids.
 
         Parameters
         ----------
@@ -452,19 +497,23 @@ class VelocityMatrixSolver:
             unsolved = grid_points[phonons.phonon_done[grid_points] == 0]
             if len(unsolved) > 0:
                 self._pp.run_phonon_solver(grid_points=unsolved)
-            self._velocity_obj.run(
-                get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
-            )
+            qpoints = get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
+            self._velocity_obj.run(qpoints)
             assert self._velocity_obj.velocity_matrices is not None
-            assert self._velocity_obj.group_velocities is not None
-            gv[:] = self._velocity_obj.group_velocities
             for i_gp, grid_point in enumerate(grid_points):
                 gp = int(grid_point)
                 vm = self._velocity_obj.velocity_matrices[i_gp]
+                vm_n0 = _rotate_to_lifting_basis(
+                    vm, phonons.degenerate_ids[gp], _LIFTING_DIRECTION
+                )
+                gv[i_gp] = _get_group_velocities(
+                    vm_n0,
+                    qpoints[i_gp],
+                    self._reciprocal_operations,
+                    self._rotations_cartesian,
+                )
                 if self._degenerate_intraband == "n0":
-                    vm = _rotate_to_lifting_basis(
-                        vm, phonons.degenerate_ids[gp], _LIFTING_DIRECTION
-                    )
+                    vm = vm_n0
                 vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(gp, vm)
                 if self._degenerate_intraband == "direction-mean":
                     vm_by_vm_intra[i_gp] = self._sum_vm_by_vm_intra_over_star(gp, vm)
