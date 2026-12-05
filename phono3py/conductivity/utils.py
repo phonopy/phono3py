@@ -80,6 +80,27 @@ def get_kappa_star_operations(
     )
 
 
+def get_little_cogroup_order(
+    grid_point: int, bz_grid: BZGrid, is_kappa_star: bool
+) -> int:
+    """Return the order of the little co-group of q.
+
+    The products summed over the operations of ``get_kappa_star_operations``
+    are divided by this order, so that each q-point of the star is counted
+    once.  The operations are those of the BZ grid, which include the
+    matrices -R of the operations combined with time reversal when the grid
+    has them.  Without the k-star sum, return 1.
+
+    """
+    if not is_kappa_star:
+        return 1
+    gps_rotated = get_grid_points_by_rotations(grid_point, bz_grid, with_surface=False)
+    unique_gps = np.unique(gps_rotated)
+    order = len(gps_rotated) // len(unique_gps)
+    assert order * len(unique_gps) == len(gps_rotated)
+    return order
+
+
 def show_grid_point_header(
     bzgp: int,
     i_gp: int,

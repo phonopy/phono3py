@@ -9,10 +9,12 @@ import pytest
 from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py import Phono3py
+from phono3py.conductivity import velocity_solvers
 from phono3py.conductivity.factory import conductivity_calculator
 from phono3py.conductivity.velocity_solvers import (
     _DIRECTIONS,
     _WEIGHTS,
+    VelocityMatrixSolver,
     _compute_direction_mean,
     _get_set_direction_mean,
 )
@@ -84,6 +86,43 @@ def test_direction_mean_basis_independence():
     )
 
 
+def test_direction_mean_basis_independence_at_gamma(si_pbesol: Phono3py):
+    """Test that the intra-band products at Gamma do not depend on the basis.
+
+    The velocity blocks of the sets of Si at Gamma are zero.  A random block
+    whose traceless parts have rank three is put on the optical set, as at
+    Gamma of a crystal whose degenerate bands split linearly, and the basis
+    of the set is rotated by a unitary matrix.  The products must not change.
+
+    """
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    pp = si_pbesol.phph_interaction
+    pp.run_phonon_solver()
+    solver = VelocityMatrixSolver(pp, degenerate_intraband="direction-mean")
+    gp = pp.bz_grid.gp_Gamma
+    assert pp.phonons is not None
+    ids = pp.phonons.degenerate_ids[gp]
+    optical = np.flatnonzero(ids == ids[3])
+    assert len(optical) == 3
+
+    rng = np.random.default_rng(2)
+    num_band = len(ids)
+    vm = np.zeros((3, num_band, num_band), dtype="cdouble")
+    for vm_a in vm:
+        vm_a[np.ix_(optical, optical)] = _random_hermitian(rng, 3)
+    q, _ = np.linalg.qr(rng.normal(size=(3, 3)) + 1j * rng.normal(size=(3, 3)))
+    unitary = np.eye(num_band, dtype="cdouble")
+    unitary[np.ix_(optical, optical)] = q
+    rotated = np.einsum("ji,ajk,kl->ail", unitary.conj(), vm, unitary)
+
+    products = solver._sum_vm_by_vm_intra_over_star(gp, vm)
+    assert np.abs(products).max() > 0.1
+    np.testing.assert_allclose(
+        solver._sum_vm_by_vm_intra_over_star(gp, rotated), products, atol=1e-12
+    )
+
+
 def _run_njc23_rta(ph3: Phono3py, degenerate_intraband: str):
     calc = conductivity_calculator(
         ph3.phph_interaction,
@@ -102,7 +141,9 @@ def test_direction_mean_njc23_si(si_pbesol: Phono3py, monkeypatch):
     The mesh 8x8x8 contains sets of two bands on the line from X to W, at which
     the present intra-band part depends on the lifting direction.  The total
     must not change, and the intra-band part with the direction mean must not
-    depend on the lifting direction.
+    depend on the lifting direction.  The direction of phonopy changes the
+    eigenvectors, which must change neither, because phono3py rotates them to
+    the basis of "n0".  The direction of phono3py must change "n0" only.
 
     """
     si_pbesol.mesh_numbers = [8, 8, 8]
@@ -122,8 +163,16 @@ def test_direction_mean_njc23_si(si_pbesol: Phono3py, monkeypatch):
     kappa_n0b, intra_n0b = _run_njc23_rta(si_pbesol, "n0")
     _, intra_dmb = _run_njc23_rta(si_pbesol, "direction-mean")
     np.testing.assert_allclose(kappa_n0b, kappa_n0, rtol=1e-12, atol=1e-12)
-    assert np.abs(intra_n0b - intra_n0).max() > 1e-3 * kappa_n0[0, 0, 0]
+    np.testing.assert_allclose(intra_n0b, intra_n0, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(intra_dmb, intra_dm, rtol=1e-12, atol=1e-12)
+
+    monkeypatch.setattr(
+        velocity_solvers,
+        "_LIFTING_DIRECTION",
+        np.array([3.0, -1.0, 2.0]) / np.sqrt(14.0),
+    )
+    _, intra_n0c = _run_njc23_rta(si_pbesol, "n0")
+    assert np.abs(intra_n0c - intra_n0).max() > 1e-5 * kappa_n0[0, 0, 0]
 
 
 @pytest.mark.parametrize(

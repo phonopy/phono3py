@@ -417,8 +417,9 @@ def conductivity_calculator(
     degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
         Intra-band part at sets of degenerate bands, for the methods
         "NJC23-rta" and "IBDB19-rta" only.  With "n0", it is formed from the
-        diagonal elements of the velocity matrix in the basis of the
-        eigenvectors chosen by phonopy, which depends on this choice.  With
+        diagonal elements of the velocity matrix in the basis that
+        diagonalizes the velocity matrix of each set along the Cartesian
+        direction (1, 2, 3), which depends on this choice.  With
         "direction-mean", it is formed from the mean over the directions of
         the products of the group velocities in the limit to the q-point,
         which does not.  With "intra-set", it is the sum of the elements of

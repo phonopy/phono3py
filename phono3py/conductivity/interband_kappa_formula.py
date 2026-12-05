@@ -42,7 +42,8 @@ def compute_interband_mode_kappa_matrix(
     heat_capacity_matrix : ndarray of double, shape (num_temp, num_band, num_band)
         Off-diagonal heat capacity matrix C_{ss'}.
     vm_by_vm : ndarray of complex, shape (num_band, num_band, 6)
-        k-star-averaged velocity outer product in Voigt order.
+        Products of velocity matrix elements summed over the star, in Voigt
+        order.
     conversion_factor : float
         Unit conversion factor to W/(m*K).
 
