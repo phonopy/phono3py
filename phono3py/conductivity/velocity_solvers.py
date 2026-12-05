@@ -272,27 +272,28 @@ class GroupVelocitySolver:
 
 
 class VelocityMatrixSolver:
-    """Compute group velocity matrix and its k-star-averaged outer product.
+    """Compute velocity matrices and products of their elements over the star.
 
     This solver implements the ``VelocitySolver`` protocol for the
-    Green-Kubo formula.  It wraps phonopy's ``VelocityMatrix`` and
-    computes the k-star-averaged outer product of velocity matrix elements.
+    Green-Kubo formula.  It wraps phonopy's ``VelocityMatrix`` and sums the
+    products of velocity matrix elements over the star of each grid point.
 
     The returned ``VelocityResult`` contains:
-    - ``group_velocities`` (num_gp, num_band, 3): diagonal (standard) group
-      velocities, real part of the velocity matrix diagonal.
-    - ``vm_by_vm`` (num_gp, num_band, num_band, 6): complex k-star-averaged
-      outer product  V(s,s') * V*(s,s') packed into 6 Voigt components (xx,
-      yy, zz, yz, xz, xy).
-    - ``vm_by_vm_intra`` (num_gp, num_band, 6): real k-star-averaged
-      intra-band products, only when ``degenerate_intraband`` is
+    - ``group_velocities`` (num_gp, num_band, 3): group velocities given by
+      ``VelocityMatrix``, the real parts of the diagonal elements of the
+      velocity matrix projected by the little group.
+    - ``vm_by_vm`` (num_gp, num_band, num_band, 6): complex products
+      V^a_{ss'} conj(V^b_{ss'}) summed over the star, in Voigt order (xx,
+      yy, zz, yz, xz, xy), see ``_sum_vm_by_vm_over_star``.
+    - ``vm_by_vm_intra`` (num_gp, num_band, 6): real intra-band products
+      summed over the star, only when ``degenerate_intraband`` is
       ``"direction-mean"`` or ``"intra-set"``.
 
     Notes
     -----
-    The k-star average is computed by evaluating ``VelocityMatrix`` at all
-    rotated q-points and summing the outer products, divided by the site
-    multiplicity.
+    The velocity matrix is computed only at the grid point.  The sum over
+    the star rotates it by the operations of the point group instead of
+    computing it at the rotated q-points.
 
     Parameters
     ----------
@@ -391,7 +392,7 @@ class VelocityMatrixSolver:
             gv[:] = self._velocity_obj.group_velocities
             for i_gp, grid_point in enumerate(grid_points):
                 vm = self._velocity_obj.velocity_matrices[i_gp]
-                vm_by_vm[i_gp] = self._get_vm_by_vm(int(grid_point), vm)
+                vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(int(grid_point), vm)
                 if vm_by_vm_intra is None:
                     continue
                 if self._degenerate_intraband == "direction-mean":
@@ -408,8 +409,14 @@ class VelocityMatrixSolver:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _get_multiplicity(self, grid_point: int) -> int:
-        """Return the number of operations of the k-star sum per arm."""
+    def _get_little_cogroup_order(self, grid_point: int) -> int:
+        """Return the order of the little co-group of q.
+
+        The operations are those of the BZ grid, which include the matrices -R
+        of the operations combined with time reversal when the grid has them.
+        Without the k-star sum, return 1.
+
+        """
         if not self._is_kappa_star:
             return 1
         gps_rotated = get_grid_points_by_rotations(
@@ -425,7 +432,7 @@ class VelocityMatrixSolver:
         grid_point: int,
         vm: NDArray[np.cdouble],
     ) -> NDArray[np.double]:
-        """Compute k-star-averaged intra-band products with the direction mean.
+        """Compute intra-band products with the direction mean over the star.
 
         For a band s that is not degenerate, the product is
         V^a_{ss} V^b_{ss}, as in the diagonal of ``vm_by_vm``.  For a set I
@@ -456,7 +463,8 @@ class VelocityMatrixSolver:
         ``_RANK_TOLERANCE`` times the trace of the block trace, or times the
         largest eigenvalue.
 
-        The products are then summed over the k-star as in ``_get_vm_by_vm``.
+        The products are then summed over the star as in
+        ``_sum_vm_by_vm_over_star``.
 
         Returns
         -------
@@ -469,7 +477,7 @@ class VelocityMatrixSolver:
         diagonal = vm[:, np.arange(num_band), np.arange(num_band)].real.T
         products = diagonal[:, :, None] * diagonal[:, None, :]
 
-        if (bz_grid.addresses[grid_point] != 0).any():
+        if grid_point != bz_grid.gp_Gamma:
             phonons = self._pp.phonons
             assert phonons is not None
             ids = phonons.degenerate_ids[grid_point]
@@ -489,7 +497,7 @@ class VelocityMatrixSolver:
             rotated = np.einsum("ac,scd,bd->sab", r, products, r)
             for i_pair, (a, b) in enumerate(VOIGT_INDEX_PAIRS):
                 vm_by_vm_intra[:, i_pair] += rotated[:, a, b]
-        vm_by_vm_intra /= self._get_multiplicity(grid_point)
+        vm_by_vm_intra /= self._get_little_cogroup_order(grid_point)
         return vm_by_vm_intra
 
     def _get_vm_by_vm_set_mean(
@@ -514,7 +522,8 @@ class VelocityMatrixSolver:
         grid_point : int
             BZ grid point index.
         vm_by_vm : ndarray of cdouble, shape (num_band, num_band, 6)
-            k-star-averaged products at the grid point, see ``_get_vm_by_vm``.
+            Products summed over the star at the grid point, see
+            ``_sum_vm_by_vm_over_star``.
 
         Returns
         -------
@@ -534,33 +543,49 @@ class VelocityMatrixSolver:
             set_mean[set_bands] = block.sum(axis=(0, 1)) / len(set_bands)
         return set_mean
 
-    def _get_vm_by_vm(
+    def _sum_vm_by_vm_over_star(
         self,
         grid_point: int,
         vm: NDArray[np.cdouble],
     ) -> NDArray[np.cdouble]:
-        r"""Compute k-star-averaged outer product of velocity matrix elements.
+        """Return products of velocity matrix elements summed over the star.
 
-        For irreducible q-point q and k-star arms {Rq}:
+        The products differ between the q-points Rq of the star of the
+        irreducible grid point q.  The thermal conductivity needs only their
+        sum over the star, and the sum is taken here from the velocity matrix
+        V(q) at q,
 
-            sum_R V^alpha_{s s'}(Rq) * conj(V^beta_{s s'}(Rq)) / site_multi
+            vm_by_vm[s, s', ab]
+                = sum_R (R V(q))^a_{ss'} conj((R V(q))^b_{ss'}) / m,
 
-        where site_multi is the number of rotations per k-star arm.
+        where R runs over the operations of the BZ grid and m is the order of
+        the little co-group of q, so that each q-point of the star is counted
+        once.  With ``is_kappa_star=False``, R is the identity only and m = 1.
+
+        R V(q) differs from the velocity matrix computed at Rq by a unitary
+        matrix within each set of degenerate bands, which leaves the sums of
+        the products over the blocks of two sets unchanged.
+
+        Parameters
+        ----------
+        grid_point : int
+            BZ grid point index.
+        vm : ndarray of cdouble, shape (3, num_band, num_band)
+            Velocity matrix at the grid point.  The first index is the
+            Cartesian component of the velocity.
 
         Returns
         -------
-        vm_by_vm : (num_band0, num_band, 6) complex
-            k-star-averaged outer product in Voigt order (xx, yy, zz, yz, xz, xy).
+        ndarray of cdouble, shape (num_band, num_band, 6)
+            In Voigt order (xx, yy, zz, yz, xz, xy).
 
         """
-        multi = self._get_multiplicity(grid_point)
+        multi = self._get_little_cogroup_order(grid_point)
 
         vm_by_vm = np.zeros(vm.shape[1:] + (6,), order="C", dtype="complex128")
         for r in self._rotations_cartesian:
-            # vm: (3, nat3, nat3) complex
             _vm = np.einsum("ab, bcd -> acd", r, vm)
             for i_pair, (a, b) in enumerate(VOIGT_INDEX_PAIRS):
-                # V^a_{s s'} * conj(V^b_{s s'}) for selected band0 vs all bands
                 vm_by_vm[:, :, i_pair] += _vm[a] * _vm[b].conj()
         vm_by_vm /= multi
 
