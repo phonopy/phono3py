@@ -439,8 +439,7 @@ class VelocityMatrixSolver:
         of more than one degenerate band, each band of I is given M^{ab} / |I|,
         where M is the mean over the directions of the products of the group
         velocities in the limit to the q-point.  The sets are those of the
-        degenerate_ids of the phonons.  At Gamma the products of the diagonal
-        elements are kept.
+        degenerate_ids of the phonons.
 
         M is obtained from the traceless parts
         U^a = V^a - Tr(V^a) / |I| of the block V^a of the set.  When the
@@ -477,20 +476,19 @@ class VelocityMatrixSolver:
         diagonal = vm[:, np.arange(num_band), np.arange(num_band)].real.T
         products = diagonal[:, :, None] * diagonal[:, None, :]
 
-        if grid_point != bz_grid.gp_Gamma:
-            phonons = self._pp.phonons
-            assert phonons is not None
-            ids = phonons.degenerate_ids[grid_point]
-            gps_rotated = get_grid_points_by_rotations(
-                grid_point, bz_grid, with_surface=False
-            )
-            little_group = bz_grid.rotations_cartesian[gps_rotated == grid_point]
-            for set_id in np.unique(ids):
-                bands = np.flatnonzero(ids == set_id)
-                if len(bands) < 2:
-                    continue
-                mean = _get_set_direction_mean(vm[:, bands][:, :, bands], little_group)
-                products[bands] = mean / len(bands)
+        phonons = self._pp.phonons
+        assert phonons is not None
+        ids = phonons.degenerate_ids[grid_point]
+        gps_rotated = get_grid_points_by_rotations(
+            grid_point, bz_grid, with_surface=False
+        )
+        little_group = bz_grid.rotations_cartesian[gps_rotated == grid_point]
+        for set_id in np.unique(ids):
+            bands = np.flatnonzero(ids == set_id)
+            if len(bands) < 2:
+                continue
+            mean = _get_set_direction_mean(vm[:, bands][:, :, bands], little_group)
+            products[bands] = mean / len(bands)
 
         vm_by_vm_intra = np.zeros((num_band, 6), dtype="double")
         for r in self._rotations_cartesian:

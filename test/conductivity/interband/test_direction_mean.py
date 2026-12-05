@@ -13,6 +13,7 @@ from phono3py.conductivity.factory import conductivity_calculator
 from phono3py.conductivity.velocity_solvers import (
     _DIRECTIONS,
     _WEIGHTS,
+    VelocityMatrixSolver,
     _compute_direction_mean,
     _get_set_direction_mean,
 )
@@ -81,6 +82,43 @@ def test_direction_mean_basis_independence():
     assert np.abs(mean - block_trace).max() > 1e-2 * np.abs(block_trace).max()
     np.testing.assert_allclose(
         _get_set_direction_mean(rotated, identity), mean, atol=1e-10
+    )
+
+
+def test_direction_mean_basis_independence_at_gamma(si_pbesol: Phono3py):
+    """Test that the intra-band products at Gamma do not depend on the basis.
+
+    The velocity blocks of the sets of Si at Gamma are zero.  A random block
+    whose traceless parts have rank three is put on the optical set, as at
+    Gamma of a crystal whose degenerate bands split linearly, and the basis
+    of the set is rotated by a unitary matrix.  The products must not change.
+
+    """
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    pp = si_pbesol.phph_interaction
+    pp.run_phonon_solver()
+    solver = VelocityMatrixSolver(pp, degenerate_intraband="direction-mean")
+    gp = pp.bz_grid.gp_Gamma
+    assert pp.phonons is not None
+    ids = pp.phonons.degenerate_ids[gp]
+    optical = np.flatnonzero(ids == ids[3])
+    assert len(optical) == 3
+
+    rng = np.random.default_rng(2)
+    num_band = len(ids)
+    vm = np.zeros((3, num_band, num_band), dtype="cdouble")
+    for vm_a in vm:
+        vm_a[np.ix_(optical, optical)] = _random_hermitian(rng, 3)
+    q, _ = np.linalg.qr(rng.normal(size=(3, 3)) + 1j * rng.normal(size=(3, 3)))
+    unitary = np.eye(num_band, dtype="cdouble")
+    unitary[np.ix_(optical, optical)] = q
+    rotated = np.einsum("ji,ajk,kl->ail", unitary.conj(), vm, unitary)
+
+    products = solver._get_vm_by_vm_intra(gp, vm)
+    assert np.abs(products).max() > 0.1
+    np.testing.assert_allclose(
+        solver._get_vm_by_vm_intra(gp, rotated), products, atol=1e-12
     )
 
 
