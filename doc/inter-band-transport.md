@@ -135,6 +135,60 @@ while the off-diagonal contribution of `ibdb19` is slightly smaller than that of
   Nat. Commun. **10**, 3853 (2019). DOI:
   [10.1038/s41467-019-11572-4](https://doi.org/10.1038/s41467-019-11572-4)
 
+## Evaluation of the heat capacity matrix
+
+Both heat capacity matrices contain the quotient
+$(n_{\mathbf{q}j} - n_{\mathbf{q}j'}) / (\omega_{\mathbf{q}j} - \omega_{\mathbf{q}j'})$.
+At degenerate bands, $\omega_{\mathbf{q}j} = \omega_{\mathbf{q}j'}$, and the
+quotient is $0/0$. When two frequencies are close, $n_{\mathbf{q}j}$ and
+$n_{\mathbf{q}j'}$ are close, and their difference computed in floating point
+keeps only a few significant digits. phono3py therefore computes the quotient in
+another form.
+
+With $x_{\mathbf{q}j} = \hbar\omega_{\mathbf{q}j} / (k_\mathrm{B} T)$, the
+quotient is
+
+$$
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{\omega_{\mathbf{q}j} - \omega_{\mathbf{q}j'}}
+= \frac{\hbar}{k_\mathrm{B} T}\,
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} .
+$$
+
+The Bose-Einstein distribution
+$n_{\mathbf{q}j} = 1 / (e^{x_{\mathbf{q}j}} - 1)$ satisfies the identity
+
+$$
+n_{\mathbf{q}j} - n_{\mathbf{q}j'} =
+-n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
+\left( e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1 \right) ,
+$$
+
+which gives
+
+$$
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}}
+= -n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
+\frac{e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} .
+$$
+
+phono3py evaluates the right-hand side. The numerator $e^{d} - 1$ is computed
+by a function that keeps its full precision for small $d$ (`numpy.expm1`), so
+the right-hand side has no subtraction of close numbers. At
+$x_{\mathbf{q}j} = x_{\mathbf{q}j'}$, the last fraction is replaced by its
+limit 1. The quotient is then $-n_{\mathbf{q}j} (n_{\mathbf{q}j} + 1)$, and both heat
+capacity matrices give the mode heat capacity $C_{\mathbf{q}j}$ on the diagonal.
+
+The quotient does not change when $j$ and $j'$ are exchanged. phono3py evaluates
+the right-hand side with $j$ taken as the band with the smaller value of $x$, so
+that the exponent $x_{\mathbf{q}j} - x_{\mathbf{q}j'}$ is zero or negative. With
+the other order, $e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}}$ exceeds the largest
+floating-point number when the two frequencies differ much compared with
+$k_\mathrm{B} T / \hbar$, as at low temperatures.
+
 ## Example
 
 The lattice thermal conductivity is reported split into the intra-band part

@@ -7,40 +7,58 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy.physical_units import get_physical_units
 
-# Threshold on x = E / (kB T) below which two modes are treated as
-# degenerate and (n_j - n_j') / (x_j - x_j') is replaced by its analytic
-# limit instead of the quotient.
-_DEGENERACY_TOLERANCE = 1e-6
 
-
-def _bose_einstein_difference_ratio(
-    x: NDArray[np.double], n: NDArray[np.double]
-) -> NDArray[np.double]:
+def _bose_einstein_difference_ratio(x: NDArray[np.double]) -> NDArray[np.double]:
     r"""Return (n_j - n_j') / (x_j - x_j') with x = E / (k_B T).
 
-    Evaluated as a quotient, this is 0/0 for degenerate modes and loses all
-    significant digits when two frequencies differ only by round-off, which
-    happens at every q-point where bands are degenerate. The exact identity
+    n = 1 / (e^x - 1) is the Bose-Einstein distribution.  The ratio is
+    computed without the quotient.  When x_j and x_j' are close, n_j and
+    n_j' are close, and their difference keeps only a few significant
+    digits.  At degenerate bands the quotient is 0/0.  The identity
 
     n_{\mathbf{q}j} - n_{\mathbf{q}j'} =
     -n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
     \left( e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1 \right)
 
-    removes the cancellation and gives the finite limit
-    -n_{\mathbf{q}j} (n_{\mathbf{q}j} + 1) at x_{\mathbf{q}j} = x_{\mathbf{q}j'}.
-    It is used for the nearly degenerate pairs, for which the exponential is
-    safely expanded to first order.
+    gives
+
+    \frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}{x_{\mathbf{q}j} - x_{\mathbf{q}j'}}
+    = -n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
+    \frac{e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1}
+    {x_{\mathbf{q}j} - x_{\mathbf{q}j'}},
+
+    whose right-hand side has no subtraction of close numbers when e^d - 1
+    is computed by ``np.expm1``.  At x_{\mathbf{q}j} = x_{\mathbf{q}j'} the
+    last fraction is replaced by its limit 1, which gives
+    -n_{\mathbf{q}j} (n_{\mathbf{q}j} + 1).
+
+    The ratio is symmetric in j and j'.  The right-hand side is evaluated
+    with the smaller of the two values of x as x_{\mathbf{q}j}, so that the
+    argument of ``np.expm1`` is zero or negative.  With the larger value as
+    x_{\mathbf{q}j}, e^d would overflow when the difference of x is large,
+    as at low temperatures, and the product with n_{\mathbf{q}j}, which is
+    then zero, would be NaN.  Evaluated in this order, the result is also
+    exactly symmetric in j and j'.
+
+    Parameters
+    ----------
+    x : ndarray of double
+        E / (k_B T), shape (num_temps, num_band).
+
+    Returns
+    -------
+    ndarray of double
+        shape (num_temps, num_band, num_band).
 
     """
-    d = x[:, :, None] - x[:, None, :]
-    n_j = n[:, :, None]
-    n_jp = n[:, None, :]
-    is_deg = np.abs(d) < _DEGENERACY_TOLERANCE
-    return np.where(
-        is_deg,
-        -n_j * (n_jp + 1) * (1 + d / 2),
-        (n_j - n_jp) / np.where(is_deg, 1, d),
-    )
+    x_j = x[:, :, None]
+    x_jp = x[:, None, :]
+    x_smaller = np.minimum(x_j, x_jp)
+    x_larger = np.maximum(x_j, x_jp)
+    d = x_smaller - x_larger
+    is_zero = d == 0
+    fraction = np.where(is_zero, 1.0, np.expm1(d) / np.where(is_zero, 1.0, d))
+    return -(1.0 / np.expm1(x_smaller)) * (1.0 / np.expm1(x_larger) + 1) * fraction
 
 
 def _mode_cv_matrix(
@@ -76,8 +94,7 @@ def _mode_cv_matrix(
     """
     kb_temps = get_physical_units().KB * temps
     x = np.divide.outer(freqs, kb_temps).T
-    n = 1.0 / np.expm1(x)
-    ratio = _bose_einstein_difference_ratio(x, n)
+    ratio = _bose_einstein_difference_ratio(x)
     cvm = -prefactor[None, :, :] * ratio / (temps * kb_temps)[:, None, None]
     return np.ascontiguousarray(cvm)
 
