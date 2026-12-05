@@ -115,7 +115,15 @@ def _get_set_direction_mean(
 ) -> NDArray[np.double]:
     """Return the mean over the directions of the products of one set.
 
-    See ``VelocityMatrixSolver._get_vm_by_vm_intra``.
+    M^{ab} is the mean over the directions of sum_s v^a_s v^b_s, where v_s are
+    the group velocities of the bands of the set in the limit to the q-point.
+    It does not depend on the basis of the set.  When the traceless parts
+    U^a = V^a - Tr(V^a) / |I| of the block have rank zero or one, M is the
+    block trace Re Tr(V^a V^b).  Otherwise M is computed with the quadrature
+    rule and averaged as R M R^T over the little group, which removes the part
+    of the quadrature error that is not symmetric.  The rank is that of
+    Tr(U^a U^b), whose eigenvalues below ``_RANK_TOLERANCE`` times the trace of
+    the block trace, or times the largest eigenvalue, are taken as zero.
 
     Parameters
     ----------
@@ -308,10 +316,10 @@ class VelocityMatrixSolver:
         ``vm_by_vm`` is computed, whose diagonal elements are the products in
         the basis of the eigenvectors chosen by phonopy.  With
         ``"direction-mean"``, ``vm_by_vm_intra`` is also computed, see
-        ``_get_vm_by_vm_intra``.  With ``"intra-set"``, the kappa solver
+        ``_sum_vm_by_vm_intra_over_star``.  With ``"intra-set"``, the kappa solver
         sums the elements of ``vm_by_vm`` over the blocks of the sets, and
         ``vm_by_vm_intra`` is computed only to be written to the output
-        file, see ``_get_vm_by_vm_set_mean``.  Default "n0".
+        file, see ``_get_vm_by_vm_intra_set_over_star``.  Default "n0".
     log_level : int, optional
         Verbosity level. Default 0.
 
@@ -396,9 +404,11 @@ class VelocityMatrixSolver:
                 if vm_by_vm_intra is None:
                     continue
                 if self._degenerate_intraband == "direction-mean":
-                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra(int(grid_point), vm)
+                    vm_by_vm_intra[i_gp] = self._sum_vm_by_vm_intra_over_star(
+                        int(grid_point), vm
+                    )
                 else:
-                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_set_mean(
+                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra_set_over_star(
                         int(grid_point), vm_by_vm[i_gp]
                     )
         return VelocityResult(
@@ -427,41 +437,17 @@ class VelocityMatrixSolver:
         assert multi * len(unique_gps) == len(gps_rotated)
         return multi
 
-    def _get_vm_by_vm_intra(
+    def _sum_vm_by_vm_intra_over_star(
         self,
         grid_point: int,
         vm: NDArray[np.cdouble],
     ) -> NDArray[np.double]:
-        """Compute intra-band products with the direction mean over the star.
+        """Return intra-band products with the direction mean over the star.
 
-        For a band s that is not degenerate, the product is
-        V^a_{ss} V^b_{ss}, as in the diagonal of ``vm_by_vm``.  For a set I
-        of more than one degenerate band, each band of I is given M^{ab} / |I|,
-        where M is the mean over the directions of the products of the group
-        velocities in the limit to the q-point.  The sets are those of the
-        degenerate_ids of the phonons.
-
-        M is obtained from the traceless parts
-        U^a = V^a - Tr(V^a) / |I| of the block V^a of the set.  When the
-        3 x 3 matrix Tr(U^a U^b) has rank zero or one, the traceless parts are
-        multiples of one matrix, the products do not depend on the direction
-        except on a plane, and M is the block trace
-
-            M^{ab} = Re Tr(V^a V^b).
-
-        Otherwise M is computed by ``_compute_direction_mean`` with the rule
-        of ``_make_direction_rule`` and averaged over the operations R that map
-        the grid point to itself,
-
-            M' = sum_R R M R^T / (number of such R).
-
-        These operations include the matrices -R of the operations combined
-        with time reversal when the BZ grid has them.  The mean removes the
-        part of the quadrature error that is not symmetric under them.  An
-        eigenvalue of Tr(U^a U^b) is taken as zero when it is below
-        ``_RANK_TOLERANCE`` times the trace of the block trace, or times the
-        largest eigenvalue.
-
+        A band s that is not degenerate is given V^a_{ss} V^b_{ss}, the
+        diagonal of ``vm_by_vm``.  Each band of a set I of degenerate bands,
+        given by the degenerate_ids of the phonons, is given M^{ab} / |I|,
+        where M is the mean over the directions of ``_get_set_direction_mean``.
         The products are then summed over the star as in
         ``_sum_vm_by_vm_over_star``.
 
@@ -498,7 +484,7 @@ class VelocityMatrixSolver:
         vm_by_vm_intra /= self._get_little_cogroup_order(grid_point)
         return vm_by_vm_intra
 
-    def _get_vm_by_vm_set_mean(
+    def _get_vm_by_vm_intra_set_over_star(
         self,
         grid_point: int,
         vm_by_vm: NDArray[np.cdouble],
@@ -513,7 +499,8 @@ class VelocityMatrixSolver:
         sum of these products times C_s / (2 gamma_s) over the bands is the
         intra-band part with ``"intra-set"`` when the frequencies and the
         linewidths of the bands of each set are equal.  The sets are those of
-        the degenerate_ids of the phonons.
+        the degenerate_ids of the phonons.  vm_by_vm is already summed over the
+        star, so the result is also.
 
         Parameters
         ----------

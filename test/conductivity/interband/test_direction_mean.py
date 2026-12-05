@@ -115,10 +115,10 @@ def test_direction_mean_basis_independence_at_gamma(si_pbesol: Phono3py):
     unitary[np.ix_(optical, optical)] = q
     rotated = np.einsum("ji,ajk,kl->ail", unitary.conj(), vm, unitary)
 
-    products = solver._get_vm_by_vm_intra(gp, vm)
+    products = solver._sum_vm_by_vm_intra_over_star(gp, vm)
     assert np.abs(products).max() > 0.1
     np.testing.assert_allclose(
-        solver._get_vm_by_vm_intra(gp, rotated), products, atol=1e-12
+        solver._sum_vm_by_vm_intra_over_star(gp, rotated), products, atol=1e-12
     )
 
 
