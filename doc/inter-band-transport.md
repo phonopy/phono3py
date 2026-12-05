@@ -230,8 +230,9 @@ phono3py ... --br --tt njc23 --degenerate-intraband direction-mean
 ```
 
 - `n0` (default) forms `K_intra` from the diagonal elements of the velocity
-  matrix with the eigenvectors that phonopy chooses. `K_intra` therefore depends
-  on that choice at the sets of degenerate bands.
+  matrix with the eigenvectors that diagonalize the velocity matrix of each set
+  of degenerate bands along the Cartesian direction (1, 2, 3). `K_intra`
+  therefore depends on this choice at the sets of degenerate bands.
 - `direction-mean` uses the group velocities near the q-point. Away from the
   q-point the degenerate bands split, and the group velocity of each band
   depends on the direction from which the q-point is approached. `K_intra` is

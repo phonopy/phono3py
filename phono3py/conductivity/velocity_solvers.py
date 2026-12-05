@@ -166,7 +166,7 @@ _LIFTING_DIRECTION = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
 def _rotate_to_lifting_basis(
     vm: NDArray[np.cdouble],
     degenerate_ids: NDArray[np.int64],
-    direction: NDArray[np.double] = _LIFTING_DIRECTION,
+    direction: NDArray[np.double],
 ) -> NDArray[np.cdouble]:
     """Return the velocity matrix in the basis that lifts the degeneracy.
 
@@ -177,8 +177,9 @@ def _rotate_to_lifting_basis(
     When the frequencies of the bands of each set are equal, this is the
     basis that phonopy's ``lift_degeneracy`` chooses with the derivative of
     the dynamical matrix along n, up to the phases of the eigenvectors, which
-    do not change the products V^a conj(V^b).  The default n is that of
-    phonopy, (1, 2, 3) / sqrt(14) in Cartesian coordinates.  When sum_a n_a
+    do not change the products V^a conj(V^b).  ``_LIFTING_DIRECTION`` is the
+    default n of phonopy, (1, 2, 3) / sqrt(14) in Cartesian coordinates.
+    When sum_a n_a
     V^a_II has equal eigenvalues, the basis within their eigenspace is not
     determined, as in phonopy, and depends on rounding errors.
 
@@ -365,7 +366,7 @@ class VelocityMatrixSolver:
     degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
         Intra-band products at sets of degenerate bands.  With ``"n0"``, only
         ``vm_by_vm`` is computed, whose diagonal elements are the products in
-        the basis of the eigenvectors chosen by phonopy.  With
+        the basis of ``_rotate_to_lifting_basis``.  With
         ``"direction-mean"``, ``vm_by_vm_intra`` is also computed, see
         ``_sum_vm_by_vm_intra_over_star``.  With ``"intra-set"``, the kappa solver
         sums the elements of ``vm_by_vm`` over the blocks of the sets, and
@@ -414,7 +415,12 @@ class VelocityMatrixSolver:
         """Compute velocity matrix quantities at grid points.
 
         Velocity matrices at all grid points are computed by one call of
-        ``VelocityMatrix.run`` of phonopy.
+        ``VelocityMatrix.run`` of phonopy.  With ``"n0"``, they are rotated to
+        the basis of ``_LIFTING_DIRECTION`` by ``_rotate_to_lifting_basis``.
+        The other choices of ``degenerate_intraband`` do not depend on the
+        basis.  The phonons are solved at the grid points where they are not
+        yet, because the sets of degenerate bands are taken from their
+        degenerate_ids.
 
         Parameters
         ----------
@@ -437,12 +443,15 @@ class VelocityMatrixSolver:
         vm_by_vm = np.zeros(
             (len(grid_points), num_band, num_band, 6), dtype="cdouble", order="C"
         )
-        vm_by_vm_intra = None
-        if self._degenerate_intraband != "n0":
-            vm_by_vm_intra = np.zeros(
-                (len(grid_points), num_band, 6), dtype="double", order="C"
-            )
+        vm_by_vm_intra = np.zeros(
+            (len(grid_points), num_band, 6), dtype="double", order="C"
+        )
         if len(grid_points) > 0:
+            phonons = self._pp.phonons
+            assert phonons is not None
+            unsolved = grid_points[phonons.phonon_done[grid_points] == 0]
+            if len(unsolved) > 0:
+                self._pp.run_phonon_solver(grid_points=unsolved)
             self._velocity_obj.run(
                 get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
             )
@@ -450,18 +459,21 @@ class VelocityMatrixSolver:
             assert self._velocity_obj.group_velocities is not None
             gv[:] = self._velocity_obj.group_velocities
             for i_gp, grid_point in enumerate(grid_points):
+                gp = int(grid_point)
                 vm = self._velocity_obj.velocity_matrices[i_gp]
-                vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(int(grid_point), vm)
-                if vm_by_vm_intra is None:
-                    continue
+                if self._degenerate_intraband == "n0":
+                    vm = _rotate_to_lifting_basis(
+                        vm, phonons.degenerate_ids[gp], _LIFTING_DIRECTION
+                    )
+                vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(gp, vm)
                 if self._degenerate_intraband == "direction-mean":
-                    vm_by_vm_intra[i_gp] = self._sum_vm_by_vm_intra_over_star(
-                        int(grid_point), vm
-                    )
-                else:
+                    vm_by_vm_intra[i_gp] = self._sum_vm_by_vm_intra_over_star(gp, vm)
+                elif self._degenerate_intraband == "intra-set":
                     vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra_set_over_star(
-                        int(grid_point), vm_by_vm[i_gp]
+                        gp, vm_by_vm[i_gp]
                     )
+        if self._degenerate_intraband == "n0":
+            return VelocityResult(group_velocities=gv, vm_by_vm=vm_by_vm)
         return VelocityResult(
             group_velocities=gv, vm_by_vm=vm_by_vm, vm_by_vm_intra=vm_by_vm_intra
         )

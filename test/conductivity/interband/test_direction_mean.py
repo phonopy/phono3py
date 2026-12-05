@@ -9,6 +9,7 @@ import pytest
 from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py import Phono3py
+from phono3py.conductivity import velocity_solvers
 from phono3py.conductivity.factory import conductivity_calculator
 from phono3py.conductivity.velocity_solvers import (
     _DIRECTIONS,
@@ -140,7 +141,9 @@ def test_direction_mean_njc23_si(si_pbesol: Phono3py, monkeypatch):
     The mesh 8x8x8 contains sets of two bands on the line from X to W, at which
     the present intra-band part depends on the lifting direction.  The total
     must not change, and the intra-band part with the direction mean must not
-    depend on the lifting direction.
+    depend on the lifting direction.  The direction of phonopy changes the
+    eigenvectors, which must change neither, because phono3py rotates them to
+    the basis of "n0".  The direction of phono3py must change "n0" only.
 
     """
     si_pbesol.mesh_numbers = [8, 8, 8]
@@ -160,8 +163,16 @@ def test_direction_mean_njc23_si(si_pbesol: Phono3py, monkeypatch):
     kappa_n0b, intra_n0b = _run_njc23_rta(si_pbesol, "n0")
     _, intra_dmb = _run_njc23_rta(si_pbesol, "direction-mean")
     np.testing.assert_allclose(kappa_n0b, kappa_n0, rtol=1e-12, atol=1e-12)
-    assert np.abs(intra_n0b - intra_n0).max() > 1e-3 * kappa_n0[0, 0, 0]
+    np.testing.assert_allclose(intra_n0b, intra_n0, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(intra_dmb, intra_dm, rtol=1e-12, atol=1e-12)
+
+    monkeypatch.setattr(
+        velocity_solvers,
+        "_LIFTING_DIRECTION",
+        np.array([3.0, -1.0, 2.0]) / np.sqrt(14.0),
+    )
+    _, intra_n0c = _run_njc23_rta(si_pbesol, "n0")
+    assert np.abs(intra_n0c - intra_n0).max() > 1e-5 * kappa_n0[0, 0, 0]
 
 
 @pytest.mark.parametrize(

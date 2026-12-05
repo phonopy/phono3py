@@ -8,6 +8,7 @@ from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py import Phono3py
 from phono3py.conductivity.velocity_solvers import (
+    _LIFTING_DIRECTION,
     GroupVelocitySolver,
     VelocityMatrixSolver,
     _rotate_to_lifting_basis,
@@ -122,14 +123,13 @@ def _bands_with_determined_basis(vm: np.ndarray, ids: np.ndarray) -> np.ndarray:
     lifting direction n are all different.
 
     """
-    direction = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
     tolerance = 1e-8 * np.abs(vm).max()
     determined = np.ones(len(ids), dtype=bool)
     for set_id in np.unique(ids):
         bands = np.flatnonzero(ids == set_id)
         if len(bands) < 2:
             continue
-        block = np.einsum("a,aij->ij", direction, vm[:, bands][:, :, bands])
+        block = np.einsum("a,aij->ij", _LIFTING_DIRECTION, vm[:, bands][:, :, bands])
         if np.diff(np.linalg.eigvalsh(block)).min() < tolerance:
             determined[bands] = False
     return determined
@@ -185,7 +185,7 @@ def test_rotate_to_lifting_basis(si_pbesol: Phono3py):
         other = _products(vm_other)[:, :, pairs[0], pairs[1]]
         max_diff_other = max(max_diff_other, np.abs(other - ref).max())
         for vm in (vm_other, vm_default):
-            rotated = _products(_rotate_to_lifting_basis(vm, ids))
+            rotated = _products(_rotate_to_lifting_basis(vm, ids, _LIFTING_DIRECTION))
             np.testing.assert_allclose(
                 rotated[:, :, pairs[0], pairs[1]], ref, atol=1e-10 * scale
             )
