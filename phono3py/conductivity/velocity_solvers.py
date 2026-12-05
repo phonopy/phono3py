@@ -10,7 +10,7 @@ from phonopy.phonon.grid import (
     get_grid_points_by_rotations,
     get_qpoints_from_bz_grid_points,
 )
-from phonopy.phonon.group_velocity import GroupVelocity
+from phonopy.phonon.group_velocity import GroupVelocity, get_little_group_projector
 from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py.conductivity.build_components import DegenerateIntraband
@@ -212,50 +212,6 @@ def _rotate_to_lifting_basis(
     return rotated
 
 
-_LITTLE_GROUP_TOLERANCE = 1e-5
-
-
-def _get_group_velocities(
-    vm: NDArray[np.cdouble],
-    qpoint: NDArray[np.double],
-    reciprocal_operations: NDArray[np.int64],
-    rotations_cartesian: NDArray[np.double],
-) -> NDArray[np.double]:
-    """Return the group velocities projected by the little group.
-
-    The group velocities are the real parts of the diagonal elements of the
-    velocity matrix, multiplied by the mean of the Cartesian matrices of the
-    operations that map q to itself.  As in ``VelocityMatrix`` of phonopy, an
-    operation is taken when R q = q for q reduced to [-1/2, 1/2] by
-    ``np.rint``, within ``_LITTLE_GROUP_TOLERANCE``, so that the operations
-    that map q to q + G with G != 0 on the boundary of the Brillouin zone are
-    not taken.
-
-    Parameters
-    ----------
-    vm : ndarray of cdouble, shape (3, num_band, num_band)
-        Velocity matrix at the q-point.  The first index is the Cartesian
-        component of the velocity.
-    qpoint : ndarray of double, shape (3,)
-        q-point in reduced coordinates.
-    reciprocal_operations : ndarray of int64, shape (num_ops, 3, 3)
-        Operations on q-points in reduced coordinates.
-    rotations_cartesian : ndarray of double, shape (num_ops, 3, 3)
-        Cartesian matrices of the same operations.
-
-    Returns
-    -------
-    ndarray of double, shape (num_band, 3)
-
-    """
-    q_reduced = qpoint - np.rint(qpoint)
-    diff = q_reduced - np.einsum("rij,j->ri", reciprocal_operations, q_reduced)
-    little_group = (np.abs(diff) < _LITTLE_GROUP_TOLERANCE).all(axis=1)
-    projector = rotations_cartesian[little_group].mean(axis=0)
-    diagonal = np.einsum("aii->ia", vm).real
-    return np.einsum("ab,sb->sa", projector, diagonal)
-
-
 class GroupVelocitySolver:
     """Compute group velocities and their products summed over the star.
 
@@ -383,9 +339,10 @@ class VelocityMatrixSolver:
     products of velocity matrix elements over the star of each grid point.
 
     The returned ``VelocityResult`` contains:
-    - ``group_velocities`` (num_gp, num_band, 3): group velocities given by
-      ``VelocityMatrix``, the real parts of the diagonal elements of the
-      velocity matrix projected by the little group.
+    - ``group_velocities`` (num_gp, num_band, 3): the real parts of the
+      diagonal elements of the velocity matrix in the basis of
+      ``_rotate_to_lifting_basis``, projected by ``get_little_group_projector``
+      of phonopy.
     - ``vm_by_vm`` (num_gp, num_band, num_band, 6): complex products
       V^a_{ss'} conj(V^b_{ss'}) summed over the star, in Voigt order (xx,
       yy, zz, yz, xz, xy), see ``_sum_vm_by_vm_over_star``.
@@ -450,8 +407,6 @@ class VelocityMatrixSolver:
         self._velocity_obj = VelocityMatrix(
             pp.dynamical_matrix,
             q_length=gv_delta_q,
-            rotations_cartesian=self._rotations_cartesian,
-            reciprocal_operations=self._reciprocal_operations,
             frequency_factor_to_THz=pp.frequency_factor_to_THz,
         )
 
@@ -459,13 +414,13 @@ class VelocityMatrixSolver:
         """Compute velocity matrix quantities at grid points.
 
         Velocity matrices at all grid points are computed by one call of
-        ``VelocityMatrix.run`` of phonopy.  The group velocities are obtained
-        from them in the basis of ``_LIFTING_DIRECTION`` by
-        ``_get_group_velocities``.  With ``"n0"``, the products are also
-        formed in this basis.  The other choices of ``degenerate_intraband``
-        do not depend on the basis.  The phonons are solved at the grid points
-        where they are not yet, because the sets of degenerate bands are taken
-        from their degenerate_ids.
+        ``VelocityMatrix.run`` of phonopy, from the frequencies and
+        eigenvectors of the phonons of ``Interaction``.  The phonons are
+        solved at the grid points where they are not yet.  The group
+        velocities are obtained from the velocity matrices in the basis of
+        ``_LIFTING_DIRECTION``.  With ``"n0"``, the products are also formed
+        in this basis.  The other choices of
+        ``degenerate_intraband`` do not depend on the basis.
 
         Parameters
         ----------
@@ -498,7 +453,11 @@ class VelocityMatrixSolver:
             if len(unsolved) > 0:
                 self._pp.run_phonon_solver(grid_points=unsolved)
             qpoints = get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
-            self._velocity_obj.run(qpoints)
+            self._velocity_obj.run(
+                qpoints,
+                frequencies=phonons.frequencies[grid_points],
+                eigenvectors=phonons.eigenvectors[grid_points],
+            )
             assert self._velocity_obj.velocity_matrices is not None
             for i_gp, grid_point in enumerate(grid_points):
                 gp = int(grid_point)
@@ -506,12 +465,12 @@ class VelocityMatrixSolver:
                 vm_n0 = _rotate_to_lifting_basis(
                     vm, phonons.degenerate_ids[gp], _LIFTING_DIRECTION
                 )
-                gv[i_gp] = _get_group_velocities(
-                    vm_n0,
+                projector = get_little_group_projector(
                     qpoints[i_gp],
                     self._reciprocal_operations,
                     self._rotations_cartesian,
                 )
+                gv[i_gp] = np.einsum("aii->ia", vm_n0).real @ projector.T
                 if self._degenerate_intraband == "n0":
                     vm = vm_n0
                 vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(gp, vm)
