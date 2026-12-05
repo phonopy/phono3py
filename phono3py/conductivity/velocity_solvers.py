@@ -15,7 +15,11 @@ from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.grid_point_data import VelocityResult
-from phono3py.conductivity.utils import VOIGT_INDEX_PAIRS, get_kappa_star_operations
+from phono3py.conductivity.utils import (
+    VOIGT_INDEX_PAIRS,
+    get_kappa_star_operations,
+    get_little_cogroup_order,
+)
 from phono3py.phonon3.interaction import Interaction
 
 
@@ -122,8 +126,9 @@ def _get_set_direction_mean(
     block trace Re Tr(V^a V^b).  Otherwise M is computed with the quadrature
     rule and averaged as R M R^T over the little group, which removes the part
     of the quadrature error that is not symmetric.  The rank is that of
-    Tr(U^a U^b), whose eigenvalues below ``_RANK_TOLERANCE`` times the trace of
-    the block trace, or times the largest eigenvalue, are taken as zero.
+    Tr(U^a U^b).  Its largest eigenvalue is taken as zero when it is below
+    ``_RANK_TOLERANCE`` times the trace of the block trace, and the second
+    largest when it is below ``_RANK_TOLERANCE`` times the largest.
 
     Parameters
     ----------
@@ -156,7 +161,7 @@ def _get_set_direction_mean(
 
 
 class GroupVelocitySolver:
-    """Compute group velocities and their symmetrised outer product at grid points.
+    """Compute group velocities and their products summed over the star.
 
     This solver implements the ``VelocitySolver`` protocol and corresponds
     to the velocity computation previously embedded in
@@ -164,9 +169,8 @@ class GroupVelocitySolver:
 
     The returned ``VelocityResult`` contains ``group_velocities``
     (num_gp, num_band0, 3) and ``gv_by_gv`` (num_gp, num_band0, 6) for the
-    standard-BTE velocity quantities.  ``gv_by_gv`` stores the six independent
-    components of the symmetry-averaged outer product
-    ``v x v``: xx, yy, zz, yz, xz, xy.
+    standard-BTE velocity quantities.  ``gv_by_gv`` stores the products
+    v^a v^b summed over the star in Voigt order (xx, yy, zz, yz, xz, xy).
 
     Parameters
     ----------
@@ -174,7 +178,7 @@ class GroupVelocitySolver:
         Interaction instance.  ``init_dynamical_matrix()`` must have been
         called beforehand.
     is_kappa_star : bool, optional
-        When True use the full k-star for symmetry averaging. Default True.
+        When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
         Finite-difference step in 1/Angstrom for group velocity with NAC.
         Default None.
@@ -239,7 +243,7 @@ class GroupVelocitySolver:
         if len(grid_points) > 0:
             gv[:] = self._get_gv_at_bz_grid_points(grid_points)
             for i_gp, grid_point in enumerate(grid_points):
-                gv_by_gv[i_gp] = self._get_gv_by_gv(int(grid_point), gv[i_gp])
+                gv_by_gv[i_gp] = self._sum_gv_by_gv_over_star(int(grid_point), gv[i_gp])
         return VelocityResult(group_velocities=gv, gv_by_gv=gv_by_gv)
 
     # ------------------------------------------------------------------
@@ -255,16 +259,12 @@ class GroupVelocitySolver:
         assert self._velocity_obj.group_velocities is not None
         return self._velocity_obj.group_velocities[:, self._pp.band_indices, :]
 
-    def _get_gv_by_gv(
+    def _sum_gv_by_gv_over_star(
         self, grid_point: int, gv: NDArray[np.double]
     ) -> NDArray[np.double]:
-        if self._is_kappa_star:
-            gps_rotated = get_grid_points_by_rotations(
-                grid_point, self._pp.bz_grid, with_surface=False
-            )
-            multi = len(np.where(gps_rotated[0] == gps_rotated)[0])
-        else:
-            multi = 1
+        multi = get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
 
         gv_by_gv_3x3 = np.zeros((len(gv), 3, 3), dtype="double")
         for r in self._rotations_cartesian:
@@ -308,7 +308,7 @@ class VelocityMatrixSolver:
     pp : Interaction
         Interaction instance. ``init_dynamical_matrix()`` must have been called.
     is_kappa_star : bool, optional
-        When True use the full k-star for symmetry averaging. Default True.
+        When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
         Finite-difference step for velocity matrix. Default None.
     degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
@@ -419,24 +419,6 @@ class VelocityMatrixSolver:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _get_little_cogroup_order(self, grid_point: int) -> int:
-        """Return the order of the little co-group of q.
-
-        The operations are those of the BZ grid, which include the matrices -R
-        of the operations combined with time reversal when the grid has them.
-        Without the k-star sum, return 1.
-
-        """
-        if not self._is_kappa_star:
-            return 1
-        gps_rotated = get_grid_points_by_rotations(
-            grid_point, self._pp.bz_grid, with_surface=False
-        )
-        unique_gps = np.unique(gps_rotated)
-        multi = len(gps_rotated) // len(unique_gps)
-        assert multi * len(unique_gps) == len(gps_rotated)
-        return multi
-
     def _sum_vm_by_vm_intra_over_star(
         self,
         grid_point: int,
@@ -481,7 +463,9 @@ class VelocityMatrixSolver:
             rotated = np.einsum("ac,scd,bd->sab", r, products, r)
             for i_pair, (a, b) in enumerate(VOIGT_INDEX_PAIRS):
                 vm_by_vm_intra[:, i_pair] += rotated[:, a, b]
-        vm_by_vm_intra /= self._get_little_cogroup_order(grid_point)
+        vm_by_vm_intra /= get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
         return vm_by_vm_intra
 
     def _get_vm_by_vm_intra_set_over_star(
@@ -565,7 +549,9 @@ class VelocityMatrixSolver:
             In Voigt order (xx, yy, zz, yz, xz, xy).
 
         """
-        multi = self._get_little_cogroup_order(grid_point)
+        multi = get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
 
         vm_by_vm = np.zeros(vm.shape[1:] + (6,), order="C", dtype="complex128")
         for r in self._rotations_cartesian:
