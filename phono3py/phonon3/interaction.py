@@ -863,22 +863,6 @@ class Interaction:
         ir_bz_grid_points = self._bz_grid.grg2bzg[ir_grid_points]
         self.run_phonon_solver(grid_points=ir_bz_grid_points)
 
-        # --- Replace eigenvectors by projected ones to lift degeneracy. ---
-        # assert self._dm is not None
-        # assert self._phonons is not None
-        # direction = np.array([1, 2, 3], dtype="double")
-        # dq_cart = direction / np.linalg.norm(direction) * 1e-5
-        # dq = self._primitive.cell @ dq_cart
-        # for q, gp in zip(
-        #     self._bz_grid.addresses[ir_bz_grid_points] @ self._bz_grid.QDinv.T,
-        #     ir_bz_grid_points,
-        #     strict=True,
-        # ):
-        #     dD = delta_dynamical_matrix(q, dq, self._dm)
-        #     self._phonons.eigenvectors[gp] = lift_degeneracy(
-        #         self._phonons.frequencies[gp], self._phonons.eigenvectors[gp], dD
-        #     )[1]
-
         d2r_map = self._get_reciprocal_rotations_in_space_group_operations()
         perms = self._primitive_symmetry.atomic_permutations
 
@@ -897,20 +881,8 @@ class Interaction:
 
                 self._rotate_eigvecs(irgp, bzgp, r_cart, perms[d_i], d_i)
 
-        bz_grid_points_solved = self._get_phonons_at_minus_q()
+        self._set_phonons_at_minus_q()
         self._update_degenerate_ids()
-        if bz_grid_points_solved:
-            print("DEBUG: BZ-grid points additionally solved than ir-grid-points.")
-            qpoints = np.dot(
-                self._bz_grid.addresses[bz_grid_points_solved]
-                / self._bz_grid.D_diag.astype("double"),
-                self._bz_grid.Q.T,
-            )
-            distances = np.linalg.norm(
-                np.dot(qpoints, np.linalg.inv(self._primitive.cell).T), axis=1
-            )
-            for qpt, dist in zip(qpoints, distances, strict=True):
-                print(qpt, dist)
 
     def _get_reciprocal_rotations_in_space_group_operations(self) -> list[int]:
         """Collect reciprocal rotations that belong to space group operations.
@@ -960,22 +932,16 @@ class Interaction:
             vec_rot = np.dot(r_cart, vec_perm).T.ravel()
             self._phonons.eigenvectors[bzgp, :, i] = vec_rot
 
-    def _get_phonons_at_minus_q(self) -> list[int]:
+    def _set_phonons_at_minus_q(self) -> None:
         """Phonons at -q are given by phonons at q.
 
-        A few points may be uncovered by rotations. Those points are counted.
-
-        Returns
-        -------
-        bz_grid_points_solved : list of int
-            BZ-grid points where phonons that were additionally solved
-            in this method.
+        A few points may be uncovered by rotations. The phonons at -q of those
+        points are solved.
 
         """
         assert self._phonons is not None
 
         r_inv = -np.eye(3, dtype="int64")
-        bz_grid_points_solved = []
         for bzgp, done in enumerate(self._phonons.phonon_done):
             if done:
                 continue
@@ -997,7 +963,6 @@ class Interaction:
                         dtype="int64",
                     )
                 )
-                bz_grid_points_solved.append(bzgp_mq)
 
             self._phonons.phonon_done[bzgp] = 1
             self._phonons.frequencies[bzgp, :] = self._phonons.frequencies[bzgp_mq, :]
@@ -1006,8 +971,6 @@ class Interaction:
             )
 
         assert (self._phonons.phonon_done == 1).all()
-
-        return bz_grid_points_solved
 
     def delete_interaction_strength(self) -> None:
         """Delete large arrays loosely.
