@@ -135,19 +135,38 @@ def _bands_with_determined_basis(vm: np.ndarray, ids: np.ndarray) -> np.ndarray:
     return determined
 
 
+def _rotate_in_sets(
+    vm: np.ndarray, ids: np.ndarray, rng: np.random.Generator
+) -> np.ndarray:
+    """Return U^dagger V U for a random unitary U within each degenerate set.
+
+    This is the velocity matrix for the eigenvectors e U.
+
+    """
+    unitary = np.eye(len(ids), dtype="cdouble")
+    for set_id in np.unique(ids):
+        bands = np.flatnonzero(ids == set_id)
+        size = len(bands)
+        q, _ = np.linalg.qr(
+            rng.normal(size=(size, size)) + 1j * rng.normal(size=(size, size))
+        )
+        unitary[np.ix_(bands, bands)] = q
+    return np.einsum("ji,ajk,kl->ail", unitary.conj(), vm, unitary)
+
+
 def test_rotate_to_lifting_basis(si_pbesol: Phono3py):
-    """Test that the rotation reproduces the basis of phonopy's lifting.
+    """Test that the rotation gives a basis independent of the eigenvectors.
 
-    On the mesh 8x8x8 of Si, the sets of two bands on the line from X to W
-    get different eigenvectors with another lifting direction, and the
-    products of the velocity matrix elements differ.  Rotated to the basis of
-    the default lifting direction, they must be those of the default.  The
-    rotation must not change the velocity matrices of the default.
+    On the mesh 8x8x8 of Si, the velocity matrices are also transformed to
+    the eigenvectors rotated by a random unitary matrix within each set of
+    degenerate bands, which changes the products of the velocity matrix
+    elements.  Rotated to the lifting basis, the products must not depend on
+    the eigenvectors, and the velocity matrix along the lifting direction
+    must be diagonal within each set.
 
-    Only the elements between bands whose basis the default direction
-    determines are compared.  In the other sets, the eigenvalues along the
-    direction are equal, and the basis of phonopy, too, is given by rounding
-    errors.
+    Only the products between bands whose basis the direction determines are
+    compared.  In the other sets, the eigenvalues along the direction are
+    equal, and the basis is given by rounding errors.
 
     """
     si_pbesol.mesh_numbers = [8, 8, 8]
@@ -158,36 +177,45 @@ def test_rotate_to_lifting_basis(si_pbesol: Phono3py):
     assert pp.phonons is not None
     bz_grid = pp.bz_grid
     grid_points = bz_grid.grg2bzg
-    qpoints = get_qpoints_from_bz_grid_points(grid_points, bz_grid)
     velocity = VelocityMatrix(
-        pp.dynamical_matrix,
-        rotations_cartesian=bz_grid.rotations_cartesian,
-        reciprocal_operations=bz_grid.reciprocal_operations,
-        frequency_factor_to_THz=pp.frequency_factor_to_THz,
+        pp.dynamical_matrix, frequency_factor_to_THz=pp.frequency_factor_to_THz
     )
-    velocity.run(qpoints)
+    velocity.run(
+        get_qpoints_from_bz_grid_points(grid_points, bz_grid),
+        frequencies=pp.phonons.frequencies[grid_points],
+        eigenvectors=pp.phonons.eigenvectors[grid_points],
+    )
     assert velocity.velocity_matrices is not None
-    vms_default = velocity.velocity_matrices.copy()
-    velocity.run(qpoints, degeneracy_lifting_direction=[3, -1, 2])
-    assert velocity.velocity_matrices is not None
-    vms_other = velocity.velocity_matrices.copy()
 
-    scale = max(np.abs(_products(vm)).max() for vm in vms_default)
-    max_diff_other = 0.0
+    rng = np.random.default_rng(0)
+    scale = np.abs(velocity.velocity_matrices).max()
+    max_diff_random = 0.0
     num_undetermined = 0
-    for vm_default, vm_other, ids in zip(
-        vms_default, vms_other, pp.phonons.degenerate_ids[grid_points], strict=True
+    for vm, ids in zip(
+        velocity.velocity_matrices, pp.phonons.degenerate_ids[grid_points], strict=True
     ):
-        determined = _bands_with_determined_basis(vm_default, ids)
+        vm_random = _rotate_in_sets(vm, ids, rng)
+        determined = _bands_with_determined_basis(vm, ids)
         num_undetermined += np.count_nonzero(~determined)
         pairs = np.ix_(determined, determined)
-        ref = _products(vm_default)[:, :, pairs[0], pairs[1]]
-        other = _products(vm_other)[:, :, pairs[0], pairs[1]]
-        max_diff_other = max(max_diff_other, np.abs(other - ref).max())
-        for vm in (vm_other, vm_default):
-            rotated = _products(_rotate_to_lifting_basis(vm, ids, _LIFTING_DIRECTION))
-            np.testing.assert_allclose(
-                rotated[:, :, pairs[0], pairs[1]], ref, atol=1e-10 * scale
-            )
+        max_diff_random = max(
+            max_diff_random,
+            np.abs(
+                _products(vm_random)[:, :, pairs[0], pairs[1]]
+                - _products(vm)[:, :, pairs[0], pairs[1]]
+            ).max(),
+        )
+        lifted = _rotate_to_lifting_basis(vm, ids, _LIFTING_DIRECTION)
+        lifted_random = _rotate_to_lifting_basis(vm_random, ids, _LIFTING_DIRECTION)
+        np.testing.assert_allclose(
+            _products(lifted_random)[:, :, pairs[0], pairs[1]],
+            _products(lifted)[:, :, pairs[0], pairs[1]],
+            atol=1e-10 * scale**2,
+        )
+        for vm_lifted in (lifted, lifted_random):
+            along = np.einsum("a,aij->ij", _LIFTING_DIRECTION, vm_lifted)
+            in_sets = ids[:, None] == ids[None, :]
+            off_diagonal = in_sets & ~np.eye(len(ids), dtype=bool)
+            np.testing.assert_allclose(along[off_diagonal], 0, atol=1e-10 * scale)
     assert num_undetermined > 0
-    assert max_diff_other > 1e-3 * scale
+    assert max_diff_random > 1e-3 * scale**2
