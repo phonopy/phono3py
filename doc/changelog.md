@@ -2,6 +2,18 @@
 
 # Change Log
 
+## Dec-6-2026: Version 4.14.0
+
+- Phono3py requires phonopy 4.14.0 or later.
+- New option `--degenerate-intraband` (`DEGENERATE_INTRABAND`), experimental,
+  used with `--br` and `--tt njc23` or `--tt ibdb19`. It selects how the
+  intra-band part of the thermal conductivity is formed at sets of degenerate
+  bands: `n0` (default), `direction-mean` or `intra-set`. The total thermal
+  conductivity does not depend on the choice. See {ref}`degenerate_intraband`.
+- The heat capacity matrices of `--tt njc23` and `--tt ibdb19` evaluate
+  $(n_{\mathbf{q}j} - n_{\mathbf{q}j'}) / (\omega_{\mathbf{q}j} - \omega_{\mathbf{q}j'})$
+  in a form that keeps its precision when the two frequencies are close.
+
 ## Dec-1-2026: Version 4.13.0
 
 - Phono3py requires phonopy 4.13.0 or later.

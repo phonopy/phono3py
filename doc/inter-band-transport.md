@@ -247,7 +247,8 @@ phono3py ... --br --tt njc23 --degenerate-intraband direction-mean
   `K_intra` needs a denser mesh.
 
 The group velocities shown on the screen and written as `group_velocity` in
-the kappa file are those of the eigenvectors that phonopy chooses, for every
+the kappa file are the diagonal elements of the velocity matrix with the
+eigenvectors of `n0`, averaged over the little group of the q-point, for every
 choice of this option. At the sets of degenerate bands, `K_intra` with
 `direction-mean` or `intra-set` is not formed from these group velocities, and
 the products of the group velocities in the file do not give this `K_intra`.
