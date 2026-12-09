@@ -135,6 +135,60 @@ while the off-diagonal contribution of `ibdb19` is slightly smaller than that of
   Nat. Commun. **10**, 3853 (2019). DOI:
   [10.1038/s41467-019-11572-4](https://doi.org/10.1038/s41467-019-11572-4)
 
+## Evaluation of the heat capacity matrix
+
+Both heat capacity matrices contain the quotient
+$(n_{\mathbf{q}j} - n_{\mathbf{q}j'}) / (\omega_{\mathbf{q}j} - \omega_{\mathbf{q}j'})$.
+At degenerate bands, $\omega_{\mathbf{q}j} = \omega_{\mathbf{q}j'}$, and the
+quotient is $0/0$. When two frequencies are close, $n_{\mathbf{q}j}$ and
+$n_{\mathbf{q}j'}$ are close, and their difference computed in floating point
+keeps only a few significant digits. phono3py therefore computes the quotient in
+another form.
+
+With $x_{\mathbf{q}j} = \hbar\omega_{\mathbf{q}j} / (k_\mathrm{B} T)$, the
+quotient is
+
+$$
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{\omega_{\mathbf{q}j} - \omega_{\mathbf{q}j'}}
+= \frac{\hbar}{k_\mathrm{B} T}\,
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} .
+$$
+
+The Bose-Einstein distribution
+$n_{\mathbf{q}j} = 1 / (e^{x_{\mathbf{q}j}} - 1)$ satisfies the identity
+
+$$
+n_{\mathbf{q}j} - n_{\mathbf{q}j'} =
+-n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
+\left( e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1 \right) ,
+$$
+
+which gives
+
+$$
+\frac{n_{\mathbf{q}j} - n_{\mathbf{q}j'}}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}}
+= -n_{\mathbf{q}j} (n_{\mathbf{q}j'} + 1)
+\frac{e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} - 1}
+{x_{\mathbf{q}j} - x_{\mathbf{q}j'}} .
+$$
+
+phono3py evaluates the right-hand side. The numerator $e^{d} - 1$ is computed
+by a function that keeps its full precision for small $d$ (`numpy.expm1`), so
+the right-hand side has no subtraction of close numbers. At
+$x_{\mathbf{q}j} = x_{\mathbf{q}j'}$, the last fraction is replaced by its
+limit 1. The quotient is then $-n_{\mathbf{q}j} (n_{\mathbf{q}j} + 1)$, and both heat
+capacity matrices give the mode heat capacity $C_{\mathbf{q}j}$ on the diagonal.
+
+The quotient does not change when $j$ and $j'$ are exchanged. phono3py evaluates
+the right-hand side with $j$ taken as the band with the smaller value of $x$, so
+that the exponent $x_{\mathbf{q}j} - x_{\mathbf{q}j'}$ is zero or negative. With
+the other order, $e^{x_{\mathbf{q}j} - x_{\mathbf{q}j'}}$ exceeds the largest
+floating-point number when the two frequencies differ much compared with
+$k_\mathrm{B} T / \hbar$, as at low temperatures.
+
 ## Example
 
 The lattice thermal conductivity is reported split into the intra-band part
@@ -176,8 +230,9 @@ phono3py ... --br --tt njc23 --degenerate-intraband direction-mean
 ```
 
 - `n0` (default) forms `K_intra` from the diagonal elements of the velocity
-  matrix with the eigenvectors that phonopy chooses. `K_intra` therefore depends
-  on that choice at the sets of degenerate bands.
+  matrix with the eigenvectors that diagonalize the velocity matrix of each set
+  of degenerate bands along the Cartesian direction (1, 2, 3). `K_intra`
+  therefore depends on this choice at the sets of degenerate bands.
 - `direction-mean` uses the group velocities near the q-point. Away from the
   q-point the degenerate bands split, and the group velocity of each band
   depends on the direction from which the q-point is approached. `K_intra` is
@@ -192,7 +247,8 @@ phono3py ... --br --tt njc23 --degenerate-intraband direction-mean
   `K_intra` needs a denser mesh.
 
 The group velocities shown on the screen and written as `group_velocity` in
-the kappa file are those of the eigenvectors that phonopy chooses, for every
+the kappa file are the diagonal elements of the velocity matrix with the
+eigenvectors of `n0`, averaged over the little group of the q-point, for every
 choice of this option. At the sets of degenerate bands, `K_intra` with
 `direction-mean` or `intra-set` is not formed from these group velocities, and
 the products of the group velocities in the file do not give this `K_intra`.

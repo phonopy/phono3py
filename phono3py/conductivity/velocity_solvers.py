@@ -10,12 +10,16 @@ from phonopy.phonon.grid import (
     get_grid_points_by_rotations,
     get_qpoints_from_bz_grid_points,
 )
-from phonopy.phonon.group_velocity import GroupVelocity
+from phonopy.phonon.group_velocity import GroupVelocity, get_little_group_projector
 from phonopy.phonon.velocity_matrix import VelocityMatrix
 
 from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.grid_point_data import VelocityResult
-from phono3py.conductivity.utils import VOIGT_INDEX_PAIRS, get_kappa_star_operations
+from phono3py.conductivity.utils import (
+    VOIGT_INDEX_PAIRS,
+    get_kappa_star_operations,
+    get_little_cogroup_order,
+)
 from phono3py.phonon3.interaction import Interaction
 
 
@@ -115,7 +119,16 @@ def _get_set_direction_mean(
 ) -> NDArray[np.double]:
     """Return the mean over the directions of the products of one set.
 
-    See ``VelocityMatrixSolver._get_vm_by_vm_intra``.
+    M^{ab} is the mean over the directions of sum_s v^a_s v^b_s, where v_s are
+    the group velocities of the bands of the set in the limit to the q-point.
+    It does not depend on the basis of the set.  When the traceless parts
+    U^a = V^a - Tr(V^a) / |I| of the block have rank zero or one, M is the
+    block trace Re Tr(V^a V^b).  Otherwise M is computed with the quadrature
+    rule and averaged as R M R^T over the little group, which removes the part
+    of the quadrature error that is not symmetric.  The rank is that of
+    Tr(U^a U^b).  Its largest eigenvalue is taken as zero when it is below
+    ``_RANK_TOLERANCE`` times the trace of the block trace, and the second
+    largest when it is below ``_RANK_TOLERANCE`` times the largest.
 
     Parameters
     ----------
@@ -147,8 +160,60 @@ def _get_set_direction_mean(
     return mean / len(little_group)
 
 
+_LIFTING_DIRECTION = np.array([1.0, 2.0, 3.0]) / np.sqrt(14.0)
+
+
+def _rotate_to_lifting_basis(
+    vm: NDArray[np.cdouble],
+    degenerate_ids: NDArray[np.int64],
+    direction: NDArray[np.double],
+) -> NDArray[np.cdouble]:
+    """Return the velocity matrix in the basis that lifts the degeneracy.
+
+    For each set I of degenerate bands, the unitary matrix U_I that
+    diagonalizes sum_a n_a V^a_II, with the eigenvalues in ascending order,
+    transforms the rows and the columns of the bands of I as
+    V^a -> W^dagger V^a W, where W is block diagonal with the blocks U_I.
+    When the frequencies of the bands of each set are equal, this is the
+    basis that phonopy's ``lift_degeneracy`` chooses with the derivative of
+    the dynamical matrix along n, up to the phases of the eigenvectors, which
+    do not change the products V^a conj(V^b).  ``_LIFTING_DIRECTION`` is the
+    default n of phonopy, (1, 2, 3) / sqrt(14) in Cartesian coordinates.
+    When sum_a n_a
+    V^a_II has equal eigenvalues, the basis within their eigenspace is not
+    determined, as in phonopy, and depends on rounding errors.
+
+    Parameters
+    ----------
+    vm : ndarray of cdouble, shape (3, num_band, num_band)
+        Velocity matrix at a q-point.  The first index is the Cartesian
+        component of the velocity.
+    degenerate_ids : ndarray of int64, shape (num_band,)
+        Smallest band index in the degenerate set of each band.
+    direction : ndarray of double, shape (3,)
+        Unit vector n in Cartesian coordinates.
+
+    Returns
+    -------
+    ndarray of cdouble, shape (3, num_band, num_band)
+
+    """
+    rotated = vm.copy()
+    for set_id in np.unique(degenerate_ids):
+        bands = np.flatnonzero(degenerate_ids == set_id)
+        if len(bands) < 2:
+            continue
+        block = np.einsum("a,aij->ij", direction, rotated[:, bands][:, :, bands])
+        _, unitary = np.linalg.eigh(block)
+        rotated[:, bands, :] = np.einsum(
+            "ji,ajk->aik", unitary.conj(), rotated[:, bands, :]
+        )
+        rotated[:, :, bands] = np.einsum("aij,jk->aik", rotated[:, :, bands], unitary)
+    return rotated
+
+
 class GroupVelocitySolver:
-    """Compute group velocities and their symmetrised outer product at grid points.
+    """Compute group velocities and their products summed over the star.
 
     This solver implements the ``VelocitySolver`` protocol and corresponds
     to the velocity computation previously embedded in
@@ -156,9 +221,8 @@ class GroupVelocitySolver:
 
     The returned ``VelocityResult`` contains ``group_velocities``
     (num_gp, num_band0, 3) and ``gv_by_gv`` (num_gp, num_band0, 6) for the
-    standard-BTE velocity quantities.  ``gv_by_gv`` stores the six independent
-    components of the symmetry-averaged outer product
-    ``v x v``: xx, yy, zz, yz, xz, xy.
+    standard-BTE velocity quantities.  ``gv_by_gv`` stores the products
+    v^a v^b summed over the star in Voigt order (xx, yy, zz, yz, xz, xy).
 
     Parameters
     ----------
@@ -166,7 +230,7 @@ class GroupVelocitySolver:
         Interaction instance.  ``init_dynamical_matrix()`` must have been
         called beforehand.
     is_kappa_star : bool, optional
-        When True use the full k-star for symmetry averaging. Default True.
+        When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
         Finite-difference step in 1/Angstrom for group velocity with NAC.
         Default None.
@@ -231,7 +295,7 @@ class GroupVelocitySolver:
         if len(grid_points) > 0:
             gv[:] = self._get_gv_at_bz_grid_points(grid_points)
             for i_gp, grid_point in enumerate(grid_points):
-                gv_by_gv[i_gp] = self._get_gv_by_gv(int(grid_point), gv[i_gp])
+                gv_by_gv[i_gp] = self._sum_gv_by_gv_over_star(int(grid_point), gv[i_gp])
         return VelocityResult(group_velocities=gv, gv_by_gv=gv_by_gv)
 
     # ------------------------------------------------------------------
@@ -247,16 +311,12 @@ class GroupVelocitySolver:
         assert self._velocity_obj.group_velocities is not None
         return self._velocity_obj.group_velocities[:, self._pp.band_indices, :]
 
-    def _get_gv_by_gv(
+    def _sum_gv_by_gv_over_star(
         self, grid_point: int, gv: NDArray[np.double]
     ) -> NDArray[np.double]:
-        if self._is_kappa_star:
-            gps_rotated = get_grid_points_by_rotations(
-                grid_point, self._pp.bz_grid, with_surface=False
-            )
-            multi = len(np.where(gps_rotated[0] == gps_rotated)[0])
-        else:
-            multi = 1
+        multi = get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
 
         gv_by_gv_3x3 = np.zeros((len(gv), 3, 3), dtype="double")
         for r in self._rotations_cartesian:
@@ -272,45 +332,47 @@ class GroupVelocitySolver:
 
 
 class VelocityMatrixSolver:
-    """Compute group velocity matrix and its k-star-averaged outer product.
+    """Compute velocity matrices and products of their elements over the star.
 
     This solver implements the ``VelocitySolver`` protocol for the
-    Green-Kubo formula.  It wraps phonopy's ``VelocityMatrix`` and
-    computes the k-star-averaged outer product of velocity matrix elements.
+    Green-Kubo formula.  It wraps phonopy's ``VelocityMatrix`` and sums the
+    products of velocity matrix elements over the star of each grid point.
 
     The returned ``VelocityResult`` contains:
-    - ``group_velocities`` (num_gp, num_band, 3): diagonal (standard) group
-      velocities, real part of the velocity matrix diagonal.
-    - ``vm_by_vm`` (num_gp, num_band, num_band, 6): complex k-star-averaged
-      outer product  V(s,s') * V*(s,s') packed into 6 Voigt components (xx,
-      yy, zz, yz, xz, xy).
-    - ``vm_by_vm_intra`` (num_gp, num_band, 6): real k-star-averaged
-      intra-band products, only when ``degenerate_intraband`` is
+    - ``group_velocities`` (num_gp, num_band, 3): the real parts of the
+      diagonal elements of the velocity matrix in the basis of
+      ``_rotate_to_lifting_basis``, projected by ``get_little_group_projector``
+      of phonopy.
+    - ``vm_by_vm`` (num_gp, num_band, num_band, 6): complex products
+      V^a_{ss'} conj(V^b_{ss'}) summed over the star, in Voigt order (xx,
+      yy, zz, yz, xz, xy), see ``_sum_vm_by_vm_over_star``.
+    - ``vm_by_vm_intra`` (num_gp, num_band, 6): real intra-band products
+      summed over the star, only when ``degenerate_intraband`` is
       ``"direction-mean"`` or ``"intra-set"``.
 
     Notes
     -----
-    The k-star average is computed by evaluating ``VelocityMatrix`` at all
-    rotated q-points and summing the outer products, divided by the site
-    multiplicity.
+    The velocity matrix is computed only at the grid point.  The sum over
+    the star rotates it by the operations of the point group instead of
+    computing it at the rotated q-points.
 
     Parameters
     ----------
     pp : Interaction
         Interaction instance. ``init_dynamical_matrix()`` must have been called.
     is_kappa_star : bool, optional
-        When True use the full k-star for symmetry averaging. Default True.
+        When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
         Finite-difference step for velocity matrix. Default None.
     degenerate_intraband : {"n0", "direction-mean", "intra-set"}, optional
         Intra-band products at sets of degenerate bands.  With ``"n0"``, only
         ``vm_by_vm`` is computed, whose diagonal elements are the products in
-        the basis of the eigenvectors chosen by phonopy.  With
+        the basis of ``_rotate_to_lifting_basis``.  With
         ``"direction-mean"``, ``vm_by_vm_intra`` is also computed, see
-        ``_get_vm_by_vm_intra``.  With ``"intra-set"``, the kappa solver
+        ``_sum_vm_by_vm_intra_over_star``.  With ``"intra-set"``, the kappa solver
         sums the elements of ``vm_by_vm`` over the blocks of the sets, and
         ``vm_by_vm_intra`` is computed only to be written to the output
-        file, see ``_get_vm_by_vm_set_mean``.  Default "n0".
+        file, see ``_get_vm_by_vm_intra_set_over_star``.  Default "n0".
     log_level : int, optional
         Verbosity level. Default 0.
 
@@ -345,8 +407,6 @@ class VelocityMatrixSolver:
         self._velocity_obj = VelocityMatrix(
             pp.dynamical_matrix,
             q_length=gv_delta_q,
-            rotations_cartesian=self._rotations_cartesian,
-            reciprocal_operations=self._reciprocal_operations,
             frequency_factor_to_THz=pp.frequency_factor_to_THz,
         )
 
@@ -354,7 +414,13 @@ class VelocityMatrixSolver:
         """Compute velocity matrix quantities at grid points.
 
         Velocity matrices at all grid points are computed by one call of
-        ``VelocityMatrix.run`` of phonopy.
+        ``VelocityMatrix.run`` of phonopy, from the frequencies and
+        eigenvectors of the phonons of ``Interaction``.  The phonons are
+        solved at the grid points where they are not yet.  The group
+        velocities are obtained from the velocity matrices in the basis of
+        ``_LIFTING_DIRECTION``.  With ``"n0"``, the products are also formed
+        in this basis.  The other choices of
+        ``degenerate_intraband`` do not depend on the basis.
 
         Parameters
         ----------
@@ -377,29 +443,45 @@ class VelocityMatrixSolver:
         vm_by_vm = np.zeros(
             (len(grid_points), num_band, num_band, 6), dtype="cdouble", order="C"
         )
-        vm_by_vm_intra = None
-        if self._degenerate_intraband != "n0":
-            vm_by_vm_intra = np.zeros(
-                (len(grid_points), num_band, 6), dtype="double", order="C"
-            )
+        vm_by_vm_intra = np.zeros(
+            (len(grid_points), num_band, 6), dtype="double", order="C"
+        )
         if len(grid_points) > 0:
+            phonons = self._pp.phonons
+            assert phonons is not None
+            unsolved = grid_points[phonons.phonon_done[grid_points] == 0]
+            if len(unsolved) > 0:
+                self._pp.run_phonon_solver(grid_points=unsolved)
+            qpoints = get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
             self._velocity_obj.run(
-                get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
+                qpoints,
+                frequencies=phonons.frequencies[grid_points],
+                eigenvectors=phonons.eigenvectors[grid_points],
             )
             assert self._velocity_obj.velocity_matrices is not None
-            assert self._velocity_obj.group_velocities is not None
-            gv[:] = self._velocity_obj.group_velocities
             for i_gp, grid_point in enumerate(grid_points):
+                gp = int(grid_point)
                 vm = self._velocity_obj.velocity_matrices[i_gp]
-                vm_by_vm[i_gp] = self._get_vm_by_vm(int(grid_point), vm)
-                if vm_by_vm_intra is None:
-                    continue
+                vm_n0 = _rotate_to_lifting_basis(
+                    vm, phonons.degenerate_ids[gp], _LIFTING_DIRECTION
+                )
+                projector = get_little_group_projector(
+                    qpoints[i_gp],
+                    self._reciprocal_operations,
+                    self._rotations_cartesian,
+                )
+                gv[i_gp] = np.einsum("aii->ia", vm_n0).real @ projector.T
+                if self._degenerate_intraband == "n0":
+                    vm = vm_n0
+                vm_by_vm[i_gp] = self._sum_vm_by_vm_over_star(gp, vm)
                 if self._degenerate_intraband == "direction-mean":
-                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra(int(grid_point), vm)
-                else:
-                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_set_mean(
-                        int(grid_point), vm_by_vm[i_gp]
+                    vm_by_vm_intra[i_gp] = self._sum_vm_by_vm_intra_over_star(gp, vm)
+                elif self._degenerate_intraband == "intra-set":
+                    vm_by_vm_intra[i_gp] = self._get_vm_by_vm_intra_set_over_star(
+                        gp, vm_by_vm[i_gp]
                     )
+        if self._degenerate_intraband == "n0":
+            return VelocityResult(group_velocities=gv, vm_by_vm=vm_by_vm)
         return VelocityResult(
             group_velocities=gv, vm_by_vm=vm_by_vm, vm_by_vm_intra=vm_by_vm_intra
         )
@@ -408,55 +490,19 @@ class VelocityMatrixSolver:
     # Private helpers
     # ------------------------------------------------------------------
 
-    def _get_multiplicity(self, grid_point: int) -> int:
-        """Return the number of operations of the k-star sum per arm."""
-        if not self._is_kappa_star:
-            return 1
-        gps_rotated = get_grid_points_by_rotations(
-            grid_point, self._pp.bz_grid, with_surface=False
-        )
-        unique_gps = np.unique(gps_rotated)
-        multi = len(gps_rotated) // len(unique_gps)
-        assert multi * len(unique_gps) == len(gps_rotated)
-        return multi
-
-    def _get_vm_by_vm_intra(
+    def _sum_vm_by_vm_intra_over_star(
         self,
         grid_point: int,
         vm: NDArray[np.cdouble],
     ) -> NDArray[np.double]:
-        """Compute k-star-averaged intra-band products with the direction mean.
+        """Return intra-band products with the direction mean over the star.
 
-        For a band s that is not degenerate, the product is
-        V^a_{ss} V^b_{ss}, as in the diagonal of ``vm_by_vm``.  For a set I
-        of more than one degenerate band, each band of I is given M^{ab} / |I|,
-        where M is the mean over the directions of the products of the group
-        velocities in the limit to the q-point.  The sets are those of the
-        degenerate_ids of the phonons.  At Gamma the products of the diagonal
-        elements are kept.
-
-        M is obtained from the traceless parts
-        U^a = V^a - Tr(V^a) / |I| of the block V^a of the set.  When the
-        3 x 3 matrix Tr(U^a U^b) has rank zero or one, the traceless parts are
-        multiples of one matrix, the products do not depend on the direction
-        except on a plane, and M is the block trace
-
-            M^{ab} = Re Tr(V^a V^b).
-
-        Otherwise M is computed by ``_compute_direction_mean`` with the rule
-        of ``_make_direction_rule`` and averaged over the operations R that map
-        the grid point to itself,
-
-            M' = sum_R R M R^T / (number of such R).
-
-        These operations include the matrices -R of the operations combined
-        with time reversal when the BZ grid has them.  The mean removes the
-        part of the quadrature error that is not symmetric under them.  An
-        eigenvalue of Tr(U^a U^b) is taken as zero when it is below
-        ``_RANK_TOLERANCE`` times the trace of the block trace, or times the
-        largest eigenvalue.
-
-        The products are then summed over the k-star as in ``_get_vm_by_vm``.
+        A band s that is not degenerate is given V^a_{ss} V^b_{ss}, the
+        diagonal of ``vm_by_vm``.  Each band of a set I of degenerate bands,
+        given by the degenerate_ids of the phonons, is given M^{ab} / |I|,
+        where M is the mean over the directions of ``_get_set_direction_mean``.
+        The products are then summed over the star as in
+        ``_sum_vm_by_vm_over_star``.
 
         Returns
         -------
@@ -469,30 +515,31 @@ class VelocityMatrixSolver:
         diagonal = vm[:, np.arange(num_band), np.arange(num_band)].real.T
         products = diagonal[:, :, None] * diagonal[:, None, :]
 
-        if (bz_grid.addresses[grid_point] != 0).any():
-            phonons = self._pp.phonons
-            assert phonons is not None
-            ids = phonons.degenerate_ids[grid_point]
-            gps_rotated = get_grid_points_by_rotations(
-                grid_point, bz_grid, with_surface=False
-            )
-            little_group = bz_grid.rotations_cartesian[gps_rotated == grid_point]
-            for set_id in np.unique(ids):
-                bands = np.flatnonzero(ids == set_id)
-                if len(bands) < 2:
-                    continue
-                mean = _get_set_direction_mean(vm[:, bands][:, :, bands], little_group)
-                products[bands] = mean / len(bands)
+        phonons = self._pp.phonons
+        assert phonons is not None
+        ids = phonons.degenerate_ids[grid_point]
+        gps_rotated = get_grid_points_by_rotations(
+            grid_point, bz_grid, with_surface=False
+        )
+        little_group = bz_grid.rotations_cartesian[gps_rotated == grid_point]
+        for set_id in np.unique(ids):
+            bands = np.flatnonzero(ids == set_id)
+            if len(bands) < 2:
+                continue
+            mean = _get_set_direction_mean(vm[:, bands][:, :, bands], little_group)
+            products[bands] = mean / len(bands)
 
         vm_by_vm_intra = np.zeros((num_band, 6), dtype="double")
         for r in self._rotations_cartesian:
             rotated = np.einsum("ac,scd,bd->sab", r, products, r)
             for i_pair, (a, b) in enumerate(VOIGT_INDEX_PAIRS):
                 vm_by_vm_intra[:, i_pair] += rotated[:, a, b]
-        vm_by_vm_intra /= self._get_multiplicity(grid_point)
+        vm_by_vm_intra /= get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
         return vm_by_vm_intra
 
-    def _get_vm_by_vm_set_mean(
+    def _get_vm_by_vm_intra_set_over_star(
         self,
         grid_point: int,
         vm_by_vm: NDArray[np.cdouble],
@@ -507,14 +554,16 @@ class VelocityMatrixSolver:
         sum of these products times C_s / (2 gamma_s) over the bands is the
         intra-band part with ``"intra-set"`` when the frequencies and the
         linewidths of the bands of each set are equal.  The sets are those of
-        the degenerate_ids of the phonons.
+        the degenerate_ids of the phonons.  vm_by_vm is already summed over the
+        star, so the result is also.
 
         Parameters
         ----------
         grid_point : int
             BZ grid point index.
         vm_by_vm : ndarray of cdouble, shape (num_band, num_band, 6)
-            k-star-averaged products at the grid point, see ``_get_vm_by_vm``.
+            Products summed over the star at the grid point, see
+            ``_sum_vm_by_vm_over_star``.
 
         Returns
         -------
@@ -534,33 +583,51 @@ class VelocityMatrixSolver:
             set_mean[set_bands] = block.sum(axis=(0, 1)) / len(set_bands)
         return set_mean
 
-    def _get_vm_by_vm(
+    def _sum_vm_by_vm_over_star(
         self,
         grid_point: int,
         vm: NDArray[np.cdouble],
     ) -> NDArray[np.cdouble]:
-        r"""Compute k-star-averaged outer product of velocity matrix elements.
+        """Return products of velocity matrix elements summed over the star.
 
-        For irreducible q-point q and k-star arms {Rq}:
+        The products differ between the q-points Rq of the star of the
+        irreducible grid point q.  The thermal conductivity needs only their
+        sum over the star, and the sum is taken here from the velocity matrix
+        V(q) at q,
 
-            sum_R V^alpha_{s s'}(Rq) * conj(V^beta_{s s'}(Rq)) / site_multi
+            vm_by_vm[s, s', ab]
+                = sum_R (R V(q))^a_{ss'} conj((R V(q))^b_{ss'}) / m,
 
-        where site_multi is the number of rotations per k-star arm.
+        where R runs over the operations of the BZ grid and m is the order of
+        the little co-group of q, so that each q-point of the star is counted
+        once.  With ``is_kappa_star=False``, R is the identity only and m = 1.
+
+        R V(q) differs from the velocity matrix computed at Rq by a unitary
+        matrix within each set of degenerate bands, which leaves the sums of
+        the products over the blocks of two sets unchanged.
+
+        Parameters
+        ----------
+        grid_point : int
+            BZ grid point index.
+        vm : ndarray of cdouble, shape (3, num_band, num_band)
+            Velocity matrix at the grid point.  The first index is the
+            Cartesian component of the velocity.
 
         Returns
         -------
-        vm_by_vm : (num_band0, num_band, 6) complex
-            k-star-averaged outer product in Voigt order (xx, yy, zz, yz, xz, xy).
+        ndarray of cdouble, shape (num_band, num_band, 6)
+            In Voigt order (xx, yy, zz, yz, xz, xy).
 
         """
-        multi = self._get_multiplicity(grid_point)
+        multi = get_little_cogroup_order(
+            grid_point, self._pp.bz_grid, self._is_kappa_star
+        )
 
         vm_by_vm = np.zeros(vm.shape[1:] + (6,), order="C", dtype="complex128")
         for r in self._rotations_cartesian:
-            # vm: (3, nat3, nat3) complex
             _vm = np.einsum("ab, bcd -> acd", r, vm)
             for i_pair, (a, b) in enumerate(VOIGT_INDEX_PAIRS):
-                # V^a_{s s'} * conj(V^b_{s s'}) for selected band0 vs all bands
                 vm_by_vm[:, :, i_pair] += _vm[a] * _vm[b].conj()
         vm_by_vm /= multi
 
