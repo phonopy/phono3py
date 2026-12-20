@@ -310,7 +310,7 @@ web page](https://phonopy.github.io/phonopy/setting-tags.html#magmom).
 
 (create_displacements_option)=
 
-### `-d` (`CREATE_DISPLACEMENTS = .TRUE.`)
+### `-d` or `--displacement` (`CREATE_DISPLACEMENTS = .TRUE.`)
 
 **`phono3py` doesn't have this option.**
 

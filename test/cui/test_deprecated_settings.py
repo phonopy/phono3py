@@ -10,7 +10,7 @@ import h5py
 import pytest
 
 from phono3py.cui.phono3py_argparse import get_run_parser
-from phono3py.cui.phono3py_script import main
+from phono3py.cui.phono3py_script import _start_phono3py, main
 from phono3py.cui.settings import Phono3pyConfParser
 from phono3py.cui.show_log import show_deprecated_settings
 
@@ -98,3 +98,33 @@ def test_deprecated_tags_by_command(
     assert "WARNING: MP is deprecated" in out
     with h5py.File(tmp_path / "fc3.hdf5") as f:
         assert f["fc3"].shape[:3] == (8, 8, 8)  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("load_phono3py_yaml", [False, True])
+@pytest.mark.parametrize(
+    "options,expected",
+    [
+        ([], None),
+        (["-d"], None),
+        (["--displacement"], None),
+        (["--disp"], "WARNING: --disp is deprecated"),
+        (["--random_seed", "1"], "accepted in phono3py v5.0"),
+    ],
+)
+def test_deprecated_option_names(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    load_phono3py_yaml: bool,
+    options: list[str],
+    expected: str | None,
+):
+    """--disp and names with underscores work and show their warnings."""
+    monkeypatch.setattr("sys.argv", ["phono3py", *options])
+    args, _ = _start_phono3py(load_phono3py_yaml=load_phono3py_yaml)
+    out = " ".join(capsys.readouterr().out.split())
+    if expected is None:
+        assert "WARNING" not in out
+    else:
+        assert expected in out
+    is_displacement = bool({"-d", "--displacement", "--disp"} & set(options))
+    assert bool(args.is_displacement) is is_displacement
