@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import typing
 import warnings
 from collections.abc import Sequence
@@ -22,7 +23,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import determinant
 
 from phono3py import Phono3py
-from phono3py._lang import resolve_lang
+from phono3py._lang import C_DEPRECATION_MESSAGE, resolve_lang, warn_if_lang_c
 from phono3py.cui.create_force_constants import (
     develop_or_load_pypolymlp,
     parse_forces,
@@ -259,11 +260,13 @@ def load(
     log_level : int, optional
         Verbosity control. Default is ``0``.
     lang : Literal["C", "Rust"], optional
-        Backend implementation for compute-heavy kernels. ``"C"``
-        uses the existing C extension; ``"Rust"`` selects the
-        experimental phonors backend. Default is ``"Rust"``.
+        Backend implementation for compute-heavy kernels. ``"Rust"``
+        uses the phonors backend. ``"C"`` uses the C extension; it is
+        deprecated, will be removed in v5.0, and emits a
+        ``DeprecationWarning``. Default is ``"Rust"``.
 
     """
+    warn_if_lang_c(lang)  # REMOVE-AT-V5
     lang = resolve_lang(lang)
     # A file-pointer-like phono3py_yaml has no name to report in a log.
     _yaml_filename = (
@@ -335,20 +338,28 @@ def load(
     assert cell is not None
     cell.cell = cell.cell * factor_to_A
 
-    ph3py = Phono3py(
-        cell,
-        smat,
-        primitive_matrix=pmat,
-        phonon_supercell_matrix=ph_smat,
-        symprec=symprec,
-        is_symmetry=is_symmetry,
-        is_mesh_symmetry=is_mesh_symmetry,
-        use_grg=use_grg,
-        make_r0_average=make_r0_average,
-        calculator=_calculator,
-        log_level=log_level,
-        lang=lang,
-    )
+    # REMOVE-AT-V5: call Phono3py without catch_warnings. Phono3py would repeat
+    # the warning for lang="C" that is already emitted above.
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message=re.escape(C_DEPRECATION_MESSAGE),
+            category=DeprecationWarning,
+        )
+        ph3py = Phono3py(
+            cell,
+            smat,
+            primitive_matrix=pmat,
+            phonon_supercell_matrix=ph_smat,
+            symprec=symprec,
+            is_symmetry=is_symmetry,
+            is_mesh_symmetry=is_mesh_symmetry,
+            use_grg=use_grg,
+            make_r0_average=make_r0_average,
+            calculator=_calculator,
+            log_level=log_level,
+            lang=lang,
+        )
     # REMOVE-AT-V5
     if factor is not None:
         warnings.warn(

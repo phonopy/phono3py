@@ -750,16 +750,19 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Deprecated no-op that will be removed in v5.0. The Rust backend "
-            "(phonors) is the default in phono3py v4. Pass --legacy-backend "
-            "to opt back into the C extension."
+            "(phonors) is the default in phono3py v4."
         ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--legacy-backend",
         dest="use_legacy_backend",
         action="store_true",
         default=None,
-        help="Use the legacy C-extension backend instead of the default Rust backend",
+        help=(
+            "Use the legacy C-extension backend instead of the default Rust "
+            "backend. Deprecated and will be removed in v5.0."
+        ),
     )
     parser.add_argument(
         "--scattering-event-class",

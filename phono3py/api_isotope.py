@@ -15,6 +15,7 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import Primitive
 
+from phono3py._lang import warn_if_lang_c
 from phono3py.other.isotope import Isotope
 
 
@@ -96,9 +97,11 @@ class Phono3pyIsotope:
             +1e-12 THz, see ``Isotope``. Used only with the tetrahedron method
             (``sigma=None``).
         lang : str, optional, default='Rust'
-            Backend, 'C', 'Python' or 'Rust'.
+            Backend, 'C', 'Python' or 'Rust'. 'C' is deprecated, will be
+            removed in v5.0, and emits a ``DeprecationWarning``.
 
         """
+        warn_if_lang_c(lang)  # REMOVE-AT-V5
         self._sigmas: Sequence[float | None]
         if sigmas is None:
             self._sigmas = [None]
