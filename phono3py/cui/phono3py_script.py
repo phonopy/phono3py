@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy._lang import rust_rayon_max_threads
 from phonopy.api_phonopy import Phonopy
-from phonopy.cui.phonopy_argparse import show_deprecated_option_warnings
+from phonopy.cui.common_options import show_deprecated_option_warnings
 from phonopy.cui.phonopy_script import (
     file_exists,
     print_end,
@@ -282,7 +282,7 @@ def _start_phono3py(**argparse_control: Any) -> tuple[argparse.Namespace, int]:
             print("Spglib version %d.%d.%d" % spglib.get_version())  # type: ignore
 
         if deprecated:
-            show_deprecated_option_warnings(deprecated)
+            show_deprecated_option_warnings(deprecated, prog="phono3py")
 
         # REMOVE-AT-V5
         if getattr(args, "use_rust", False):
@@ -290,6 +290,11 @@ def _start_phono3py(**argparse_control: Any) -> tuple[argparse.Namespace, int]:
                 "WARNING: --rust is deprecated and will be removed in phono3py v5.0.\n"
                 "It has no effect, because the Rust backend is the default. Remove\n"
                 "--rust from the command."
+            )
+        if "--disp" in (getattr(args, "deprecated_aliases", None) or []):
+            print(
+                "WARNING: --disp is deprecated and will be removed in phono3py v5.0.\n"
+                "Use -d or --displacement instead. It works the same."
             )
 
     return args, log_level

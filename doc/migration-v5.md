@@ -182,6 +182,11 @@ of the dynamical matrix.
 To calculate group velocities with finite differences, pass `gv_delta_q` to
 `Phono3py.run_thermal_conductivity`. This parameter is not deprecated.
 
+## Deprecated: `--disp`
+
+The option `--disp` is deprecated and will be removed in v5.0. Use `-d` or
+`--displacement` instead, as in phonopy.
+
 ## Deprecated configuration file tags: `COMPACT_FC` and `MP`
 
 These tags are deprecated and will be removed in v5.0. Replace them as follows:
