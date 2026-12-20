@@ -255,8 +255,16 @@ def show_phono3py_settings(
         if settings.scattering_event_class is not None:
             print("Scattering event class: %s" % settings.scattering_event_class)
 
-    if cutoff_frequency:
-        print("Cutoff frequency: %s" % cutoff_frequency)
+    print("Cutoff frequency: %s" % cutoff_frequency)
+    if cutoff_frequency == 0 and not settings.exclude_gamma_acoustic:
+        message = (
+            "WARNING: With a cutoff frequency of 0, the acoustic modes at Gamma, "
+            "whose frequencies are small nonzero values from rounding, are included "
+            "in the calculation, and the results can be meaningless. Use "
+            "--exclude-gamma-acoustic (EXCLUDE_GAMMA_ACOUSTIC = .TRUE.) or a "
+            "positive cutoff frequency."
+        )
+        print(textwrap.fill(message, width=76, break_on_hyphens=False))
 
     if settings.use_ave_pp and (settings.is_bterta or settings.is_lbte):
         print("Use averaged ph-ph interaction")
