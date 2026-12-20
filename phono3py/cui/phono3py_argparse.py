@@ -1122,6 +1122,7 @@ def get_init_parser() -> tuple[argparse.ArgumentParser, list[str]]:
             "FORCES_FC3 / FORCES_FC2 / FORCE_SETS files."
         ),
         formatter_class=_SortedHelpFormatter,
+        allow_abbrev=False,
     )
     _add_shared_options(parser)
     _add_init_options(parser)
@@ -1139,6 +1140,7 @@ def get_run_parser() -> tuple[argparse.ArgumentParser, list[str]]:
             "phono3py.yaml-like file."
         ),
         formatter_class=_SortedHelpFormatter,
+        allow_abbrev=False,
     )
     _add_shared_options(parser)
     _add_run_options(parser)

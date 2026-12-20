@@ -429,8 +429,8 @@ uses the penalty only in the fit of fc3, and fc2 is solved without it.
 
 These are shortcuts of `--fc-calc symfc` and `--fc-calc alm`, respectively.
 
-Please be careful that `--symfc` and `--sym-fc` (deprecated) are similar, but
-different.
+The option `--sym-fc` of earlier versions, which symmetrized force constants, is
+different from `--symfc`. It is no longer accepted.
 
 Refer to the [symfc](https://phonopy.github.io/phonopy/setting-tags.html#symfc)
 and [alm](https://phonopy.github.io/phonopy/setting-tags.html#alm) sections in
@@ -462,12 +462,11 @@ phono3py employs.
 
 (compact_fc_option)=
 
-### `--cfc` or `--compact-fc` (`COMPACT_FC = .TRUE.`) (deprecated)
+### `--cfc` or `--compact-fc` (removed in v4)
 
-Compact force constants are now the default, so this option has no effect and
-is retained only for backward compatibility. Specifying `--cfc` or
-`--compact-fc` on the command line emits a deprecation notice. Use `--full-fc`
-to opt back into the full-array format.
+These options were removed in v4, because compact force constants are the
+default. Phono3py stops with an error message when one of them is given. Use
+`--full-fc` to calculate force constants in the full-array format.
 
 (symmetrization_option)=
 
