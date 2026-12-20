@@ -311,9 +311,11 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
 ):
     """Test RTA with the acoustic frequencies at Gamma set to zero by Si.
 
-    The acoustic modes at Gamma are below the cutoff frequency either way, so
-    kappa is unchanged. Isotope scattering follows the choice made for
-    Interaction.
+    The acoustic modes at Gamma are left out of the ph-ph scattering either way,
+    so kappa without isotope scattering is unchanged. Isotope scattering follows
+    the choice made for Interaction. With the default cutoff frequency of zero,
+    it keeps the modes whose frequencies are exactly zero, which changes kappa
+    slightly.
 
     """
     import phono3py.conductivity.calculators as calculators
@@ -333,6 +335,12 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
     assert flags == [False, True]
     frequencies = si_pbesol.thermal_conductivity.frequencies
     np.testing.assert_array_equal(frequencies[0, :3], 0)
+    np.testing.assert_allclose(kappa_exclude, kappa, rtol=2e-4, atol=1e-6)
+
+    kappa = _get_kappa(si_pbesol, [9, 9, 9]).ravel()
+    kappa_exclude = _get_kappa(
+        si_pbesol, [9, 9, 9], exclude_gamma_acoustic=True
+    ).ravel()
     np.testing.assert_allclose(kappa_exclude, kappa, atol=1e-6)
 
 

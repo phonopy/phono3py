@@ -18,6 +18,7 @@ from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import resolve_lang, warn_if_lang_c
 from phono3py.file_IO import write_joint_dos_at_t
+from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon3.imag_self_energy import (
     get_freq_points_batches,
     get_frequency_points,
@@ -41,7 +42,7 @@ class Phono3pyJointDos:
         nac_params: dict | None = None,
         nac_q_direction: NDArray[np.double] | None = None,
         sigmas: Sequence[float | None] | None = None,
-        cutoff_frequency: float = 1e-4,
+        cutoff_frequency: float | None = None,
         frequency_step: float | None = None,
         num_frequency_points: int | None = None,
         num_points_in_batch: int | None = None,
@@ -83,8 +84,9 @@ class Phono3pyJointDos:
         sigmas : list of float or None, optional
             Widths of the Gaussian smearing in THz, one calculation for each.
             None in the list means the tetrahedron method. If None, [None].
-        cutoff_frequency : float, optional, default=1e-4
+        cutoff_frequency : float, optional
             Phonon modes with frequency below this value in THz are left out.
+            If None, 0 with ``exclude_gamma_acoustic=True`` and 1e-4 otherwise.
         frequency_step : float, optional
             Spacing of the frequency points in THz. Used when
             ``num_frequency_points`` is None.
@@ -153,7 +155,11 @@ class Phono3pyJointDos:
             self._sigmas: list[float | None] = [None]
         else:
             self._sigmas = list(sigmas)
-        self._cutoff_frequency = cutoff_frequency
+        self._cutoff_frequency = resolve_cutoff_frequency(
+            cutoff_frequency,
+            exclude_gamma_acoustic,
+            default=1e-4,  # CHANGE-AT-V5: default 1e-2
+        )
         # REMOVE-AT-V5
         if frequency_factor_to_THz is None:
             self._frequency_factor_to_THz: float = get_physical_units().DefaultToTHz

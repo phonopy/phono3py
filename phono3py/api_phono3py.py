@@ -63,6 +63,7 @@ from phono3py.interface.fc_calculator import (
     extract_fc2_fc3_calculators_options,
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
+from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
@@ -163,7 +164,7 @@ class Phono3py:
         | Sequence[Sequence[int]]
         | NDArray[np.int64]
         | None = None,
-        cutoff_frequency: float = 1e-4,
+        cutoff_frequency: float | None = None,
         frequency_factor_to_THz: float | None = None,
         is_symmetry: bool = True,
         is_mesh_symmetry: bool = True,
@@ -206,7 +207,8 @@ class Phono3py:
         cutoff_frequency : float, optional
             Phonon frequencies below this value (in THz) are treated as
             zero in scattering and self-energy calculations. Default is
-            ``1e-4``.
+            ``None``, which means ``0`` when ``exclude_gamma_acoustic=True``
+            is passed to ``init_phph_interaction``, and ``1e-4`` otherwise.
         frequency_factor_to_THz : float, optional
             Deprecated and will be removed in v5.0. Passing a non-``None``
             value emits a ``DeprecationWarning``. By default the conversion
@@ -1212,7 +1214,8 @@ class Phono3py:
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
             Isotope scattering in the thermal conductivity follows this
-            choice. Default is False.
+            choice. When True, the default of ``cutoff_frequency`` of
+            ``Phono3py`` is 0. Default is False.
         average_degenerate_weights : bool, optional
             When True, the integration weights of the tetrahedron method are
             averaged over the degenerate bands at q' and at q'' of each
@@ -1251,7 +1254,11 @@ class Phono3py:
             constant_averaged_interaction=constant_averaged_interaction,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
-            cutoff_frequency=self._cutoff_frequency,
+            cutoff_frequency=resolve_cutoff_frequency(
+                self._cutoff_frequency,
+                exclude_gamma_acoustic,
+                default=1e-4,  # CHANGE-AT-V5: default 1e-2
+            ),
             is_mesh_symmetry=self._is_mesh_symmetry,
             symmetrize_fc3q=symmetrize_fc3q,
             make_r0_average=self._make_r0_average,
@@ -3154,10 +3161,14 @@ class Phono3py:
         )
         freqs, _, _ = self.get_phonon_data()
         gp_Gamma = self._interaction.bz_grid.gp_Gamma
+        cutoff_frequency = self._interaction.cutoff_frequency
         assert freqs is not None
-        if np.sum(freqs[gp_Gamma] < self._cutoff_frequency) < 3:
+        if (
+            not self._interaction.exclude_gamma_acoustic
+            and np.sum(freqs[gp_Gamma] < cutoff_frequency) < 3
+        ):
             for i, f in enumerate(freqs[gp_Gamma, :3]):
-                if not (f < self._cutoff_frequency):
+                if not (f < cutoff_frequency):
                     freqs[gp_Gamma, i] = 0
                     print("=" * 26 + " Warning " + "=" * 26)
                     print(

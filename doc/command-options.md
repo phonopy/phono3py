@@ -680,6 +680,23 @@ these values depend on the linear algebra library. With this option, the three
 frequencies at the Gamma point with the smallest absolute values are set to
 zero after the phonons are solved.
 
+This option changes the default cutoff frequency. Phonon modes with frequencies
+below the cutoff frequency are excluded from the calculation. The cutoff
+frequency is given in THz by `--cutoff-frequency` (`CUTOFF_FREQUENCY`).
+
+- Without `--exclude-gamma-acoustic`, the default cutoff frequency is 0.01 THz.
+  The acoustic modes at the Gamma point are excluded, because their frequencies
+  are normally much smaller than 0.01 THz.
+- With `--exclude-gamma-acoustic`, the default cutoff frequency is 0. The
+  frequencies of the acoustic modes at the Gamma point are set to zero, and a
+  positive cutoff frequency is not needed for these modes.
+
+Imaginary modes have negative frequencies, and they are excluded with both
+default values. A mode with a frequency between 0 and 0.01 THz is excluded with
+the default of 0.01 THz and included with the default of 0. To exclude such
+modes together with `--exclude-gamma-acoustic`, give the cutoff frequency
+explicitly, for example `--cutoff-frequency 0.01`.
+
 The option is off by default, and `--no-exclude-gamma-acoustic` turns it off
 explicitly.
 
@@ -778,6 +795,9 @@ option `--v5` turns on all of them:
 ```bash
 % phono3py --mesh 19 19 19 --br --isotope --v5
 ```
+
+Because `--exclude-gamma-acoustic` is turned on, the default cutoff frequency
+becomes 0 instead of 0.01 THz.
 
 An option in this list that is given explicitly takes priority over `--v5`. For
 example, `--v5 --no-average-degenerate-weights` turns on the other options in
@@ -1183,6 +1203,10 @@ $\Delta_\lambda(\omega)$ is written to `deltas-mxxx-gx-sx-tx-bx.dat` in THz
 ```bash
 % phono3py --mesh 16 16 16 --q-direction 1 0 0 --gp 0 --rse --sigma 0.1 --bi "4 5, 6"
 ```
+
+The value is 0 at frequency points below the cutoff frequency. With
+{ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`, the default
+cutoff frequency is 0, and the value at $\omega = 0$ is calculated.
 
 (spectral_function_option)=
 

@@ -97,6 +97,7 @@ from phono3py.interface.fc_calculator import (
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.other.isotope import get_isotope_symbol
+from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.fc3 import show_drift_fc3
 from phono3py.phonon3.gruneisen import run_gruneisen_parameters
@@ -405,10 +406,9 @@ def _get_default_values(settings: Phono3pySettings) -> dict:
     else:
         frequency_scale_factor = settings.frequency_scale_factor
 
-    if settings.cutoff_frequency is None:
-        cutoff_frequency = 1e-2
-    else:
-        cutoff_frequency = settings.cutoff_frequency
+    cutoff_frequency = resolve_cutoff_frequency(
+        settings.cutoff_frequency, settings.exclude_gamma_acoustic, default=1e-2
+    )
 
     params: dict = {}
     params["sigmas"] = sigmas
