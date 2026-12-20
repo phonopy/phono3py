@@ -134,6 +134,19 @@ Passing frequencies, eigenvectors and `phonon_done` to
 deprecated in the same way. Pass a `PhononData` instance,
 `Isotope.set_phonons(phonons, dm=None)`. Pass `dm` by keyword.
 
+## Deprecated: the C extension
+
+The C extension, the legacy backend of phono3py, is deprecated and will be
+removed in v5.0. The Rust backend, phonors, has been the default since v4.0.
+
+Remove `--legacy-backend` from the command, `USE_LEGACY_BACKEND = .TRUE.` from
+the configuration file, and `lang="C"` from `Phono3py`, `phono3py.load`,
+`Phono3pyJointDos` and `Phono3pyIsotope`.
+
+The LAPACKE solvers, `--pinv-solver=1` and `--pinv-solver=2`, need the C
+extension and will be removed with it. Use `--pinv-solver=4`, the default, or
+`--pinv-solver=5` instead.
+
 ## Getting all the v5.0 defaults now
 
 To get the v5.0 result of a thermal conductivity calculation now, add `--v5` to

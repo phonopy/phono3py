@@ -230,15 +230,15 @@ What this means for existing code:
 
 `--rust` used to enable the experimental Rust backend. In v4 it is a
 deprecated no-op: the Rust backend is already active. The flag still
-parses (so v3 command lines do not error) but emits a
-`DeprecationWarning` and will be removed in a future release.
+parses (so v3 command lines do not error) but emits a deprecation
+warning and will be removed in v5.0.
 
 ### `--legacy-backend` opts back into the C extension
 
 To keep using the C kernels (for example to compare against v3
 numerical output, or to work around a hypothetical phonors regression),
 pass `--legacy-backend` on the CLI or `lang="C"` in the Python API.
-The conf-file equivalent is `LEGACY_BACKEND = .true.`.
+The conf-file equivalent is `USE_LEGACY_BACKEND = .true.`.
 
 **v3 (or v4 with explicit opt-in):**
 

@@ -16,7 +16,7 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
 from phonopy.structure.symmetry import Symmetry
 
-from phono3py._lang import resolve_lang
+from phono3py._lang import resolve_lang, warn_if_lang_c
 from phono3py.file_IO import write_joint_dos_at_t
 from phono3py.phonon3.imag_self_energy import (
     get_freq_points_batches,
@@ -135,9 +135,11 @@ class Phono3pyJointDos:
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
         lang : str, optional, default='Rust'
-            Backend, 'C', 'Python' or 'Rust'.
+            Backend, 'C', 'Python' or 'Rust'. 'C' is deprecated, will be
+            removed in v5.0, and emits a ``DeprecationWarning``.
 
         """
+        warn_if_lang_c(lang)  # REMOVE-AT-V5
         self._primitive = primitive
         self._supercell = supercell
         self._fc2 = fc2

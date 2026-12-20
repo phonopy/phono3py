@@ -283,6 +283,14 @@ def _start_phono3py(**argparse_control: Any) -> tuple[argparse.Namespace, int]:
         if deprecated:
             show_deprecated_option_warnings(deprecated)
 
+        # REMOVE-AT-V5
+        if getattr(args, "use_rust", False):
+            print(
+                "WARNING: --rust is deprecated and will be removed in phono3py v5.0.\n"
+                "It has no effect, because the Rust backend is the default. Remove\n"
+                "--rust from the command."
+            )
+
     return args, log_level
 
 

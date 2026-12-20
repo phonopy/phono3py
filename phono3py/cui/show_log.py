@@ -37,6 +37,13 @@ def show_general_settings(
     print("-" * 29 + " General settings " + "-" * 29)
     if settings.use_legacy_backend:
         print("Legacy C-extension backend enabled (lang=C)")
+        # REMOVE-AT-V5
+        print(
+            "WARNING: The legacy C-extension backend (--legacy-backend,\n"
+            "USE_LEGACY_BACKEND) is deprecated, and the C extension will be removed\n"
+            "in phono3py v5.0. Remove the option to use the Rust backend, the\n"
+            "default."
+        )
     if settings.use_pypolymlp:
         if settings.create_displacements or settings.random_displacements is not None:
             print(f"Run mode: pypolymlp + {run_mode}")

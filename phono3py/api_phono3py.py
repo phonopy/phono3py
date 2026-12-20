@@ -53,7 +53,7 @@ from phonopy.structure.cells import (
 )
 from phonopy.structure.symmetry import Symmetry
 
-from phono3py._lang import resolve_lang
+from phono3py._lang import resolve_lang, warn_if_lang_c
 from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.lbte_init import get_thermal_conductivity_LBTE
@@ -240,11 +240,13 @@ class Phono3py:
         log_level : int, optional
             Verbosity control: ``0``, ``1``, or ``2``. Default is ``0``.
         lang : Literal["C", "Rust"], optional
-            Backend implementation for compute-heavy kernels. ``"C"``
-            uses the existing C extension; ``"Rust"`` selects the
-            experimental phonors backend. Default is ``"Rust"``.
+            Backend implementation for compute-heavy kernels. ``"Rust"``
+            uses the phonors backend. ``"C"`` uses the C extension; it is
+            deprecated, will be removed in v5.0, and emits a
+            ``DeprecationWarning``. Default is ``"Rust"``.
 
         """
+        warn_if_lang_c(lang)  # REMOVE-AT-V5
         self._symprec = symprec
         # REMOVE-AT-V5
         if frequency_factor_to_THz is None:

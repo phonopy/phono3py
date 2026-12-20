@@ -247,7 +247,7 @@ Major breaking changes. See {ref}`migration_v4` for the upgrade guide.
   selectable per call via `lang="C"` / `--legacy-backend`.
 - `--rust` is a deprecated no-op (the Rust backend is already active)
   and emits a `DeprecationWarning`. `--legacy-backend` opts back into
-  the C kernels; the conf-file equivalent is `LEGACY_BACKEND = .true.`.
+  the C kernels; the conf-file equivalent is `USE_LEGACY_BACKEND = .true.`.
 - LAPACKE-based pseudo-inversion solvers (`--pinv-solver=1`,
   `--pinv-solver=2`) are deprecated and remain available only on the
   legacy C-extension backend (`--legacy-backend` / `lang="C"`). The
