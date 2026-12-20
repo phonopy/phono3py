@@ -16,7 +16,7 @@ from phono3py._lang import C_DEPRECATION_MESSAGE
 from phono3py.cui.phono3py_argparse import get_run_parser
 from phono3py.cui.phono3py_script import _start_phono3py
 from phono3py.cui.settings import Phono3pyConfParser
-from phono3py.cui.show_log import show_general_settings
+from phono3py.cui.show_log import show_deprecated_settings
 
 PARAMS_YAML = pathlib.Path(__file__).parent / ".." / "phono3py_params_Si111.yaml"
 
@@ -76,7 +76,6 @@ def test_lang_c_warns_once(
     ],
 )
 def test_legacy_backend_notice(
-    si_pbesol_111: Phono3py,
     tmp_path: pathlib.Path,
     capsys: pytest.CaptureFixture[str],
     options: list[str],
@@ -87,10 +86,8 @@ def test_legacy_backend_notice(
     conf = tmp_path / "phono3py.conf"
     conf.write_text(conf_text)
     parser, _ = get_run_parser()
-    settings = Phono3pyConfParser(
-        filename=conf, args=parser.parse_args(options)
-    ).settings
-    show_general_settings(settings, "run", si_pbesol_111, "phono3py.yaml", None)
+    conf_parser = Phono3pyConfParser(filename=conf, args=parser.parse_args(options))
+    show_deprecated_settings(conf_parser.settings, conf_parser.confs)
     out = capsys.readouterr().out
     assert ("WARNING: The legacy C-extension backend" in out) is expected
 

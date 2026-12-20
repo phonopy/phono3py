@@ -147,6 +147,51 @@ The LAPACKE solvers, `--pinv-solver=1` and `--pinv-solver=2`, need the C
 extension and will be removed with it. Use `--pinv-solver=4`, the default, or
 `--pinv-solver=5` instead.
 
+## Deprecated: `--gruneisen` and its options
+
+The option `--gruneisen` (`GRUNEISEN`) is deprecated and will be removed in
+v5.0. The options `--band`, `--band-points`, `--qpoints` and `--ion-clamped`
+(`BAND`, `BAND_POINTS`, `QPOINTS` and `ION_CLAMPED`) are used only with
+`--gruneisen` and will be removed with it.
+
+To calculate mode Gruneisen parameters, use the `Gruneisen` class from Python:
+
+```python
+import phono3py
+from phono3py.phonon3.gruneisen import Gruneisen
+
+ph3 = phono3py.load("phono3py_params.yaml")
+gruneisen = Gruneisen(
+    ph3.fc2, ph3.fc3, ph3.supercell, ph3.primitive, nac_params=ph3.nac_params
+)
+gruneisen.set_sampling_mesh([11, 11, 11], primitive_symmetry=ph3.primitive_symmetry)
+gruneisen.run()
+gruneisen.write("gruneisen")
+```
+
+Instead of `set_sampling_mesh`, use `set_band_structure` for band paths and
+`set_qpoints` for a list of q-points. `ion_clamped=True` of `Gruneisen`
+corresponds to `--ion-clamped`.
+
+## Deprecated: `--gv-delta-q`
+
+The option `--gv-delta-q` (`GV_DELTA_Q`) is deprecated and will be removed in
+v5.0. Without it, group velocities are calculated with the analytical derivative
+of the dynamical matrix.
+
+To calculate group velocities with finite differences, pass `gv_delta_q` to
+`Phono3py.run_thermal_conductivity`. This parameter is not deprecated.
+
+## Deprecated configuration file tags: `COMPACT_FC` and `MP`
+
+These tags are deprecated and will be removed in v5.0. Replace them as follows:
+
+| Deprecated | Replacement |
+|---|---|
+| `COMPACT_FC = .FALSE.` | `FULL_FORCE_CONSTANTS = .TRUE.` |
+| `COMPACT_FC = .TRUE.` | None. This is the default, so remove the tag. |
+| `MP` | `MESH` |
+
 ## Getting all the v5.0 defaults now
 
 To get the v5.0 result of a thermal conductivity calculation now, add `--v5` to

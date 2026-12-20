@@ -79,6 +79,7 @@ from phono3py.cui.settings import (
     Phono3pySettings,
 )
 from phono3py.cui.show_log import (
+    show_deprecated_settings,
     show_general_settings,
     show_phono3py_cells,
     show_phono3py_settings,
@@ -129,7 +130,7 @@ def print_end_phono3py() -> None:
 RunMode: TypeAlias = Literal[
     "write_grid_info",
     "show_triplets_info",
-    "gruneisen",
+    "gruneisen",  # REMOVE-AT-V5
     "jdos",
     "isotope",
     "imag_self_energy",
@@ -211,7 +212,7 @@ def _get_run_mode(settings: Phono3pySettings, args: argparse.Namespace) -> RunMo
         run_mode = "write_grid_info"
     elif getattr(args, "show_num_triplets", False):
         run_mode = "show_triplets_info"
-    elif settings.is_gruneisen:
+    elif settings.is_gruneisen:  # REMOVE-AT-V5
         run_mode = "gruneisen"
     elif settings.is_joint_dos:
         run_mode = "jdos"
@@ -849,6 +850,7 @@ def _produce_force_constants(
             print('fc2 was written into "fc2.hdf5".')
 
 
+# REMOVE-AT-V5
 def _run_gruneisen_then_exit(
     phono3py: Phono3py,
     settings: Phono3pySettings,
@@ -1385,6 +1387,7 @@ def main(**argparse_control: Any) -> None:
             unitcell_filename,
             interface_mode,
         )
+        show_deprecated_settings(settings, confs_dict)  # REMOVE-AT-V5
 
         if ph3py.supercell.magnetic_moments is None:
             print("Spacegroup: %s" % ph3py.symmetry.get_international_table())
@@ -1555,7 +1558,7 @@ def main(**argparse_control: Any) -> None:
     ############################################
     # Phonon Gruneisen parameter and then exit #
     ############################################
-    if settings.is_gruneisen:
+    if settings.is_gruneisen:  # REMOVE-AT-V5
         _run_gruneisen_then_exit(ph3py, settings, log_level)
 
     #################
@@ -1672,7 +1675,7 @@ def main(**argparse_control: Any) -> None:
                 use_ave_pp=settings.use_ave_pp,
                 is_reducible_collision_matrix=settings.is_reducible_collision_matrix,  # noqa E501
                 is_kappa_star=settings.is_kappa_star,
-                gv_delta_q=settings.group_velocity_delta_q,
+                gv_delta_q=settings.group_velocity_delta_q,  # REMOVE-AT-V5
                 is_full_pp=(settings.is_full_pp or settings.is_symmetrize_fc3_q),
                 pinv_cutoff=settings.pinv_cutoff,
                 pinv_solver=settings.pinv_solver,
