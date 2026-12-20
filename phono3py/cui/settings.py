@@ -37,12 +37,12 @@ class Phono3pySettings(Settings):
         self.grid_addresses: NDArray[np.int64] | None = None
         self.grid_points: NDArray[np.int64] | None = None
         self.grid_matrix: NDArray[np.int64] | None = None
-        self.ion_clamped: bool = False
+        self.ion_clamped: bool = False  # REMOVE-AT-V5
         self.is_bterta: bool = False
         self.is_compact_fc: bool = True
         self.is_fc3_r0_average: bool = True
         self.is_full_pp: bool = False
-        self.is_gruneisen: bool = False
+        self.is_gruneisen: bool = False  # REMOVE-AT-V5
         self.is_imag_self_energy: bool = False
         self.is_isotope: bool = False
         self.use_isotope_two_sided_weights: bool = False
@@ -196,6 +196,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             if args.grid_matrix is not None:
                 self._confs["grid_matrix"] = " ".join(args.grid_matrix)
 
+        # REMOVE-AT-V5
         if "ion_clamped" in arg_list:
             if args.ion_clamped:
                 self._confs["ion_clamped"] = ".true."
@@ -210,10 +211,9 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
 
         if "is_full_fc" in arg_list:
             if args.is_full_fc:
-                self._confs["compact_fc"] = ".false."
-            else:
-                self._confs["compact_fc"] = ".true."
+                self._confs["full_force_constants"] = ".true."
 
+        # REMOVE-AT-V5
         if "is_gruneisen" in arg_list:
             if args.is_gruneisen:
                 self._confs["gruneisen"] = ".true."
@@ -541,12 +541,13 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 "write_pp",
                 "write_LBTE_solution",
                 "full_pp",
-                "ion_clamped",
+                "ion_clamped",  # REMOVE-AT-V5
                 "bterta",
-                "compact_fc",
+                "compact_fc",  # REMOVE-AT-V5
+                "full_force_constants",
                 "fc3_r0_average",
                 "real_self_energy",
-                "gruneisen",
+                "gruneisen",  # REMOVE-AT-V5
                 "imag_self_energy",
                 "isotope",
                 "isotope_two_sided_weights",
@@ -723,8 +724,11 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             settings.degenerate_intraband = params["degenerate_intraband"]
 
         # Compact force constants or full force constants
+        # REMOVE-AT-V5: "compact_fc". "full_force_constants" takes precedence.
         if "compact_fc" in params:
             settings.is_compact_fc = params["compact_fc"]
+        if "full_force_constants" in params:
+            settings.is_compact_fc = not params["full_force_constants"]
 
         # Peierls type approximation for squared ph-ph interaction strength
         if "const_ave_pp" in params:
@@ -762,6 +766,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "grid_matrix" in params:
             settings.mesh_numbers = params["grid_matrix"]
 
+        # REMOVE-AT-V5
         # Atoms are clamped under applied strain in Gruneisen parameter
         # calculation.
         if "ion_clamped" in params:
@@ -775,6 +780,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "full_pp" in params:
             settings.is_full_pp = params["full_pp"]
 
+        # REMOVE-AT-V5
         # Calculate phonon-Gruneisen parameters
         if "gruneisen" in params:
             settings.is_gruneisen = params["gruneisen"]

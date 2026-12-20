@@ -440,7 +440,7 @@ the Phonopy documentation for additional details.
 
 (full_fc_option)=
 
-### `--full-fc` (`COMPACT_FC = .FALSE.`)
+### `--full-fc` (`FULL_FORCE_CONSTANTS = .TRUE.`)
 
 When creating force constants from `FORCES_FC3` and/or `FORCES_FC2`, the
 compact-array format is used by default. The shape of the data array is
@@ -459,6 +459,9 @@ phono3py employs.
 ```bash
 % phono3py --full-fc
 ```
+
+The tag `COMPACT_FC = .FALSE.`, which is the same as
+`FULL_FORCE_CONSTANTS = .TRUE.`, is deprecated and will be removed in v5.0.
 
 (compact_fc_option)=
 

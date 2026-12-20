@@ -304,13 +304,18 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use averaged ph-ph interaction",
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--band",
         nargs="+",
         dest="band_paths",
         default=None,
-        help="Band structure paths calculated for Gruneisen parameter",
+        help=(
+            "Band structure paths calculated for Gruneisen parameter. Deprecated "
+            "and will be removed in v5.0."
+        ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--band-points",
         dest="band_points",
@@ -318,7 +323,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=(
             "Number of points calculated on a band segment in the band "
-            "structure Gruneisen parameter calculation"
+            "structure Gruneisen parameter calculation. Deprecated and will be "
+            "removed in v5.0."
         ),
     )
     parser.add_argument(
@@ -467,13 +473,18 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use generalized regular grid.",
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--gruneisen",
         dest="is_gruneisen",
         action="store_true",
         default=None,
-        help="Calculate phonon Gruneisen parameter",
+        help=(
+            "Calculate phonon Gruneisen parameter. Deprecated and will be removed "
+            "in v5.0."
+        ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--gv-delta-q",
         dest="gv_delta_q",
@@ -482,16 +493,19 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help=(
             "Delta-q distance for finite-difference group velocity. "
             "Unset (default) uses the analytical derivative; set 1e-5 to "
-            "reproduce phono3py v4.0.x behavior with NAC"
+            "reproduce phono3py v4.0.x behavior with NAC. Deprecated and will be "
+            "removed in v5.0."
         ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--ion-clamped",
         dest="ion_clamped",
         action="store_true",
         default=None,
         help=(
-            "Atoms are clamped under applied strain in Gruneisen parameter calculation"
+            "Atoms are clamped under applied strain in Gruneisen parameter "
+            "calculation. Deprecated and will be removed in v5.0."
         ),
     )
     parser.add_argument(
@@ -673,12 +687,16 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use pypolymlp and symfc for generating force constants",
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--qpoints",
         nargs="+",
         dest="qpoints",
         default=None,
-        help="Calculate at specified q-points",
+        help=(
+            "Calculate Gruneisen parameter at specified q-points. Deprecated and "
+            "will be removed in v5.0."
+        ),
     )
     parser.add_argument(
         "--q-direction",
