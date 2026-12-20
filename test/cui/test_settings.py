@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import pathlib
+from collections.abc import Callable
 
 import pytest
 
-from phono3py.cui.phono3py_argparse import get_run_parser
+from phono3py.cui.phono3py_argparse import get_init_parser, get_run_parser
 from phono3py.cui.settings import Phono3pyConfParser
 
 # Option name, which is also the conf tag, and the attribute of the settings.
@@ -103,3 +104,33 @@ def test_degenerate_intraband_tag(tmp_path: pathlib.Path):
     args = parser.parse_args(["--degenerate-intraband", "direction-mean"])
     settings = Phono3pyConfParser(filename=conf, args=args).settings
     assert settings.degenerate_intraband == "direction-mean"
+
+
+@pytest.mark.parametrize(
+    "get_parser,abbreviation,option",
+    [
+        (get_init_parser, "--amp", "--amplitude"),
+        (get_run_parser, "--sym-fc", "--sym-fc3q"),
+        (get_run_parser, "--io", "--ion-clamped"),
+    ],
+)
+def test_abbreviated_option_rejected(
+    capsys: pytest.CaptureFixture[str],
+    get_parser: Callable,
+    abbreviation: str,
+    option: str,
+):
+    """An abbreviation is an error, not taken for the option it begins.
+
+    --sym-fc and --io were options of earlier versions, unrelated to the options
+    that begin with them now.
+
+    """
+    parser, _ = get_parser()
+    assert option in parser.format_help()
+    values = ["0.03"] if option == "--amplitude" else []
+    parser.parse_args([option, *values])
+    with pytest.raises(SystemExit) as excinfo:
+        parser.parse_args([abbreviation, *values])
+    assert excinfo.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
