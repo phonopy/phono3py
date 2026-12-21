@@ -68,8 +68,8 @@ class GridPhonons:
         When True, the frequencies of the three acoustic modes at Gamma are
         set to zero. Default is False.
     lang : str, optional
-        Backend, 'C', 'Python' or 'Rust'. Any value other than 'Rust' uses
-        the C solver. Default is 'Rust'.
+        Backend, 'C', 'Python' or 'Rust'. 'Python' uses the Rust solver.
+        Default is 'Rust'.
 
     """
 
@@ -269,7 +269,7 @@ class GridPhonons:
         nac_q_direction: NDArray[np.double] | None,
     ) -> None:
         """Solve the phonons at the grid points not solved yet."""
-        solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
+        solver = run_phonon_solver_c if self._lang == "C" else run_phonon_solver_rust
         solver(
             self._dm,
             self._phonon_data.frequencies,

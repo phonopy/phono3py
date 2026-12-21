@@ -313,9 +313,9 @@ class Phono3pyJointDos:
         assert self._jdos.phonons is not None
         frequencies = self._jdos.phonons.frequencies
         assert frequencies is not None
-        self._jdos.run_phonon_solver_at_gamma()
+        self._jdos.select_gamma_phonons(None)
         max_phonon_freq = np.max(frequencies)
-        self._jdos.run_phonon_solver_at_gamma(is_nac=True)
+        self._jdos.select_gamma_phonons(self._jdos.nac_q_direction)
 
         self._frequency_points = get_frequency_points(
             max_phonon_freq=max_phonon_freq,

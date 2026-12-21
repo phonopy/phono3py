@@ -81,6 +81,7 @@ def test_warn_gamma_acoustic_above_cutoff(
     for i in range(3):
         assert f"band {i + 1}:" in out
     assert ph3.phph_interaction is not None
-    freqs, _, _ = ph3.get_phonon_data()
+    assert ph3.phonons is not None
+    freqs = ph3.phonons.frequencies
     gp_Gamma = ph3.phph_interaction.bz_grid.gp_Gamma
     assert np.count_nonzero(freqs[gp_Gamma, :3]) == 3

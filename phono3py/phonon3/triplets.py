@@ -337,7 +337,7 @@ def _average_weights_over_degenerate_sets(
         Grid points of triplets. shape=(triplets, 3), dtype='int64'
     degenerate_ids : ndarray
         Smallest band index in the degenerate set of each band, see
-        PhononData.degenerate_ids. shape=(grid_points, bands), dtype='int64'
+        Phonons.degenerate_ids. shape=(grid_points, bands), dtype='int64'
 
     """
     for i, (_, gp1, gp2) in enumerate(triplets):

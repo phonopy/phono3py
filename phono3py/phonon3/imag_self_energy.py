@@ -980,10 +980,10 @@ def get_imag_self_energy(
         interaction.run_phonon_solver()
 
     # Set phonon at Gamma without NAC for finding max_phonon_freq.
-    interaction.run_phonon_solver_at_gamma()
+    interaction.select_gamma_phonons(None)
     assert interaction.phonons is not None
     max_phonon_freq = float(np.amax(interaction.phonons.frequencies))  # type: ignore[arg-type]
-    interaction.run_phonon_solver_at_gamma(is_nac=True)
+    interaction.select_gamma_phonons(interaction.nac_q_direction)
 
     num_band0 = len(interaction.band_indices)
 

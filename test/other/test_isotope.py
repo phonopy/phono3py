@@ -433,11 +433,15 @@ def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
         phonon_done=phonon_done,
         degenerate_ids=iso.phonons.degenerate_ids,
     )
-    iso_old.set_phonons(phonon_data)
+    with pytest.warns(DeprecationWarning, match="PhononData"):
+        iso_old.set_phonons(phonon_data)
     iso_old.run()
     np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
     phonon_done[3] = 0
-    with pytest.raises(ValueError, match="all grid points"):
+    with (
+        pytest.warns(DeprecationWarning),
+        pytest.raises(ValueError, match="all grid points"),
+    ):
         iso_old.set_phonons(phonon_data)
 
 

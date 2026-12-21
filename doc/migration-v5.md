@@ -149,13 +149,61 @@ phonons are solved after `set_phonons`.
 
 `phono3py.phonon.solver.PhononData` will be removed in v5.0. Before phono3py
 v4.15, the `phonons` property of `Interaction`, `JointDos` and `Isotope`
-returned it.
+returned it. Passing it to `Isotope.set_phonons` is deprecated. Pass a `Phonons`
+instance.
+
+## Deprecated API: `get_phonon_data` and `run_phonon_solver` of `Phono3py`
+
+`Phono3py.get_phonon_data()` and `Phono3py.run_phonon_solver()` are deprecated and
+will be removed in v5.0. Use `Phono3py.phonons`, which solves the phonons first
+if needed. The grid addresses are `Phono3py.grid.addresses`.
+
+```python
+# v4.x
+ph3.run_phonon_solver()
+frequencies, eigenvectors, grid_address = ph3.get_phonon_data()
+
+# v5.0
+phonons = ph3.phonons
+frequencies = phonons.frequencies
+eigenvectors = phonons.eigenvectors
+grid_address = ph3.grid.addresses
+```
+
+## Deprecated API: `run_phonon_solver_at_gamma`
+
+`run_phonon_solver_at_gamma(is_nac)` of `Interaction` and `JointDos` is deprecated
+and will be removed in v5.0. Use `select_gamma_phonons(nac_q_direction)`. It
+receives the q-direction for NAC at Gamma, or `None` for no NAC.
+
+```python
+# v4.x
+interaction.run_phonon_solver_at_gamma()
+interaction.run_phonon_solver_at_gamma(is_nac=True)
+
+# v5.0
+interaction.select_gamma_phonons(None)
+interaction.select_gamma_phonons(interaction.nac_q_direction)
+```
+
+## Deprecated API: phonon solver with rotated eigenvectors
+
+`Interaction.run_phonon_solver_with_eigvec_rotation()` and the
+`solve_by_rotation` parameter of `Interaction.run_phonon_solver` are deprecated
+and will be removed in v5.0. The function
+`phono3py.phonon.solver.run_phonon_solver_with_eigvec_rotation` returns the
+frequencies and eigenvectors.
 
 ## Deprecated parameter: `grid_points` of `run_phonon_solver`
 
 The `grid_points` parameter of `Interaction.run_phonon_solver` and
 `JointDos.run_phonon_solver` is deprecated and will be removed in v5.0. It has
 no effect: the phonons on all grid points are solved. Remove it from the call.
+
+## Deprecated API: `Interaction.delete_interaction_strength`
+
+`Interaction.delete_interaction_strength()` is deprecated and will be removed in
+v5.0. There is no replacement.
 
 ## Deprecated: the C extension
 

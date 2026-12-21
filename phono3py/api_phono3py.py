@@ -1324,10 +1324,14 @@ class Phono3py:
         if self._interaction is not None:
             self._interaction.set_phonon_data(frequencies, eigenvectors, grid_address)
 
+    # REMOVE-AT-V5
     def get_phonon_data(
         self,
     ) -> tuple[NDArray[np.double], NDArray[np.cdouble], NDArray[np.int64]]:
         """Return phonon frequencies, eigenvectors, and grid addresses.
+
+        Deprecated and will be removed in v5.0. Use :attr:`phonons`. The grid
+        addresses are ``Phono3py.grid.addresses``.
 
         Grid addresses give the q-point location with respect to the
         reciprocal basis vectors by integers, with::
@@ -1358,13 +1362,20 @@ class Phono3py:
         set_phonon_data
 
         """
+        warnings.warn(
+            "Phono3py.get_phonon_data() is deprecated and will be removed in v5.0. "
+            "Use Phono3py.phonons. The grid addresses are Phono3py.grid.addresses.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._interaction is not None:
-            assert self._interaction.phonons is not None
-            freqs = self._interaction.phonons.frequencies
-            eigvecs = self._interaction.phonons.eigenvectors
-            # In Phono3py, if self._interaction is not None, phonon data should be set.
-            assert freqs is not None and eigvecs is not None
-            return freqs, eigvecs, self._interaction.bz_grid.addresses
+            phonons = self._interaction.phonons
+            assert phonons is not None
+            return (
+                phonons.frequencies,
+                phonons.eigenvectors,
+                self._interaction.bz_grid.addresses,
+            )
         else:
             msg = (
                 "Phono3py.init_phph_interaction has to be called "
@@ -1372,16 +1383,16 @@ class Phono3py:
             )
             raise RuntimeError(msg)
 
+    # REMOVE-AT-V5
     def run_phonon_solver(
         self, grid_points: Sequence[int] | NDArray[np.int64] | None = None
     ) -> None:
         """Run harmonic phonon calculation on all grid points.
 
-        Nothing is done when the phonons have already been solved. Phonon
-        calculations are performed automatically when needed internally for
-        ph-ph calculation. Therefore calling this method is not necessary in
-        most cases. The phonon results are obtained by Phono3py.phonons or
-        Phono3py.get_phonon_data().
+        Deprecated and will be removed in v5.0. The phonons are solved
+        automatically when they are needed. Use :attr:`phonons` to obtain them.
+
+        Nothing is done when the phonons have already been solved.
 
         Parameters
         ----------
@@ -1390,6 +1401,13 @@ class Phono3py:
             solved even when it is given.
 
         """
+        warnings.warn(
+            "Phono3py.run_phonon_solver() is deprecated and will be removed in v5.0. "
+            "Phonons are solved automatically when needed. Use Phono3py.phonons to "
+            "obtain them.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._interaction is not None:
             self._interaction.run_phonon_solver()
         else:

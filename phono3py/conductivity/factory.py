@@ -95,7 +95,7 @@ def _solve_phonons_without_nac_direction(interaction: Interaction) -> None:
     """
     interaction.nac_q_direction = None
     interaction.run_phonon_solver()
-    interaction.run_phonon_solver_at_gamma(is_nac=False)
+    interaction.select_gamma_phonons(None)
 
 
 def _build_rta_calculator(
