@@ -400,3 +400,32 @@ def test_init_dynamical_matrix_twice(si_pbesol: Phono3py):
     np.testing.assert_allclose(
         itr.phonons.frequencies[gp_Gamma, 3:], 2 * freqs_first[3:], rtol=1e-10
     )
+
+
+def test_set_phonon_data(si_pbesol: Phono3py):
+    """Phonons are set when the grid addresses agree."""
+    itr_ref = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")
+    itr = _get_irt(si_pbesol, [4, 4, 4], solve_dynamical_matrices=False, lang="Rust")
+    assert itr_ref.phonons is not None
+    assert itr.phonons is not None
+    itr.set_phonon_data(
+        itr_ref.phonons.frequencies,
+        itr_ref.phonons.eigenvectors,
+        itr_ref.bz_grid.addresses.copy(),
+    )
+    np.testing.assert_array_equal(itr.phonons.frequencies, itr_ref.phonons.frequencies)
+    np.testing.assert_array_equal(
+        itr.phonons.eigenvectors, itr_ref.phonons.eigenvectors
+    )
+
+
+def test_set_phonon_data_inconsistent_grid_addresses(si_pbesol: Phono3py):
+    """A difference at a single grid point raises RuntimeError."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")
+    assert itr.phonons is not None
+    addresses = itr.bz_grid.addresses.copy()
+    addresses[-1, 0] += 1
+    with pytest.raises(RuntimeError, match="addresses are inconsistent"):
+        itr.set_phonon_data(
+            itr.phonons.frequencies, itr.phonons.eigenvectors, addresses
+        )
