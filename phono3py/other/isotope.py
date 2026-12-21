@@ -26,6 +26,7 @@ from phonopy.structure.symmetry import Symmetry
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.degeneracy import average_over_degenerate_sets
 from phono3py.phonon.func import gaussian
+from phono3py.phonon.grid_phonons import Phonons
 from phono3py.phonon.solver import (
     PhononData,
     run_phonon_solver_c,
@@ -425,7 +426,7 @@ class Isotope:
 
     def set_phonons(
         self,
-        phonons: PhononData | NDArray[np.double],
+        phonons: Phonons | PhononData | NDArray[np.double],
         eigenvectors: NDArray[np.cdouble] | None = None,
         phonon_done: NDArray[np.byte] | None = None,
         dm: DynamicalMatrix | None = None,
@@ -435,13 +436,13 @@ class Isotope:
         The arrays in ``phonons`` are used as they are, not copied.
 
         Passing frequencies, eigenvectors and phonon_done as separate arrays
-        is deprecated and will be removed in v5.0. Pass a PhononData instance.
+        is deprecated and will be removed in v5.0. Pass a Phonons instance.
 
         Parameters
         ----------
-        phonons : PhononData
-            Phonons on the BZ grid of this instance. Frequencies when the
-            deprecated form is used.
+        phonons : Phonons or PhononData
+            Phonons on the BZ grid of this instance. PhononData will be removed
+            in v5.0. Frequencies when the deprecated form is used.
         eigenvectors : ndarray, optional
             Deprecated. Eigenvectors on the BZ grid.
         phonon_done : ndarray, optional
@@ -451,16 +452,23 @@ class Isotope:
             keyword.
 
         """
+        if isinstance(phonons, Phonons):
+            phonons = PhononData(
+                frequencies=phonons.frequencies,
+                eigenvectors=phonons.eigenvectors,
+                phonon_done=np.ones(len(phonons.frequencies), dtype="byte"),
+                degenerate_ids=phonons.degenerate_ids,
+            )
         # REMOVE-AT-V5
-        if not isinstance(phonons, PhononData):
+        elif not isinstance(phonons, PhononData):
             if eigenvectors is None or phonon_done is None:
                 raise TypeError(
-                    "set_phonons() takes a PhononData instance, or frequencies, "
+                    "set_phonons() takes a Phonons instance, or frequencies, "
                     "eigenvectors and phonon_done."
                 )
             warnings.warn(
                 "set_phonons(frequencies, eigenvectors, phonon_done) is deprecated "
-                "and will be removed in v5.0. Pass a PhononData instance.",
+                "and will be removed in v5.0. Pass a Phonons instance.",
                 DeprecationWarning,
                 stacklevel=2,
             )

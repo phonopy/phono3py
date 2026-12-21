@@ -449,9 +449,6 @@ class VelocityMatrixSolver:
         if len(grid_points) > 0:
             phonons = self._pp.phonons
             assert phonons is not None
-            unsolved = grid_points[phonons.phonon_done[grid_points] == 0]
-            if len(unsolved) > 0:
-                self._pp.run_phonon_solver(grid_points=unsolved)
             qpoints = get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
             self._velocity_obj.run(
                 qpoints,

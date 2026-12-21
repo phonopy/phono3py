@@ -660,7 +660,7 @@ def get_real_self_energy(
 
     _temperatures = np.asarray(temperatures, dtype="double")
 
-    if (interaction.phonons.phonon_done == 0).any():  # type: ignore[union-attr]
+    if not interaction.phonon_all_done:
         if log_level:
             print("Running harmonic phonon calculations...")
         interaction.run_phonon_solver()

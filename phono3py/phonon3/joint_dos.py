@@ -17,8 +17,7 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
 
 from phono3py._lang import log_dispatch, resolve_lang
-from phono3py.phonon.grid_phonons import GridPhonons
-from phono3py.phonon.solver import PhononData
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.triplets import (
     get_nosym_triplets_at_q,
     get_triplets_at_q,
@@ -196,16 +195,18 @@ class JointDos:
         return phonons.frequencies, phonons.eigenvectors, phonons.phonon_done
 
     @property
-    def phonons(self) -> PhononData | None:
-        """Return phonons on grid.
+    def phonons(self) -> Phonons | None:
+        """Return phonons on all grid points, solving them first if needed.
 
-        None before the phonons are allocated. The arrays in the returned
-        PhononData are those used in this instance, not copies.
+        None before the dynamical matrix is initialized. The arrays in the
+        returned Phonons are those used in this instance, not copies. The
+        values at Gamma are replaced by set_grid_point() and
+        run_phonon_solver_at_gamma().
 
         """
         if self._grid_phonons is None:
             return None
-        return self._grid_phonons.phonon_data
+        return self._grid_phonons.phonons
 
     @property
     def primitive(self) -> Primitive:
@@ -293,16 +294,32 @@ class JointDos:
             self._nac_q_direction if is_gamma else None
         )
 
-    def run_phonon_solver(self, grid_points: NDArray[np.int64] | None = None) -> None:
+    def run_phonon_solver(
+        self,
+        grid_points: NDArray[np.int64] | None = None,  # REMOVE-AT-V5
+    ) -> None:
         """Solve phonons on all grid points.
 
-        The phonons on all grid points are solved even when grid_points is
-        given. Nothing is done when they have already been solved.
+        Nothing is done when the phonons have already been solved.
 
         This method is used in get_triplets_integration_weights by this
         method name. So this name is not allowed to change.
 
+        Parameters
+        ----------
+        grid_points : ndarray or None, optional
+            Deprecated. It has no effect and will be removed in v5.0.
+
         """
+        # REMOVE-AT-V5
+        if grid_points is not None:
+            warnings.warn(
+                "grid_points parameter is deprecated and will be removed in v5.0. "
+                "Phonons on all grid points are solved.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         assert self._grid_phonons is not None
         self._grid_phonons.solve()
 

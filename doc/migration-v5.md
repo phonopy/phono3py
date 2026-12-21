@@ -121,11 +121,14 @@ From Python, pass `use_isotope_two_sided_weights=True` to
 
 `Interaction.get_phonons()`, `JointDos.get_phonons()` and `Isotope.get_phonons()`
 return the tuple of frequencies, eigenvectors and `phonon_done`. They emit a
-`DeprecationWarning` and will be removed in v5.0. Instead, the `phonons`
-property of `Interaction`, `JointDos` and `Isotope` returns a
-`phono3py.phonon.solver.PhononData` instance whose attributes are
-`frequencies`, `eigenvectors`, `phonon_done` and `degenerate_ids`. The arrays
-are those used in the instance, not copies.
+`DeprecationWarning` and will be removed in v5.0. Use the `phonons` property
+instead.
+
+The `phonons` property of `Phono3py`, `Interaction` and `JointDos` returns a
+`phono3py.phonon.grid_phonons.Phonons` instance. Its attributes are
+`frequencies`, `eigenvectors` and `degenerate_ids`. The phonons on all grid
+points are solved first if needed, so `phonon_done` is not included. The arrays
+are those used in the calculation, not copies.
 
 ```python
 # v4.x
@@ -135,13 +138,22 @@ frequencies, eigenvectors, phonon_done = interaction.get_phonons()
 phonons = interaction.phonons
 frequencies = phonons.frequencies
 eigenvectors = phonons.eigenvectors
-phonon_done = phonons.phonon_done
 ```
 
 Passing frequencies, eigenvectors and `phonon_done` to
 `Isotope.set_phonons(frequencies, eigenvectors, phonon_done, dm=None)` is
-deprecated in the same way. Pass a `PhononData` instance,
+deprecated in the same way. Pass a `Phonons` instance,
 `Isotope.set_phonons(phonons, dm=None)`. Pass `dm` by keyword.
+
+`phono3py.phonon.solver.PhononData` will be removed in v5.0. Before phono3py
+v4.15, the `phonons` property of `Interaction` and `JointDos` returned it. The
+`phonons` property of `Isotope` still returns it.
+
+## Deprecated parameter: `grid_points` of `run_phonon_solver`
+
+The `grid_points` parameter of `Interaction.run_phonon_solver` and
+`JointDos.run_phonon_solver` is deprecated and will be removed in v5.0. It has
+no effect: the phonons on all grid points are solved. Remove it from the call.
 
 ## Deprecated: the C extension
 

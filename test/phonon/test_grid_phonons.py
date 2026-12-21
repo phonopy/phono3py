@@ -100,3 +100,42 @@ def test_select_gamma_phonons_exclude_gamma_acoustic(nacl_pbe: Phono3py):
     for nac_q_direction in ([1, 0, 0], None, [1, 0, 0]):
         gph.select_gamma_phonons(nac_q_direction)
         assert (gph.frequencies[gp_Gamma, :3] == 0).all()
+
+
+def test_frequencies_at_gamma_without_nac(nacl_pbe: Phono3py):
+    """Only Gamma is solved, and the other grid points are solved later."""
+    gph = _get_grid_phonons(nacl_pbe, [7, 7, 7])
+    gp_Gamma = gph.bz_grid.gp_Gamma
+    freqs = gph.frequencies_at_gamma_without_nac
+    np.testing.assert_allclose(freqs, nacl_gamma_without_nac, rtol=0, atol=1e-6)
+    assert not gph.solved
+    assert np.flatnonzero(gph.phonon_data.phonon_done).tolist() == [gp_Gamma]
+
+    gph.select_gamma_phonons([1, 0, 0])
+    assert gph.solved
+    assert (gph.phonon_data.phonon_done == 1).all()
+    np.testing.assert_allclose(
+        gph.frequencies[gp_Gamma], nacl_gamma_with_nac, rtol=0, atol=1e-6
+    )
+    np.testing.assert_allclose(
+        gph.frequencies_at_gamma_without_nac, nacl_gamma_without_nac, rtol=0, atol=1e-6
+    )
+
+
+def test_set_phonons(nacl_pbe: Phono3py):
+    """The given phonons are used, and those at Gamma are taken as without NAC."""
+    gph_ref = _get_grid_phonons(nacl_pbe, [7, 7, 7])
+    gph = _get_grid_phonons(nacl_pbe, [7, 7, 7], exclude_gamma_acoustic=True)
+    gp_Gamma = gph.bz_grid.gp_Gamma
+    given_freqs = gph_ref.frequencies * 2
+    gph.set_phonons(given_freqs, gph_ref.eigenvectors)
+    assert gph.solved
+    expected = given_freqs.copy()
+    expected[gp_Gamma, :3] = 0
+    np.testing.assert_array_equal(gph.frequencies, expected)
+    np.testing.assert_array_equal(gph.eigenvectors, gph_ref.eigenvectors)
+    np.testing.assert_array_equal(gph.degenerate_ids, gph_ref.degenerate_ids)
+
+    gph.select_gamma_phonons([1, 0, 0])
+    gph.select_gamma_phonons(None)
+    np.testing.assert_array_equal(gph.frequencies, expected)

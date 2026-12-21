@@ -8,6 +8,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phono3py import Phono3pyIsotope
 from phono3py.other import isotope as isotope_module
 from phono3py.other.isotope import Isotope, get_mass_variances
+from phono3py.phonon.grid_phonons import Phonons
 
 si_pbesol_iso = [
     [
@@ -299,6 +300,29 @@ def test_Isotope_python_matches_rust(
         np.testing.assert_allclose(
             isotopes["Python"].gamma, isotopes["Rust"].gamma, rtol=1e-10, atol=1e-16
         )
+
+
+def test_Isotope_set_phonons(si_pbesol):
+    """The phonons given as Phonons are used without copying the arrays."""
+    iso_ref = _run_isotope(si_pbesol, "Rust", False, 10)
+    ref = iso_ref.phonons
+    iso = Isotope(
+        [6, 6, 6], si_pbesol.phonon_primitive, symprec=si_pbesol.symmetry.tolerance
+    )
+    iso.init_dynamical_matrix(
+        si_pbesol.fc2, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+    )
+    phonons = Phonons(
+        frequencies=ref.frequencies * 2,
+        eigenvectors=ref.eigenvectors.copy(),
+        degenerate_ids=ref.degenerate_ids.copy(),
+    )
+    iso.set_phonons(phonons)
+    assert iso.phonons.frequencies is phonons.frequencies
+    iso.set_grid_point(10)
+    iso.run()
+    # The scattering rate is omega^2 times the DOS, which is halved.
+    np.testing.assert_allclose(iso.gamma, iso_ref.gamma * 2, rtol=1e-8, atol=1e-14)
 
 
 # REMOVE-AT-V5

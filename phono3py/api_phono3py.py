@@ -64,6 +64,7 @@ from phono3py.interface.fc_calculator import (
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.phonon.func import resolve_cutoff_frequency
+from phono3py.phonon.grid_phonons import Phonons
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
@@ -1125,6 +1126,24 @@ class Phono3py:
         return self._interaction
 
     @property
+    def phonons(self) -> Phonons | None:
+        """Return the harmonic phonons on all points of the BZ grid (``Phonons``).
+
+        The phonons are solved first if needed. The attributes of the returned
+        instance are ``frequencies``, ``eigenvectors`` and ``degenerate_ids``. The
+        grid points are those of :attr:`grid`. ``None`` before
+        :meth:`init_phph_interaction`.
+
+        The arrays are those used in the calculations, not copies. The values at
+        Gamma are replaced when a later calculation needs the phonons at Gamma
+        with or without NAC along ``nac_q_direction``.
+
+        """
+        if self._interaction is None:
+            return None
+        return self._interaction.phonons
+
+    @property
     def detailed_gammas(self) -> list[NDArray[np.double]] | None:
         """Return scattering-event-resolved imaginary self-energies.
 
@@ -1356,23 +1375,23 @@ class Phono3py:
     def run_phonon_solver(
         self, grid_points: Sequence[int] | NDArray[np.int64] | None = None
     ) -> None:
-        """Run harmonic phonon calculation on grid points.
+        """Run harmonic phonon calculation on all grid points.
+
+        Nothing is done when the phonons have already been solved. Phonon
+        calculations are performed automatically when needed internally for
+        ph-ph calculation. Therefore calling this method is not necessary in
+        most cases. The phonon results are obtained by Phono3py.phonons or
+        Phono3py.get_phonon_data().
 
         Parameters
         ----------
         grid_points : array_like or None, optional
-            A list of grid point indices of Phono3py.grid.addresses.
-            Specifying None runs all phonons on the grid points unless
-            those phonons were already calculated. Normally phonons at
-            [0, 0, 0] point is already calculated before calling this method.
-            Phonon calculations are performed automatically when needed
-            internally for ph-ph calculation. Therefore calling this method
-            is not necessary in most cases.
-            The phonon results are obtained by Phono3py.get_phonon_data().
+            This parameter has no effect. The phonons on all grid points are
+            solved even when it is given.
 
         """
         if self._interaction is not None:
-            self._interaction.run_phonon_solver(grid_points=grid_points)
+            self._interaction.run_phonon_solver()
         else:
             msg = (
                 "Phono3py.init_phph_interaction has to be called "
