@@ -291,6 +291,8 @@ class Isotope:
 
         self._grid_phonons: GridPhonons | None = None
         self._given_phonons: Phonons | None = None
+        # Used only in run() at Gamma with the q-direction.
+        self._phonons_with_nac: Phonons | None = None
         self._dm: DynamicalMatrix | None = None
         self._gamma: NDArray[np.double] | None = None
         self._integration_weights: NDArray[np.double] | None = None
@@ -324,13 +326,14 @@ class Isotope:
         The backend is selected by ``self._lang`` set at construction.
 
         """
-        self._select_gamma_phonons()
+        self._set_phonons_with_nac()
         if self._lang == "C":
             self._run_c()
         elif self._lang == "Rust":
             self._run_rust()
         else:
             self._run_py()
+        self._phonons_with_nac = None
 
     @property
     def sigma(self) -> float | None:
@@ -391,6 +394,7 @@ class Isotope:
         The phonons given by set_phonons() are returned if they exist. None
         before set_phonons() or init_dynamical_matrix() is called. The arrays
         in the returned Phonons are those used in this instance, not copies.
+        The phonons solved in this instance are without NAC at Gamma.
 
         """
         if self._given_phonons is not None:
@@ -552,8 +556,8 @@ class Isotope:
         )
 
     def _get_phonons(self) -> Phonons:
-        """Return phonons, or raise if they can not be obtained."""
-        phonons = self.phonons
+        """Return phonons used in run(), or raise if they can not be obtained."""
+        phonons = self._phonons_with_nac or self.phonons
         if phonons is None:
             raise RuntimeError(
                 "Phonons are not available. Call init_dynamical_matrix() or "
@@ -561,13 +565,22 @@ class Isotope:
             )
         return phonons
 
-    def _select_gamma_phonons(self) -> None:
-        """Use NAC along the q-direction only when Gamma is the grid point."""
-        if self._given_phonons is None and self._grid_phonons is not None:
-            is_gamma = self._grid_point == self._bz_grid.gp_Gamma
-            self._grid_phonons.select_gamma_phonons(
-                self._nac_q_direction if is_gamma else None
-            )
+    def _set_phonons_with_nac(self) -> None:
+        """Make the phonons with NAC at Gamma, or discard them if not needed.
+
+        NAC along the q-direction is used only when Gamma is the grid point,
+        and not for the phonons given by set_phonons().
+
+        """
+        self._phonons_with_nac = None
+        if (
+            self._given_phonons is None
+            and self._grid_phonons is not None
+            and self._nac_q_direction is not None
+            and self._grid_point == self._bz_grid.gp_Gamma
+        ):
+            grid_phonons = self._grid_phonons.copy_with_nac(self._nac_q_direction)
+            self._phonons_with_nac = grid_phonons.phonons
 
     def _exclude_gamma_acoustic_modes(self, phonons: Phonons) -> Phonons:
         """Return phonons whose acoustic frequencies at Gamma are zero.

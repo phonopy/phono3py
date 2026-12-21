@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
@@ -16,7 +17,6 @@ from phono3py.phonon.solver import (
     PhononData,
     run_phonon_solver_c,
     run_phonon_solver_rust,
-    zero_gamma_acoustic_frequencies,
 )
 
 
@@ -49,10 +49,8 @@ class GridPhonons:
     """Phonons on all BZ-grid points.
 
     The phonons on all grid points are solved at once when they are first
-    needed. The phonons at Gamma have two kinds of values: those without NAC
-    and those with NAC along a q-direction. The arrays hold the values without
-    NAC at Gamma, unless those with NAC are selected by
-    ``select_gamma_phonons``.
+    needed. Those at Gamma are without NAC, except in the instance made by
+    ``copy_with_nac``.
 
     Parameters
     ----------
@@ -93,7 +91,6 @@ class GridPhonons:
         num_band = len(dynamical_matrix.primitive) * 3
         self._phonon_data = PhononData.allocate(len(bz_grid.addresses), num_band)
         self._solved = False
-        self._gamma_phonons_without_nac: Phonons | None = None
 
     @property
     def bz_grid(self) -> BZGrid:
@@ -160,29 +157,13 @@ class GridPhonons:
         self.solve()
         return self._phonon_data.degenerate_ids
 
-    @property
-    def frequencies_at_gamma_without_nac(self) -> NDArray[np.double]:
-        """Return frequencies at Gamma without NAC, solving Gamma first if needed.
-
-        The other grid points are not solved.
-        shape=(num_band,), dtype='double'
-
-        """
-        if self._gamma_phonons_without_nac is None:
-            self._solve_at(
-                np.array([self._bz_grid.gp_Gamma], dtype="int64"), nac_q_direction=None
-            )
-            self._gamma_phonons_without_nac = self._copy_gamma_phonons()
-        return self._gamma_phonons_without_nac.frequencies
-
     def set_phonons(
         self, frequencies: NDArray[np.double], eigenvectors: NDArray[np.cdouble]
     ) -> None:
-        """Set the phonons on all grid points instead of solving them.
+        """Set the phonons on all grid points and recalculate those at Gamma.
 
-        The given phonons at Gamma are taken as those without NAC. The
-        frequencies of the acoustic modes at Gamma are set to zero when
-        ``exclude_gamma_acoustic`` is True.
+        The phonons at Gamma are recalculated here without NAC, because the
+        given ones may have been calculated with NAC along a q-direction.
 
         Parameters
         ----------
@@ -194,17 +175,15 @@ class GridPhonons:
         """
         self._phonon_data.frequencies[:] = frequencies
         self._phonon_data.eigenvectors[:] = eigenvectors
-        self._phonon_data.phonon_done[:] = 1
-        if self._exclude_gamma_acoustic:
-            zero_gamma_acoustic_frequencies(
-                self._phonon_data.frequencies,
-                self._phonon_data.phonon_done,
-                self._bz_grid.gp_Gamma,
-            )
+        gp_Gamma = self._bz_grid.gp_Gamma
+        assert gp_Gamma is not None
+        gamma_phonons = self.solve_gamma()
+        self._phonon_data.frequencies[gp_Gamma] = gamma_phonons.frequencies
+        self._phonon_data.eigenvectors[gp_Gamma] = gamma_phonons.eigenvectors
         self._phonon_data.degenerate_ids[:] = get_degenerate_ids(
             self._phonon_data.frequencies
         )
-        self._gamma_phonons_without_nac = self._copy_gamma_phonons()
+        self._phonon_data.phonon_done[:] = 1
         self._solved = True
 
     def solve(self) -> None:
@@ -215,72 +194,85 @@ class GridPhonons:
 
         """
         if not self._solved:
-            self._solve_at(
-                np.arange(len(self._bz_grid.addresses), dtype="int64"),
-                nac_q_direction=None,
-            )
-            self._gamma_phonons_without_nac = self._copy_gamma_phonons()
+            self._run_solver(self._phonon_data, self._bz_grid.addresses, None)
             self._solved = True
 
-    def select_gamma_phonons(
-        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
-    ) -> None:
-        """Select the phonons at Gamma with or without NAC.
+    def solve_gamma(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None = None
+    ) -> Phonons:
+        """Solve and return the phonons at Gamma.
 
-        When nac_q_direction is None, the phonons at Gamma without NAC are
-        written back to the arrays. Otherwise, the phonons at Gamma are solved
-        again with NAC along nac_q_direction. The phonons on all grid points
-        are solved first if needed.
+        The phonons stored in this instance are neither used nor changed.
 
         Parameters
         ----------
-        nac_q_direction : array_like or None
-            q-direction in reduced coordinates for NAC at Gamma, or None for
-            no NAC.
+        nac_q_direction : array_like or None, optional
+            q-direction in reduced coordinates for NAC at Gamma. Default is
+            None, which means no NAC.
+
+        Returns
+        -------
+        Phonons
+            Phonons at a single grid point. The arrays do not have the axis of
+            grid points.
 
         """
-        self.solve()
-        gp_Gamma = self._bz_grid.gp_Gamma
-        if nac_q_direction is None:
-            gamma_phonons = self._gamma_phonons_without_nac
-            assert gamma_phonons is not None
-            self._phonon_data.frequencies[gp_Gamma] = gamma_phonons.frequencies
-            self._phonon_data.eigenvectors[gp_Gamma] = gamma_phonons.eigenvectors
-            self._phonon_data.degenerate_ids[gp_Gamma] = gamma_phonons.degenerate_ids
-        else:
-            self._phonon_data.phonon_done[gp_Gamma] = 0
-            self._solve_at(
-                np.array([gp_Gamma], dtype="int64"),
-                nac_q_direction=np.array(nac_q_direction, dtype="double"),
-            )
-
-    def _copy_gamma_phonons(self) -> Phonons:
-        """Return a copy of the phonons at Gamma in the arrays."""
-        gp_Gamma = self._bz_grid.gp_Gamma
+        num_band = self._phonon_data.frequencies.shape[1]
+        gamma_data = PhononData.allocate(1, num_band)
+        self._run_solver(
+            gamma_data, np.zeros((1, 3), dtype="int64", order="C"), nac_q_direction
+        )
         return Phonons(
-            frequencies=self._phonon_data.frequencies[gp_Gamma].copy(),
-            eigenvectors=self._phonon_data.eigenvectors[gp_Gamma].copy(),
-            degenerate_ids=self._phonon_data.degenerate_ids[gp_Gamma].copy(),
+            frequencies=gamma_data.frequencies[0],
+            eigenvectors=gamma_data.eigenvectors[0],
+            degenerate_ids=gamma_data.degenerate_ids[0],
         )
 
-    def _solve_at(
+    def copy_with_nac(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double]
+    ) -> GridPhonons:
+        """Return a copy whose phonons at Gamma are with NAC along a q-direction.
+
+        The phonons on all grid points are solved first if needed. The phonons
+        in this instance are not changed.
+
+        Parameters
+        ----------
+        nac_q_direction : array_like
+            q-direction in reduced coordinates for NAC at Gamma. shape=(3,)
+
+        """
+        gp_Gamma = self._bz_grid.gp_Gamma
+        assert gp_Gamma is not None
+        self.solve()
+        phonon_data = self._phonon_data.copy()
+        gamma_phonons = self.solve_gamma(nac_q_direction)
+        phonon_data.frequencies[gp_Gamma] = gamma_phonons.frequencies
+        phonon_data.eigenvectors[gp_Gamma] = gamma_phonons.eigenvectors
+        phonon_data.degenerate_ids[gp_Gamma] = gamma_phonons.degenerate_ids
+        grid_phonons = copy.copy(self)
+        grid_phonons._phonon_data = phonon_data
+        return grid_phonons
+
+    def _run_solver(
         self,
-        grid_points: NDArray[np.int64],
-        nac_q_direction: NDArray[np.double] | None,
+        phonon_data: PhononData,
+        addresses: NDArray[np.int64],
+        nac_q_direction: Sequence[float] | NDArray[np.double] | None,
     ) -> None:
-        """Solve the phonons at the grid points not solved yet."""
+        """Solve the phonons at the grid addresses and store them in phonon_data."""
         solver = run_phonon_solver_c if self._lang == "C" else run_phonon_solver_rust
         solver(
             self._dm,
-            self._phonon_data.frequencies,
-            self._phonon_data.eigenvectors,
-            self._phonon_data.phonon_done,
-            grid_points,
-            self._bz_grid.addresses,
+            phonon_data.frequencies,
+            phonon_data.eigenvectors,
+            phonon_data.phonon_done,
+            np.arange(len(addresses), dtype="int64"),
+            addresses,
             self._bz_grid.QDinv,
             self._frequency_factor_to_THz,
             nac_q_direction,
             self._lapack_zheev_uplo,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonon_data.degenerate_ids,
+            degenerate_ids=phonon_data.degenerate_ids,
         )

@@ -349,6 +349,7 @@ class Phono3py:
 
         # Setup interaction
         self._interaction: Interaction | None = None
+        self._nac_q_direction: NDArray[np.double] | None = None
         self._band_indices: Sequence[NDArray[np.int64]]
         self._band_indices_flatten: NDArray[np.int64]
         self._set_band_indices()
@@ -1134,9 +1135,9 @@ class Phono3py:
         grid points are those of :attr:`grid`. ``None`` before
         :meth:`init_phph_interaction`.
 
-        The arrays are those used in the calculations, not copies. The values at
-        Gamma are replaced when a later calculation needs the phonons at Gamma
-        with or without NAC along ``nac_q_direction``.
+        The arrays are those used in the calculations, not copies. The phonons at
+        Gamma are those without NAC, also when ``nac_q_direction`` is given to
+        :meth:`init_phph_interaction`.
 
         """
         if self._interaction is None:
@@ -1288,7 +1289,11 @@ class Phono3py:
             average_degenerate_weights=average_degenerate_weights,
             lang=self._lang,
         )
-        self._interaction.nac_q_direction = nac_q_direction
+        self._nac_q_direction = (
+            np.array(nac_q_direction, dtype="double")
+            if nac_q_direction is not None
+            else None
+        )
         self._init_dynamical_matrix()
 
     def set_phonon_data(
@@ -1303,6 +1308,9 @@ class Phono3py:
         example, this information store in a file is read and passed to
         Phono3py instance by using this method. The grid_address is used
         for the consistency check.
+
+        The phonons at Gamma are recalculated here without NAC, because the
+        given ones may have been calculated with NAC along a q-direction.
 
         Parameters
         ----------
@@ -2222,6 +2230,7 @@ class Phono3py:
             output_filename=output_filename,
             log_level=self._log_level,
             lang=self._lang,
+            nac_q_direction=self._nac_q_direction,
         )
         if keep_gamma_detail:
             self._ise_params = ImagSelfEnergyValues(
@@ -2364,6 +2373,7 @@ class Phono3py:
             output_filename=output_filename,
             log_level=self._log_level,
             lang=self._lang,
+            nac_q_direction=self._nac_q_direction,
         )
 
         if write_txt:
@@ -2462,6 +2472,7 @@ class Phono3py:
             write_hdf5=write_hdf5,
             output_filename=output_filename,
             log_level=self._log_level,
+            nac_q_direction=self._nac_q_direction,
         )
 
     def run_thermal_conductivity(

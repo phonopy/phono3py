@@ -170,21 +170,40 @@ eigenvectors = phonons.eigenvectors
 grid_address = ph3.grid.addresses
 ```
 
-## Deprecated API: `run_phonon_solver_at_gamma`
+## Removed API: `nac_q_direction` of `Interaction` and `JointDos`
 
-`run_phonon_solver_at_gamma(is_nac)` of `Interaction` and `JointDos` is deprecated
-and will be removed in v5.0. Use `select_gamma_phonons(nac_q_direction)`. It
-receives the q-direction for NAC at Gamma, or `None` for no NAC.
+The `nac_q_direction` attribute and the `run_phonon_solver_at_gamma` method of
+`Interaction` and `JointDos` were removed in phono3py v4.15, and using them raises
+an error. The `nac_q_direction` parameter of `JointDos` was also removed, and the
+parameters after `nac_params` are keyword-only.
+
+Use `Interaction.get_interaction_at_gamma` and `JointDos.get_joint_dos_at_gamma`.
+They return an instance for the calculation at Gamma with NAC along the
+q-direction. The original instance is not changed.
 
 ```python
-# v4.x
-interaction.run_phonon_solver_at_gamma()
-interaction.run_phonon_solver_at_gamma(is_nac=True)
+# Before v4.15
+interaction.nac_q_direction = [1, 0, 0]
+interaction.set_grid_point(gp_Gamma)
+interaction.run()
 
-# v5.0
-interaction.select_gamma_phonons(None)
-interaction.select_gamma_phonons(interaction.nac_q_direction)
+# v4.15 and later
+interaction_at_gamma = interaction.get_interaction_at_gamma([1, 0, 0])
+interaction_at_gamma.set_grid_point(gp_Gamma)
+interaction_at_gamma.run()
 ```
+
+The `nac_q_direction` parameters of `Phono3py.init_phph_interaction` and
+`Phono3pyJointDos` are not changed. The calculations run from `Phono3py` use the
+q-direction at Gamma. However, `Phono3py.phph_interaction` itself does not use
+it: a direct call of `Phono3py.phph_interaction.set_grid_point` for Gamma, which
+used it before v4.15, now gives the calculation without NAC at Gamma. After a
+calculation at Gamma with a q-direction, `Phono3py.phph_interaction` does not hold
+the triplets and the interaction strength of that calculation. In both cases, use
+`get_interaction_at_gamma`.
+
+`Phono3py.phonons` and `Isotope.phonons` always return the phonons without NAC at
+Gamma.
 
 ## Deprecated API: phonon solver with rotated eigenvectors
 

@@ -886,6 +886,7 @@ def get_imag_self_energy(
     output_filename: str | None = None,
     log_level: int = 0,
     lang: Literal["C", "Python", "Rust"] = "Rust",
+    nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
 ) -> tuple[NDArray[np.double] | None, NDArray[np.double], list[NDArray[np.double]]]:
     """Imaginary-part of self-energy at frequency points.
 
@@ -939,6 +940,10 @@ def get_imag_self_energy(
         With True, detailed gammas are returned. Default is False.
     log_level: int
         Log level. Default is 0.
+    nac_q_direction : array_like, optional
+        q-direction in reduced coordinates for NAC at Gamma. It is used only
+        for Gamma in grid_points. Default is None, which means no NAC at Gamma.
+        shape=(3,)
 
     Returns
     -------
@@ -979,11 +984,8 @@ def get_imag_self_energy(
             print("Running harmonic phonon calculations...")
         interaction.run_phonon_solver()
 
-    # Set phonon at Gamma without NAC for finding max_phonon_freq.
-    interaction.select_gamma_phonons(None)
     assert interaction.phonons is not None
     max_phonon_freq = float(np.amax(interaction.phonons.frequencies))  # type: ignore[arg-type]
-    interaction.select_gamma_phonons(interaction.nac_q_direction)
 
     num_band0 = len(interaction.band_indices)
 
@@ -1018,17 +1020,20 @@ def get_imag_self_energy(
 
     detailed_gamma: list[NDArray[np.double]] = []
 
-    ise = ImagSelfEnergy(
-        interaction,
-        with_detail=(write_gamma_detail or return_gamma_detail),
-        lang=lang,
-    )
     for i, gp in enumerate(grid_points):
+        pp = interaction
+        if nac_q_direction is not None and gp == interaction.bz_grid.gp_Gamma:
+            pp = interaction.get_interaction_at_gamma(nac_q_direction)
+        ise = ImagSelfEnergy(
+            pp,
+            with_detail=(write_gamma_detail or return_gamma_detail),
+            lang=lang,
+        )
         ise.set_grid_point(gp)
 
         if log_level:
             bz_grid = interaction.bz_grid
-            weights = interaction.get_triplets_at_q()[1]
+            weights = pp.get_triplets_at_q()[1]
             assert weights is not None
             if len(grid_points) > 1:
                 print(
@@ -1044,7 +1049,8 @@ def get_imag_self_energy(
             print("Number of ir-triplets: %d / %d" % (len(weights), weights.sum()))
 
         ise.run_interaction()
-        frequencies = interaction.phonons.frequencies[gp]  # type: ignore[index]
+        assert pp.phonons is not None
+        frequencies = pp.phonons.frequencies[gp]
 
         if log_level:
             qpoint = np.dot(bz_grid.QDinv, bz_grid.addresses[gp])
@@ -1064,7 +1070,7 @@ def get_imag_self_energy(
             _num_frequency_points,
             scattering_event_class,
             num_points_in_batch,
-            interaction,
+            pp,
             ise,
             write_gamma_detail,
             return_gamma_detail,

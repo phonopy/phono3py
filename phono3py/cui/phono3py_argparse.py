@@ -846,6 +846,7 @@ class Phono3pyMockArgs:
     is_lbte: bool | None = None
     mesh_numbers: Sequence[str] | None = None
     mlp_params: str | None = None
+    nac_q_direction: Sequence[str] | None = None
     phonon_supercell_dimension: Sequence[str] | None = None
     rd_number_estimation_factor: float | None = None
     read_elph: bool | None = None

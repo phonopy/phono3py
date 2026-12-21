@@ -5,6 +5,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import h5py
 import numpy as np
 import pytest
 from phonopy.harmonic.force_constants import get_drift_force_constants
@@ -13,7 +14,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import isclose
 
 import phono3py
-from phono3py import Phono3py
+from phono3py import Phono3py, Phono3pyJointDos
 from phono3py.conductivity.calculators import RTACalculator
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.phonon.grid_phonons import Phonons
@@ -574,6 +575,134 @@ def test_phonon_methods_deprecated(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
     for method in (ph3.run_phonon_solver, ph3.get_phonon_data):
         with pytest.warns(DeprecationWarning), pytest.raises(RuntimeError):
             method()
+
+
+def _get_gammas_nacl(ph3: Phono3py, grid_point: int) -> np.ndarray:
+    ph3.sigmas = [0.1]
+    gammas = ph3.run_imag_self_energy(
+        [grid_point], [300], frequency_points=[1, 3, 5, 7]
+    ).gammas.copy()
+    ph3.sigmas = None
+    return gammas
+
+
+def test_nac_q_direction_after_thermal_conductivity(nacl_pbe: Phono3py):
+    """nac_q_direction is used at Gamma also after a kappa calculation.
+
+    The kappa calculation itself does not use nac_q_direction. The frequencies
+    and heat capacities are compared, because the modes at Gamma do not
+    contribute to kappa.
+
+    """
+    nacl_pbe.mesh_numbers = [4, 4, 4]
+    gammas = []
+    results = []
+    for nac_q_direction in (None, [1, 0, 0]):
+        nacl_pbe.init_phph_interaction(nac_q_direction=nac_q_direction)
+        gammas.append(_get_gammas_nacl(nacl_pbe, 0))
+        nacl_pbe.run_thermal_conductivity(temperatures=[300])
+        tc = nacl_pbe.thermal_conductivity
+        results.append(
+            [tc.kappa.copy(), tc.frequencies.copy(), tc.mode_heat_capacities.copy()]
+        )
+        np.testing.assert_allclose(
+            _get_gammas_nacl(nacl_pbe, 0), gammas[-1], rtol=1e-6, atol=1e-8
+        )
+    assert abs(gammas[0] - gammas[1]).max() > 1e-2
+    for value_ref, value in zip(*results, strict=True):
+        np.testing.assert_allclose(value, value_ref, rtol=1e-6, atol=1e-6)
+
+
+@pytest.mark.parametrize("nac_q_direction", [None, [1, 0, 0]])
+def test_set_phonon_data_with_nac_at_gamma(
+    nacl_pbe: Phono3py, nac_q_direction: list[int] | None
+):
+    """Given phonons with NAC at Gamma do not change the self-energies.
+
+    Files written by --write-phonon with --q-direction before v4.15 have the
+    phonons with NAC at Gamma.
+
+    """
+    nacl_pbe.mesh_numbers = [4, 4, 4]
+    nacl_pbe.init_phph_interaction(nac_q_direction=nac_q_direction)
+    gammas_ref = [_get_gammas_nacl(nacl_pbe, gp) for gp in (0, 1)]
+
+    assert nacl_pbe.phonons is not None
+    assert nacl_pbe.grid is not None
+    assert nacl_pbe.phph_interaction is not None
+    phonons_with_nac = nacl_pbe.phph_interaction.get_interaction_at_gamma(
+        [1, 0, 0]
+    ).phonons
+    assert phonons_with_nac is not None
+    np.testing.assert_allclose(
+        phonons_with_nac.frequencies[0, 5], 7.41183870, atol=1e-6
+    )
+    frequencies = nacl_pbe.phonons.frequencies.copy()
+    eigenvectors = nacl_pbe.phonons.eigenvectors.copy()
+    frequencies[0] = phonons_with_nac.frequencies[0]
+    eigenvectors[0] = phonons_with_nac.eigenvectors[0]
+    phonon_data = (frequencies, eigenvectors, nacl_pbe.grid.addresses)
+
+    nacl_pbe.init_phph_interaction(nac_q_direction=nac_q_direction)
+    nacl_pbe.set_phonon_data(*phonon_data)
+    for gp, gammas in zip((0, 1), gammas_ref, strict=True):
+        np.testing.assert_allclose(
+            _get_gammas_nacl(nacl_pbe, gp), gammas, rtol=1e-6, atol=1e-8
+        )
+
+
+@pytest.mark.parametrize(
+    "method", ["run_imag_self_energy", "run_real_self_energy", "run_spectral_function"]
+)
+def test_calculation_at_gamma_with_nac_q_direction(
+    nacl_pbe: Phono3py, method: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """nac_q_direction changes the result, but not Phono3py.phonons."""
+    monkeypatch.chdir(tmp_path)
+    nacl_pbe.mesh_numbers = [4, 4, 4]
+    args = ([0], [300])
+    results = []
+    for nac_q_direction in (None, [1, 0, 0]):
+        nacl_pbe.init_phph_interaction(nac_q_direction=nac_q_direction)
+        assert nacl_pbe.phonons is not None
+        freqs_ref = nacl_pbe.phonons.frequencies.copy()
+        np.testing.assert_allclose(freqs_ref[0, 3:], 4.59488262, atol=1e-6)
+        if method == "run_imag_self_energy":
+            result = nacl_pbe.run_imag_self_energy(*args, num_frequency_points=5).gammas
+        elif method == "run_real_self_energy":
+            result = nacl_pbe.run_real_self_energy(*args, num_frequency_points=5)[1]
+        else:
+            nacl_pbe.run_spectral_function(
+                *args, num_frequency_points=5, write_txt=True, write_hdf5=True
+            )
+            (filename,) = tmp_path.glob("*.hdf5")
+            with h5py.File(filename) as f:
+                result = f["spectral_function"][:]
+        results.append(result.copy())
+        np.testing.assert_array_equal(nacl_pbe.phonons.frequencies, freqs_ref)
+    assert abs(results[1] - results[0]).max() > 1e-2 * abs(results[0]).max()
+
+
+def test_joint_dos_nac_q_direction(nacl_pbe: Phono3py):
+    """nac_q_direction changes the JDOS at Gamma only."""
+    joint_dos = {}
+    for nac_q_direction in (None, [1, 0, 0]):
+        jdos = Phono3pyJointDos(
+            nacl_pbe.phonon_supercell,
+            nacl_pbe.phonon_primitive,
+            nacl_pbe.fc2,
+            mesh=[5, 5, 5],
+            nac_params=nacl_pbe.nac_params,
+            nac_q_direction=nac_q_direction,
+            sigmas=[0.1],
+            num_frequency_points=21,
+        )
+        for gp in (0, 1):
+            jdos.run([gp])
+            assert jdos.joint_dos is not None
+            joint_dos[nac_q_direction is None, gp] = jdos.joint_dos.copy()
+    assert abs(joint_dos[True, 0] - joint_dos[False, 0]).max() > 1e-2
+    np.testing.assert_allclose(joint_dos[True, 1], joint_dos[False, 1], atol=1e-8)
 
 
 def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):

@@ -436,56 +436,32 @@ def test_jdos_nac_direction_phonon_NaCl(nacl_pbe: Phono3py):
         [7, 7, 7],
         nac_params=nacl_pbe.nac_params,
     )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    frequencies = jdos.phonons.frequencies
+    jdos_gamma = jdos.get_joint_dos_at_gamma([1, 0, 0])
+    jdos_gamma.set_grid_point(0)
+    np.testing.assert_allclose(jdos.phonons.frequencies[0, 5], 4.59488262, atol=1e-6)
+    frequencies = jdos_gamma.phonons.frequencies
     np.testing.assert_allclose(
         frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 7.41183870], rtol=0, atol=1e-6
     )
 
 
-def test_jdos_nac_direction_phonon_NaCl_second_without_nac(nacl_pbe: Phono3py):
-    """Test JDOS of NaCl with nac_q_direction.
-
-    After Gamma, setting a non-Gamma grid point puts the phonons at Gamma
-    without NAC back, although nac_q_direction is still set.
-
-    """
-    jdos = _get_jdos(
-        nacl_pbe,
-        [7, 7, 7],
-        nac_params=nacl_pbe.nac_params,
-    )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    jdos.set_grid_point(1)
-    frequencies = jdos.phonons.frequencies
-    np.testing.assert_allclose(
-        frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 4.59488262], rtol=0, atol=1e-6
-    )
+def test_joint_dos_at_gamma_rejects_other_grid_points(nacl_pbe: Phono3py):
+    """Only Gamma can be set in the instance for Gamma."""
+    jdos = _get_jdos(nacl_pbe, [5, 5, 5], nac_params=nacl_pbe.nac_params)
+    with pytest.raises(RuntimeError, match="only Gamma"):
+        jdos.get_joint_dos_at_gamma([1, 0, 0]).set_grid_point(1)
 
 
-def test_jdos_nac_direction_phonon_NaCl_second_no_error(nacl_pbe: Phono3py):
-    """Test JDOS of NaCl with nac_q_direction.
-
-    Second setting non-gamma grid point should not raise exception because
-    nac_q_direction = None is set, but the phonons at Gamma is updated to those without
-    NAC.
-
-    """
-    jdos = _get_jdos(
-        nacl_pbe,
-        [7, 7, 7],
-        nac_params=nacl_pbe.nac_params,
-    )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    jdos.nac_q_direction = None
-    jdos.set_grid_point(1)
-    frequencies = jdos.phonons.frequencies
-    np.testing.assert_allclose(
-        frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 4.59488262], rtol=0, atol=1e-6
-    )
+# REMOVE-AT-V5
+def test_jdos_removed_nac_q_direction(nacl_pbe: Phono3py):
+    """The removed attribute and method raise an error naming the replacement."""
+    jdos = _get_jdos(nacl_pbe, [4, 4, 4], nac_params=nacl_pbe.nac_params)
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        jdos.nac_q_direction = [1, 0, 0]
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        _ = jdos.nac_q_direction
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        jdos.run_phonon_solver_at_gamma(is_nac=True)
 
 
 def test_jdos_nac_NaCl_300K_C(nacl_pbe: Phono3py):
@@ -589,29 +565,3 @@ def test_jdos_run_phonon_solver_grid_points_deprecated(si_pbesol: Phono3py):
     with pytest.warns(DeprecationWarning, match="get_phonons"):
         _, _, phonon_done = jdos.get_phonons()
     assert (phonon_done == 1).all()
-
-
-# REMOVE-AT-V5
-def test_jdos_run_phonon_solver_at_gamma_deprecated(nacl_pbe: Phono3py):
-    """The deprecated method uses nac_q_direction when is_nac is True."""
-    jdos = JointDos(
-        nacl_pbe.phonon_primitive,
-        nacl_pbe.phonon_supercell,
-        BZGrid(
-            [7, 7, 7],
-            lattice=nacl_pbe.phonon_primitive.cell,
-            symmetry_dataset=nacl_pbe.primitive_symmetry.dataset,
-            store_dense_gp_map=True,
-        ),
-        nacl_pbe.fc2,
-        nac_params=nacl_pbe.nac_params,
-        nac_q_direction=[1, 0, 0],
-    )
-    assert jdos.phonons is not None
-    gp_Gamma = jdos.bz_grid.gp_Gamma
-    for is_nac, highest_freq in ((True, 7.41183870), (False, 4.59488262)):
-        with pytest.warns(DeprecationWarning, match="select_gamma_phonons"):
-            jdos.run_phonon_solver_at_gamma(is_nac=is_nac)
-        np.testing.assert_allclose(
-            jdos.phonons.frequencies[gp_Gamma, 5], highest_freq, rtol=0, atol=1e-6
-        )
