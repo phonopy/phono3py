@@ -3159,24 +3159,7 @@ class Phono3py:
             self._phonon_primitive,
             nac_params=self._nac_params,
         )
-        freqs, _, _ = self.get_phonon_data()
-        gp_Gamma = self._interaction.bz_grid.gp_Gamma
-        cutoff_frequency = self._interaction.cutoff_frequency
-        assert freqs is not None
-        if (
-            not self._interaction.exclude_gamma_acoustic
-            and np.sum(freqs[gp_Gamma] < cutoff_frequency) < 3
-        ):
-            for i, f in enumerate(freqs[gp_Gamma, :3]):
-                if not (f < cutoff_frequency):
-                    freqs[gp_Gamma, i] = 0
-                    print("=" * 26 + " Warning " + "=" * 26)
-                    print(
-                        " Phonon frequency of band index %d at Gamma "
-                        "is calculated to be %f." % (i + 1, f)
-                    )
-                    print(" But this frequency is forced to be zero.")
-                    print("=" * 61)
+        self._interaction.warn_gamma_acoustic_above_cutoff()
 
     def _get_forces_energies(
         self, target: Literal["forces", "supercell_energies"]

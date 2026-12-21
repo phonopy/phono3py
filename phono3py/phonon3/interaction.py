@@ -737,8 +737,9 @@ class Interaction:
     ) -> None:
         """Prepare for phonon calculation on grid.
 
-        solve_dynamical_matrices : bool
-           When False, phonon calculation will be postponed.
+        Phonons at Gamma without NAC are solved here, and a copy of them is
+        stored (see ``_store_phonon_at_gamma``). Phonons at the other grid
+        points are solved later.
 
         """
         self._nac_params = nac_params
@@ -753,6 +754,7 @@ class Interaction:
             lang=_dm_lang,
         )
         self._allocate_phonon()
+        self._store_phonon_at_gamma()
 
     def set_phonon_data(
         self,
@@ -797,12 +799,39 @@ class Interaction:
             if solve_by_rotation:
                 self.run_phonon_solver_with_eigvec_rotation()
             else:
-                self._run_phonon_solver_c(
+                self._run_phonon_solver_on_grid(
                     np.arange(len(self._bz_grid.addresses), dtype="int64")
                 )
             self._phonon_all_done = True
         else:
-            self._run_phonon_solver_c(np.asarray(grid_points, dtype="int64"))
+            self._run_phonon_solver_on_grid(np.asarray(grid_points, dtype="int64"))
+
+    def warn_gamma_acoustic_above_cutoff(self) -> None:
+        """Warn about acoustic modes at Gamma not below the cutoff frequency.
+
+        The three lowest modes at Gamma without NAC are expected to be below
+        the cutoff frequency. Modes at or above the cutoff frequency are
+        included in the calculation. Nothing is printed when the acoustic modes
+        at Gamma are excluded.
+
+        """
+        lines = []
+        if not self._exclude_gamma_acoustic and self._frequencies_at_gamma is not None:
+            lines = [
+                f"   band {i + 1}: {freq:.6g}"
+                for i, freq in enumerate(self._frequencies_at_gamma[:3])
+                if not (freq < self._cutoff_frequency)
+            ]
+        if lines:
+            print("=" * 27 + " Warning " + "=" * 27)
+            print(" Acoustic modes at Gamma with frequencies at or above the")
+            print(" cutoff frequency are included in the calculation.")
+            print(f"   cutoff frequency: {self._cutoff_frequency:.6g}")
+            print("\n".join(lines))
+            print(" To exclude the three acoustic modes at Gamma, use")
+            print(" --exclude-gamma-acoustic on the command line, or")
+            print(" init_phph_interaction(exclude_gamma_acoustic=True) in Python.")
+            print("=" * 63)
 
     def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
         """Run phonon solver at Gamma point.
@@ -1104,7 +1133,7 @@ class Interaction:
         self._interaction_strength *= self._unit_conversion
         self._g_zero = g_zero
 
-    def _run_phonon_solver_c(self, grid_points: NDArray[np.int64]) -> None:
+    def _run_phonon_solver_on_grid(self, grid_points: NDArray[np.int64]) -> None:
         assert self._dm is not None
         assert self._phonons is not None
         # "Python" falls back to the C phonon solver; there is no pure-Python
@@ -1197,17 +1226,33 @@ class Interaction:
             )
 
     def _allocate_phonon(self) -> None:
-        """Allocate phonon arrays.
-
-        Phonons at Gamma point without NAC are stored in `self._frequencies_at_gamma`
-        and `self._eigenvectors_at_gamma`.
-
-        """
+        """Allocate phonon arrays."""
         num_band = len(self._primitive) * 3
         num_grid = len(self._bz_grid.addresses)
         self._phonons = PhononData.allocate(num_grid, num_band)
         self._phonon_all_done = False
+
+    def _store_phonon_at_gamma(self) -> None:
+        """Solve phonons at Gamma without NAC and store a copy of them.
+
+        The copy is stored in ``self._frequencies_at_gamma`` and
+        ``self._eigenvectors_at_gamma``. ``run_phonon_solver_at_gamma`` writes
+        the copy back after phonons at Gamma are solved with NAC.
+        ``warn_gamma_acoustic_above_cutoff`` checks the frequencies of the copy.
+
+        The copy is cleared first, because ``run_phonon_solver_at_gamma`` would
+        otherwise write back a copy made with a previous dynamical matrix
+        instead of solving.
+
+        Gamma is marked as not solved at the end. Therefore,
+        ``run_phonon_solver`` solves Gamma again with the ``nac_q_direction``
+        set at that time.
+
+        """
+        assert self._phonons is not None
         gp_Gamma = self._bz_grid.gp_Gamma
+        self._frequencies_at_gamma = None
+        self._eigenvectors_at_gamma = None
         self.run_phonon_solver_at_gamma()
         self._frequencies_at_gamma = self._phonons.frequencies[gp_Gamma].copy()
         self._eigenvectors_at_gamma = self._phonons.eigenvectors[gp_Gamma].copy()
