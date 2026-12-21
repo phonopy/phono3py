@@ -649,10 +649,9 @@ class Interaction:
             # Special treatment of symmetry is applied when q_direction is used
             # at Gamma point = (0 0 0).
             if is_gamma and self._nac_q_direction is not None:
+                dq = self._nac_q_direction / np.linalg.norm(self._nac_q_direction)
                 rotations = []
                 for i, r in enumerate(self._bz_grid.reciprocal_operations):
-                    dq = self._nac_q_direction
-                    dq /= np.linalg.norm(dq)
                     diff = np.dot(r, dq) - dq
                     if (abs(diff) < 1e-5).all():
                         rotations.append(self._bz_grid.rotations[i])

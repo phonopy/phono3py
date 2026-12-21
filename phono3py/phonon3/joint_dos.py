@@ -289,7 +289,7 @@ class JointDos:
         self._joint_dos = None
 
         assert self._grid_phonons is not None
-        is_gamma = bool((self._bz_grid.addresses[grid_point] == 0).all())
+        is_gamma = grid_point == self._bz_grid.gp_Gamma
         self._grid_phonons.select_gamma_phonons(
             self._nac_q_direction if is_gamma else None
         )

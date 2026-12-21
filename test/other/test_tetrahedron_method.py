@@ -11,6 +11,7 @@ from phono3py import Phono3py
 from phono3py.other.isotope import get_unique_grid_points
 
 
+# REMOVE-AT-V5
 def test_get_unique_grid_points(si_pbesol_111: Phono3py):
     """Test get_unique_grid_points returns unique tetrahedron-vertex grid points.
 
@@ -189,6 +190,7 @@ def test_get_integration_weights(si_pbesol_111: Phono3py):
     np.testing.assert_allclose(iw_j[0], ref_iw_j, rtol=0, atol=1e-7)
 
 
+# REMOVE-AT-V5
 def test_get_unique_grid_points_rust_vs_c(si_pbesol_111: Phono3py):
     """Compare lang='Rust' and C paths of get_unique_grid_points.
 

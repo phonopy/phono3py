@@ -87,7 +87,7 @@ def _prepare_isotope_phonons(
     if isotope_solver is None:
         return
     assert pp.phonons is not None
-    isotope_solver.isotope.set_phonons(pp.phonons, dm=pp.dynamical_matrix)
+    isotope_solver.isotope.set_phonons(pp.phonons)
 
 
 def _show_log_header(
