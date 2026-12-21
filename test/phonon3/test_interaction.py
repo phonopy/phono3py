@@ -367,3 +367,36 @@ def _show(itr: Interaction):
         print("%e, " % v, end="")
         if (i + 1) % 5 == 0:
             print("")
+
+
+def test_init_dynamical_matrix_twice(si_pbesol: Phono3py):
+    """A second init_dynamical_matrix replaces the copy of phonons at Gamma.
+
+    Scaling fc2 by 4 doubles the frequencies. The copy of the phonons at Gamma
+    without NAC, written back by run_phonon_solver_at_gamma, must be made with
+    the new fc2.
+
+    """
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    assert si_pbesol.grid is not None
+    assert si_pbesol.fc2 is not None
+    itr = Interaction(
+        si_pbesol.primitive,
+        si_pbesol.grid,
+        si_pbesol.primitive_symmetry,
+        fc3=si_pbesol.fc3,
+        cutoff_frequency=1e-4,
+    )
+    gp_Gamma = itr.bz_grid.gp_Gamma
+    itr.init_dynamical_matrix(
+        si_pbesol.fc2, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+    )
+    assert itr.phonons is not None
+    freqs_first = itr.phonons.frequencies[gp_Gamma].copy()
+    itr.init_dynamical_matrix(
+        si_pbesol.fc2 * 4, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+    )
+    itr.run_phonon_solver_at_gamma()
+    np.testing.assert_allclose(
+        itr.phonons.frequencies[gp_Gamma, 3:], 2 * freqs_first[3:], rtol=1e-10
+    )
