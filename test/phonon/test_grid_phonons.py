@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 import numpy as np
+import pytest
 from phonopy.harmonic.dynamical_matrix import get_dynamical_matrix
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_physical_units
 
 from phono3py import Phono3py
+from phono3py._lang import have_c_ext
 from phono3py.phonon.grid_phonons import GridPhonons
 
 nacl_gamma_without_nac = [0, 0, 0, 4.59488262, 4.59488262, 4.59488262]
@@ -18,6 +22,7 @@ def _get_grid_phonons(
     ph3: Phono3py,
     mesh: list[int],
     exclude_gamma_acoustic: bool = False,
+    lang: Literal["C", "Rust"] = "Rust",
 ) -> GridPhonons:
     assert ph3.fc2 is not None
     dm = get_dynamical_matrix(
@@ -37,6 +42,7 @@ def _get_grid_phonons(
         bz_grid,
         frequency_factor_to_THz=get_physical_units().DefaultToTHz,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
+        lang=lang,
     )
 
 
@@ -97,6 +103,37 @@ def test_solve_gamma_directions(nacl_pbe: Phono3py):
             abs(lo_mode_first_atom @ q_cart),
             np.linalg.norm(lo_mode_first_atom),
             rtol=1e-6,
+        )
+
+
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param(
+            "C",
+            marks=pytest.mark.skipif(
+                not have_c_ext(), reason="C extension is not available"
+            ),
+        ),
+        "Rust",
+    ],
+)
+def test_solve_gamma_lang(nacl_pbe: Phono3py, lang: Literal["C", "Rust"]):
+    """The single grid point is solved by each of the solvers."""
+    gph = _get_grid_phonons(nacl_pbe, [7, 7, 7], lang=lang)
+    for nac_q_direction, freqs_ref, ids_ref in (
+        (None, nacl_gamma_without_nac, [0, 0, 0, 3, 3, 3]),
+        ([1, 0, 0], nacl_gamma_with_nac, [0, 0, 0, 3, 3, 5]),
+    ):
+        gamma_phonons = gph.solve_gamma(nac_q_direction)
+        np.testing.assert_allclose(
+            gamma_phonons.frequencies, freqs_ref, rtol=0, atol=1e-6
+        )
+        np.testing.assert_array_equal(gamma_phonons.degenerate_ids, ids_ref)
+        np.testing.assert_allclose(
+            gamma_phonons.eigenvectors.conj().T @ gamma_phonons.eigenvectors,
+            np.eye(6),
+            atol=1e-10,
         )
 
 

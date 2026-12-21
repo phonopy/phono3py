@@ -1,9 +1,12 @@
 """Test for real_self_energy.py."""
 
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from phono3py import Phono3py
-from phono3py.phonon3.real_self_energy import ImagToReal
+from phono3py.phonon3.real_self_energy import ImagToReal, RealSelfEnergy
 
 
 def test_real_self_energy_with_band_indices(si_pbesol: Phono3py):
@@ -233,6 +236,25 @@ def test_real_self_energy_nacl_nac_npoints(nacl_pbe: Phono3py):
 
     np.testing.assert_allclose(ref_freq_points_nacl_nac, fps.ravel(), rtol=0, atol=1e-5)
     np.testing.assert_allclose(ref_delta_nacl_nac, delta[0, 0, 0], rtol=0, atol=1e-2)
+
+
+def test_real_self_energy_write_txt_default_epsilon(
+    si_pbesol: Phono3py, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """The default epsilon is used in the file name when epsilons is not given."""
+    monkeypatch.chdir(tmp_path)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    fps, delta = si_pbesol.run_real_self_energy(
+        [1], [300], num_frequency_points=5, write_txt=True
+    )
+    (filename,) = tmp_path.glob("deltas-*.dat")
+    assert f"-e{RealSelfEnergy.default_epsilon}-" in filename.name
+    np.testing.assert_allclose(
+        np.loadtxt(filename),
+        np.transpose([fps, delta[0, 0, 0].mean(axis=0)]),
+        atol=1e-7,
+    )
 
 
 def test_ImagToReal():

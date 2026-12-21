@@ -245,7 +245,6 @@ def test_get_sscha_matrices(si_pbesol_111):
     n_snapshots = 2
 
     ph3 = si_pbesol_111
-    assert ph3.dynamical_matrix is not None
     fc2 = _compact_fc_to_full_fc(ph3.primitive, ph3.fc2)
     uu = get_sscha_matrices(ph3.supercell, fc2)
     # _rd = RandomDisplacements(ph3.supercell, ph3.primitive, ph3.fc2)

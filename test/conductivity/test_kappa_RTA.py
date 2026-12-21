@@ -12,7 +12,7 @@ from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
 
 @pytest.mark.parametrize(
     "openmp_per_triplets,is_full_pp,is_compact_fc",
-    itertools.product([False, True], [False, True], [False, True]),
+    list(itertools.product([False, True], [False, True], [False, True])),
 )
 def test_kappa_RTA_si(
     si_pbesol: Phono3py,
@@ -48,7 +48,8 @@ def test_kappa_RTA_si_iso(si_pbesol: Phono3py):
 
 
 @pytest.mark.parametrize(
-    "openmp_per_triplets,is_full_pp", itertools.product([False, True], [False, True])
+    "openmp_per_triplets,is_full_pp",
+    list(itertools.product([False, True], [False, True])),
 )
 def test_kappa_RTA_si_with_sigma(
     si_pbesol: Phono3py, openmp_per_triplets: bool, is_full_pp: bool
