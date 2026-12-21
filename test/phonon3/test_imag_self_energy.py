@@ -1,5 +1,8 @@
 """Test for imag_free_energy.py."""
 
+from pathlib import Path
+
+import h5py
 import numpy as np
 import pytest
 from phonopy.phonon.degeneracy import degenerate_sets
@@ -558,9 +561,6 @@ def test_imag_self_energy_detailed(si_pbesol: Phono3py):
     * contribution from each triplet is returned.
 
     """
-    # detailed + frequency_points uses the C kernel directly; Rust falls
-    # back to C for this combination (see imag_self_energy.py).
-    pytest.importorskip("phono3py._phono3py")
     ref_detailed_gamma = [
         0.00000000,
         0.00653802,
@@ -613,6 +613,77 @@ def test_imag_self_energy_detailed(si_pbesol: Phono3py):
         ise_params.detailed_gammas[0][0, 0].sum(axis=(1, 2, 3, 4)),
         rtol=0,
         atol=1e-2,
+    )
+
+
+@pytest.mark.parametrize("sigma", [None, 0.1])
+@pytest.mark.parametrize("temperature", [0, 300])
+def test_ImagSelfEnergy_detailed_frequency_points(
+    si_pbesol: Phono3py, sigma: float | None, temperature: float
+):
+    """The sum of the detailed values over triplets and bands is the total.
+
+    The total is averaged over degenerate bands, and the detailed values are
+    not. The sum is averaged in the same way before the comparison.
+
+    """
+    si_pbesol.mesh_numbers = [5, 5, 5]
+    si_pbesol.init_phph_interaction()
+    interaction = si_pbesol.phph_interaction
+    assert interaction is not None
+    results = []
+    for with_detail in (False, True):
+        ise = ImagSelfEnergy(interaction, with_detail=with_detail)
+        ise.set_grid_point(1)
+        ise.set_sigma(sigma)
+        ise.frequency_points = np.linspace(0, 30, 7)
+        ise.temperature = temperature
+        ise.run_interaction()
+        ise.run_integration_weights()
+        ise.run()
+        results.append(ise)
+    total = results[0].imag_self_energy
+    assert abs(total).max() > 1e-3
+    np.testing.assert_allclose(results[1].imag_self_energy, total, rtol=1e-10)
+    weights = interaction.get_triplets_at_q()[1]
+    detailed_sum = np.einsum(
+        "t,ftbij->fb", weights, results[1].detailed_imag_self_energy
+    )
+    assert interaction.phonons is not None
+    averaged_sum = average_by_degeneracy(
+        detailed_sum, interaction.band_indices, interaction.phonons.degenerate_ids[1]
+    )
+    np.testing.assert_allclose(averaged_sum, total, rtol=1e-10, atol=1e-14)
+    ise_N, ise_U = results[1].get_imag_self_energy_N_and_U()
+    np.testing.assert_allclose(ise_N + ise_U, total, rtol=1e-10, atol=1e-14)
+
+
+def test_imag_self_energy_gamma_detail_band_index(
+    si_pbesol: Phono3py, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """band_index in the hdf5 file is in the order of the band axis."""
+    monkeypatch.chdir(tmp_path)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    results = {}
+    for name, band_indices in (("all", None), ("sets", [[3], [0, 1]])):
+        with monkeypatch.context() as context:
+            context.setattr(si_pbesol, "band_indices", band_indices)
+            si_pbesol.init_phph_interaction()
+            si_pbesol.run_imag_self_energy(
+                [1],
+                [300],
+                frequency_points=[2, 5, 10],
+                write_gamma_detail=True,
+                output_filename=name,
+            )
+        (filename,) = tmp_path.glob(f"gamma_detail*{name}*.hdf5")
+        with h5py.File(filename) as f:
+            results[name] = (f["band_index"][:], f["gamma_detail"][:])
+    np.testing.assert_array_equal(results["all"][0], np.arange(6))
+    band_index, gamma_detail = results["sets"]
+    np.testing.assert_array_equal(band_index, [3, 0, 1])
+    np.testing.assert_allclose(
+        gamma_detail, results["all"][1][:, :, :, band_index], rtol=1e-6, atol=1e-12
     )
 
 

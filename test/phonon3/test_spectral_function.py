@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import h5py
 import numpy as np
 import pytest
 
@@ -395,3 +396,32 @@ def test_run_spectral_function_messages(
     ]
     assert len(shown) == 2 * write_txt + write_hdf5
     assert sorted(shown) == sorted(path.name for path in tmp_path.iterdir())
+
+
+def test_run_spectral_function_band_index(
+    si_pbesol: Phono3py, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """band_index in the hdf5 file has one dimension for sets of any sizes."""
+    monkeypatch.chdir(tmp_path)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    results = {}
+    for name, band_indices in (("all", None), ("sets", [[3], [0, 1]])):
+        with monkeypatch.context() as context:
+            context.setattr(si_pbesol, "band_indices", band_indices)
+            si_pbesol.init_phph_interaction()
+            si_pbesol.run_spectral_function(
+                [1],
+                [300],
+                frequency_points=np.linspace(0, 15, 6),
+                write_hdf5=True,
+                output_filename=name,
+            )
+        (filename,) = tmp_path.glob(f"*.{name}.hdf5")
+        with h5py.File(filename) as f:
+            results[name] = (f["band_index"][:], f["spectral_function"][:])
+    np.testing.assert_array_equal(results["all"][0], np.arange(6))
+    band_index, spectral_functions = results["sets"]
+    np.testing.assert_array_equal(band_index, [3, 0, 1])
+    np.testing.assert_allclose(
+        spectral_functions, results["all"][1][:, band_index], rtol=1e-6, atol=1e-10
+    )

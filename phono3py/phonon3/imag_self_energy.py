@@ -492,9 +492,7 @@ class ImagSelfEnergy:
                     self._run_c_with_frequency_points_with_g()
             elif self._lang == "Rust":
                 if self._with_detail:
-                    # detailed + frequency_points is not yet implemented
-                    # in the Rust backend; fall back to C.
-                    self._run_c_detailed_with_frequency_points_with_g()
+                    self._run_rust_detailed_with_frequency_points_with_g()
                 else:
                     self._run_rust_with_frequency_points_with_g()
             else:
@@ -756,6 +754,52 @@ class ImagSelfEnergy:
             )
             self._imag_self_energy[i] = ise_at_f
         self._imag_self_energy *= self._unit_conversion
+
+    def _run_rust_detailed_with_frequency_points_with_g(self) -> None:
+        """Compute the detailed imag. self-energy at each frequency point.
+
+        The Rust function takes weights for each band index. At a frequency
+        point, the same weights are given to all the band indices.
+
+        """
+        assert self._pp_strength is not None
+        assert self._temperature is not None
+        assert self._frequency_points is not None
+        assert self._g is not None
+        assert self._detailed_imag_self_energy is not None
+        assert self._ise_N is not None
+        assert self._ise_U is not None
+        assert self._triplets_at_q is not None
+        assert self._weights_at_q is not None
+        assert self._frequencies is not None
+        pp_shape = self._pp_strength.shape
+        if self._g_zero is None:
+            _g_zero = np.zeros(self._g.shape[1:], dtype="byte", order="C")
+        else:
+            _g_zero = self._g_zero
+
+        for i in range(len(self._frequency_points)):
+            run_detailed_imag_self_energy_with_g_rust(
+                self._detailed_imag_self_energy[i],
+                self._ise_N[i],
+                self._ise_U[i],
+                self._pp_strength,
+                self._triplets_at_q,
+                self._weights_at_q,
+                self._pp.bz_grid.addresses,
+                self._frequencies,
+                self._temperature
+                * get_physical_units().KB
+                / get_physical_units().THzToEv,
+                np.broadcast_to(self._g[:, :, [i]], (2,) + pp_shape),
+                np.broadcast_to(_g_zero[:, [i]], pp_shape),
+                self._cutoff_frequency,
+            )
+
+        self._detailed_imag_self_energy *= self._unit_conversion
+        self._ise_N *= self._unit_conversion
+        self._ise_U *= self._unit_conversion
+        self._imag_self_energy = self._ise_N + self._ise_U
 
     def _run_py_with_band_indices_with_g(self) -> None:
         assert self._temperature is not None
@@ -1174,6 +1218,7 @@ def _get_imag_self_energy_at_gp(
                 sigma=sigma,
                 frequency_points=frequency_points,
                 filename=output_filename,
+                band_indices=interaction.band_indices,
             )
 
             if log_level:
