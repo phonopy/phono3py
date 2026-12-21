@@ -420,7 +420,13 @@ def run_phonon_solver_py(
     exclude_gamma_acoustic: bool = False,
     degenerate_ids: NDArray[np.int64] | None = None,
 ) -> None:
-    """Build and solve dynamical matrices on grid in python."""
+    """Build and solve the dynamical matrix at a grid point in Python.
+
+    This is the reference implementation of run_phonon_solver_rust, and it is
+    not used in the calculations. NAC along a q-direction at Gamma is not
+    supported.
+
+    """
     if frequency_conversion_factor is None:
         _frequency_conversion_factor = get_physical_units().DefaultToTHz
     else:

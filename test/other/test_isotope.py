@@ -9,6 +9,7 @@ from phono3py import Phono3pyIsotope
 from phono3py.other import isotope as isotope_module
 from phono3py.other.isotope import Isotope, get_mass_variances
 from phono3py.phonon.grid_phonons import Phonons
+from phono3py.phonon.solver import PhononData
 
 si_pbesol_iso = [
     [
@@ -294,7 +295,7 @@ def test_Isotope_python_matches_rust(
     for grid_point in (1, 10):
         isotopes["Rust"].set_grid_point(grid_point)
         isotopes["Rust"].run()
-        isotopes["Python"].set_phonons(isotopes["Rust"].phonons.copy())
+        isotopes["Python"].set_phonons(_copy_phonons(isotopes["Rust"].phonons))
         isotopes["Python"].set_grid_point(grid_point)
         isotopes["Python"].run()
         np.testing.assert_allclose(
@@ -302,15 +303,20 @@ def test_Isotope_python_matches_rust(
         )
 
 
+def _copy_phonons(phonons):
+    return Phonons(
+        frequencies=phonons.frequencies.copy(),
+        eigenvectors=phonons.eigenvectors.copy(),
+        degenerate_ids=phonons.degenerate_ids.copy(),
+    )
+
+
 def test_Isotope_set_phonons(si_pbesol):
-    """The phonons given as Phonons are used without copying the arrays."""
+    """The given phonons are used without copying and without solving."""
     iso_ref = _run_isotope(si_pbesol, "Rust", False, 10)
     ref = iso_ref.phonons
     iso = Isotope(
         [6, 6, 6], si_pbesol.phonon_primitive, symprec=si_pbesol.symmetry.tolerance
-    )
-    iso.init_dynamical_matrix(
-        si_pbesol.fc2, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
     )
     phonons = Phonons(
         frequencies=ref.frequencies * 2,
@@ -318,11 +324,77 @@ def test_Isotope_set_phonons(si_pbesol):
         degenerate_ids=ref.degenerate_ids.copy(),
     )
     iso.set_phonons(phonons)
-    assert iso.phonons.frequencies is phonons.frequencies
+    assert iso.phonons is phonons
     iso.set_grid_point(10)
     iso.run()
     # The scattering rate is omega^2 times the DOS, which is halved.
     np.testing.assert_allclose(iso.gamma, iso_ref.gamma * 2, rtol=1e-8, atol=1e-14)
+
+
+def test_Isotope_set_phonons_exclude_gamma_acoustic(si_pbesol):
+    """The acoustic modes at Gamma are set to zero, not in the given arrays."""
+    phonons = _copy_phonons(_run_isotope(si_pbesol, "Rust", False, 10).phonons)
+    iso = Isotope(
+        [6, 6, 6],
+        si_pbesol.phonon_primitive,
+        symprec=si_pbesol.symmetry.tolerance,
+        exclude_gamma_acoustic=True,
+    )
+    gp_Gamma = iso.bz_grid.gp_Gamma
+    phonons.frequencies[gp_Gamma, :3] = [0.1, 0.2, 0.3]
+    phonons.degenerate_ids[gp_Gamma, :3] = [0, 1, 2]
+    iso.set_phonons(phonons)
+    np.testing.assert_array_equal(iso.phonons.frequencies[gp_Gamma, :3], 0)
+    np.testing.assert_array_equal(iso.phonons.degenerate_ids[gp_Gamma, :3], 0)
+    assert iso.phonons.eigenvectors is phonons.eigenvectors
+    np.testing.assert_array_equal(phonons.frequencies[gp_Gamma, :3], [0.1, 0.2, 0.3])
+    np.testing.assert_array_equal(phonons.degenerate_ids[gp_Gamma, :3], [0, 1, 2])
+
+
+def test_Isotope_without_phonons(si_pbesol):
+    """RuntimeError is raised when phonons can not be obtained."""
+    iso = Isotope(
+        [6, 6, 6], si_pbesol.phonon_primitive, symprec=si_pbesol.symmetry.tolerance
+    )
+    assert iso.phonons is None
+    iso.set_grid_point(10)
+    with pytest.raises(RuntimeError, match="init_dynamical_matrix"):
+        iso.run()
+
+
+def test_Isotope_init_dynamical_matrix_twice(si_pbesol):
+    """Phonons are solved again. Scaling fc2 by 4 doubles the frequencies."""
+    iso = _run_isotope(si_pbesol, "Rust", False, 10)
+    freqs = iso.phonons.frequencies
+    iso.init_dynamical_matrix(
+        si_pbesol.fc2 * 4, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+    )
+    np.testing.assert_allclose(iso.phonons.frequencies[10], freqs[10] * 2, rtol=1e-10)
+
+
+def test_Isotope_nac_q_direction(nacl_pbe):
+    """NAC along the q-direction is used only when Gamma is the grid point."""
+    iso = Isotope(
+        [7, 7, 7], nacl_pbe.phonon_primitive, symprec=nacl_pbe.symmetry.tolerance
+    )
+    iso.init_dynamical_matrix(
+        nacl_pbe.fc2,
+        nacl_pbe.phonon_supercell,
+        nacl_pbe.phonon_primitive,
+        nac_params=nacl_pbe.nac_params,
+    )
+    iso.set_nac__qdirection([1, 0, 0])
+    gp_Gamma = iso.bz_grid.gp_Gamma
+    for grid_point, highest_freq in (
+        (gp_Gamma, 7.41183870),
+        (1, 4.59488262),
+        (gp_Gamma, 7.41183870),
+    ):
+        iso.set_grid_point(grid_point)
+        iso.run()
+        np.testing.assert_allclose(
+            iso.phonons.frequencies[gp_Gamma, 5], highest_freq, atol=1e-6
+        )
 
 
 # REMOVE-AT-V5
@@ -352,6 +424,21 @@ def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
     np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
     with pytest.raises(TypeError):
         iso_old.set_phonons(frequencies)
+    with pytest.warns(DeprecationWarning, match="dm parameter"):
+        iso_old.set_phonons(iso.phonons, dm=iso.dynamical_matrix)
+
+    phonon_data = PhononData(
+        frequencies=frequencies,
+        eigenvectors=eigenvectors,
+        phonon_done=phonon_done,
+        degenerate_ids=iso.phonons.degenerate_ids,
+    )
+    iso_old.set_phonons(phonon_data)
+    iso_old.run()
+    np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
+    phonon_done[3] = 0
+    with pytest.raises(ValueError, match="all grid points"):
+        iso_old.set_phonons(phonon_data)
 
 
 def _rotate_degenerate_eigenvectors(frequencies, eigenvectors, seed=0):
@@ -394,7 +481,7 @@ def _run_isotope(
         nac_params=ph3.nac_params,
     )
     if phonons is not None:
-        iso.set_phonons(phonons.copy())
+        iso.set_phonons(phonons)
     iso.set_grid_point(grid_point)
     iso.run()
     return iso
@@ -406,10 +493,12 @@ def test_Isotope_average_degenerate_weights(si_pbesol, lang):
     for grid_point in (1, 10, 0):
         iso = _run_isotope(si_pbesol, "Rust", True, grid_point)
         phonons = iso.phonons
-        assert phonons.phonon_done.all()
-        rotated = phonons.copy()
-        rotated.eigenvectors = _rotate_degenerate_eigenvectors(
-            phonons.frequencies, phonons.eigenvectors
+        rotated = Phonons(
+            frequencies=phonons.frequencies,
+            eigenvectors=_rotate_degenerate_eigenvectors(
+                phonons.frequencies, phonons.eigenvectors
+            ),
+            degenerate_ids=phonons.degenerate_ids,
         )
         iso_ave = _run_isotope(si_pbesol, lang, True, grid_point, rotated)
         np.testing.assert_allclose(iso_ave.gamma, iso.gamma, rtol=1e-8, atol=1e-14)

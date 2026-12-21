@@ -124,8 +124,8 @@ return the tuple of frequencies, eigenvectors and `phonon_done`. They emit a
 `DeprecationWarning` and will be removed in v5.0. Use the `phonons` property
 instead.
 
-The `phonons` property of `Phono3py`, `Interaction` and `JointDos` returns a
-`phono3py.phonon.grid_phonons.Phonons` instance. Its attributes are
+The `phonons` property of `Phono3py`, `Interaction`, `JointDos` and `Isotope`
+returns a `phono3py.phonon.grid_phonons.Phonons` instance. Its attributes are
 `frequencies`, `eigenvectors` and `degenerate_ids`. The phonons on all grid
 points are solved first if needed, so `phonon_done` is not included. The arrays
 are those used in the calculation, not copies.
@@ -143,11 +143,13 @@ eigenvectors = phonons.eigenvectors
 Passing frequencies, eigenvectors and `phonon_done` to
 `Isotope.set_phonons(frequencies, eigenvectors, phonon_done, dm=None)` is
 deprecated in the same way. Pass a `Phonons` instance,
-`Isotope.set_phonons(phonons, dm=None)`. Pass `dm` by keyword.
+`Isotope.set_phonons(phonons)`. The phonons have to be solved at all grid
+points. The `dm` parameter is also deprecated. It has no effect because no
+phonons are solved after `set_phonons`.
 
 `phono3py.phonon.solver.PhononData` will be removed in v5.0. Before phono3py
-v4.15, the `phonons` property of `Interaction` and `JointDos` returned it. The
-`phonons` property of `Isotope` still returns it.
+v4.15, the `phonons` property of `Interaction`, `JointDos` and `Isotope`
+returned it.
 
 ## Deprecated parameter: `grid_points` of `run_phonon_solver`
 
