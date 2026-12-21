@@ -1,6 +1,7 @@
 """Test for imag_free_energy.py."""
 
 from pathlib import Path
+from typing import Literal
 
 import h5py
 import numpy as np
@@ -8,6 +9,7 @@ import pytest
 from phonopy.phonon.degeneracy import degenerate_sets
 
 from phono3py import Phono3py
+from phono3py._lang import have_c_ext
 from phono3py.phonon3.imag_self_energy import ImagSelfEnergy, average_by_degeneracy
 
 
@@ -618,8 +620,23 @@ def test_imag_self_energy_detailed(si_pbesol: Phono3py):
 
 @pytest.mark.parametrize("sigma", [None, 0.1])
 @pytest.mark.parametrize("temperature", [0, 300])
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param(  # REMOVE-AT-V5
+            "C",
+            marks=pytest.mark.skipif(
+                not have_c_ext(), reason="C extension is not available"
+            ),
+        ),
+        "Rust",
+    ],
+)
 def test_ImagSelfEnergy_detailed_frequency_points(
-    si_pbesol: Phono3py, sigma: float | None, temperature: float
+    si_pbesol: Phono3py,
+    lang: Literal["C", "Rust"],
+    sigma: float | None,
+    temperature: float,
 ):
     """The sum of the detailed values over triplets and bands is the total.
 
@@ -633,7 +650,7 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     assert interaction is not None
     results = []
     for with_detail in (False, True):
-        ise = ImagSelfEnergy(interaction, with_detail=with_detail)
+        ise = ImagSelfEnergy(interaction, with_detail=with_detail, lang=lang)
         ise.set_grid_point(1)
         ise.set_sigma(sigma)
         ise.frequency_points = np.linspace(0, 30, 7)

@@ -152,6 +152,41 @@ v4.15, the `phonons` property of `Interaction`, `JointDos` and `Isotope`
 returned it. Passing it to `Isotope.set_phonons` is deprecated. Pass a `Phonons`
 instance.
 
+## Deprecated API: `Interaction.phonon_all_done`
+
+`Interaction.phonon_all_done` is deprecated and will be removed in v5.0. It is not
+necessary to check whether the phonons have been solved: the `phonons` property
+solves them first if needed.
+
+## Changed API: functions in `phono3py.phonon.solver`
+
+`run_phonon_solver_c`, `run_phonon_solver_rust` and `run_phonon_solver_py` were
+changed in phono3py v4.15. They return the frequencies and eigenvectors instead of
+writing them into the given arrays, and the `phonon_done`, `grid_points`,
+`degenerate_ids` and `lapack_zheev_uplo` parameters were removed. The phonons at
+all the given grid addresses are solved. A call in the old form raises a
+`TypeError`.
+
+```python
+# Before v4.15
+run_phonon_solver_rust(
+    dm,
+    frequencies,
+    eigenvectors,
+    phonon_done,
+    grid_points,
+    bz_grid.addresses,
+    bz_grid.QDinv,
+)
+
+# v4.15 and later
+frequencies, eigenvectors = run_phonon_solver_rust(
+    dm, bz_grid.addresses[grid_points], bz_grid.QDinv
+)
+```
+
+The `phonon_done` parameter of `zero_gamma_acoustic_frequencies` was also removed.
+
 ## Deprecated API: `get_phonon_data` and `run_phonon_solver` of `Phono3py`
 
 `Phono3py.get_phonon_data()` and `Phono3py.run_phonon_solver()` are deprecated and
@@ -271,6 +306,15 @@ of the dynamical matrix.
 
 To calculate group velocities with finite differences, pass `gv_delta_q` to
 `Phono3py.run_thermal_conductivity`. This parameter is not deprecated.
+
+## Deprecated: `--uplo` and `lapack_zheev_uplo`
+
+The option `--uplo` (`LAPACK_ZHEEV_UPLO`) and the `lapack_zheev_uplo` parameter of
+`Phono3py.init_phph_interaction`, `Phono3pyIsotope`, `Interaction`, `JointDos` and
+`Isotope` are deprecated and will be removed in v5.0. They have had no effect since
+phono3py v4.15. The option selected the upper or lower triangle of the dynamical
+matrix used to solve the phonons. The matrix is Hermitian, so both give the same
+phonons. The attribute `Interaction.lapack_zheev_uplo` is also deprecated.
 
 ## Deprecated: `--disp`
 

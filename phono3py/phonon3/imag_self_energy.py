@@ -130,11 +130,9 @@ class ImagSelfEnergy:
             Contributions to gammas for each triplets are computed. Default is
             False.
         lang : str, optional
-            Backend selection.  ``"C"`` (default) uses the C extension,
-            ``"Python"`` the slow reference implementation, and ``"Rust"``
-            the Rust backend.  For ``"Rust"``, the ``detailed`` +
-            ``frequency_points`` path is not implemented and falls back
-            to C.
+            Backend selection.  ``"Rust"`` (default) uses the Rust backend,
+            ``"C"`` the C extension, and ``"Python"`` the slow reference
+            implementation.
 
         """
         self._pp = interaction
@@ -1022,11 +1020,6 @@ def get_imag_self_energy(
         _sigmas = sigmas
 
     _temperatures = np.asarray(temperatures, dtype="double")
-
-    if not interaction.phonon_all_done:
-        if log_level:
-            print("Running harmonic phonon calculations...")
-        interaction.run_phonon_solver()
 
     assert interaction.phonons is not None
     max_phonon_freq = float(np.amax(interaction.phonons.frequencies))  # type: ignore[arg-type]

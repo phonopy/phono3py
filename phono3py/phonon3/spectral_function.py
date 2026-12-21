@@ -401,11 +401,6 @@ class SpectralFunction:
 
     def _set_frequency_points(self) -> None:
         assert self._pp.phonons is not None
-        if not self._pp.phonon_all_done:
-            if self._log_level:
-                print("Running harmonic phonon calculations...")
-            self._pp.run_phonon_solver()
-
         max_phonon_freq = np.amax(self._pp.phonons.frequencies)
 
         self._frequency_points = get_frequency_points(

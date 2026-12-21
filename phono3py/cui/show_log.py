@@ -112,6 +112,11 @@ def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
             "differences, pass gv_delta_q to Phono3py.run_thermal_conductivity "
             "from Python."
         )
+    if settings.lapack_zheev_uplo is not None:
+        messages.append(
+            "WARNING: --uplo (LAPACK_ZHEEV_UPLO) is deprecated and will be removed "
+            "in phono3py v5.0. It has no effect."
+        )
     if "compact_fc" in confs:
         messages.append(
             "WARNING: COMPACT_FC is deprecated and will be removed in phono3py "

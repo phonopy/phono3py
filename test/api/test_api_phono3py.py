@@ -562,7 +562,6 @@ def test_phonon_methods_deprecated(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
     assert nacl_pbe.phph_interaction is not None
     with pytest.warns(DeprecationWarning, match="run_phonon_solver"):
         nacl_pbe.run_phonon_solver()
-    assert nacl_pbe.phph_interaction.phonon_all_done
     with pytest.warns(DeprecationWarning, match="get_phonon_data"):
         frequencies, eigenvectors, addresses = nacl_pbe.get_phonon_data()
     assert nacl_pbe.phonons is not None
@@ -713,10 +712,8 @@ def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
     nacl_pbe.mesh_numbers = [5, 5, 5]
     nacl_pbe.init_phph_interaction()
     assert nacl_pbe.phph_interaction is not None
-    assert not nacl_pbe.phph_interaction.phonon_all_done
     phonons = nacl_pbe.phonons
     assert isinstance(phonons, Phonons)
-    assert nacl_pbe.phph_interaction.phonon_all_done
     assert (np.abs(phonons.frequencies).max(axis=1) > 1).all()
 
     ref = nacl_pbe.phph_interaction.phonons

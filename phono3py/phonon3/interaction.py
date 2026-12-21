@@ -114,7 +114,6 @@ class Interaction:
     nac_params
     zero_value_positions
     frequency_factor_to_THz
-    lapack_zheev_uplo
     cutoff_frequency
     symmetrize_fc3q
     make_r0_average
@@ -137,7 +136,7 @@ class Interaction:
         symmetrize_fc3q: bool = False,
         make_r0_average: bool = False,
         cutoff_frequency: float | None = None,
-        lapack_zheev_uplo: Literal["L", "U"] = "L",
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         openmp_per_triplets: bool | None = None,
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
@@ -191,8 +190,8 @@ class Interaction:
         cutoff_frequency : float, optional
             Phonon modes with frequency below this value in THz are left out.
             If None, 0.
-        lapack_zheev_uplo : str, optional, default='L'
-            'L' or 'U' passed to the LAPACK zheev phonon solver.
+        lapack_zheev_uplo : str, optional
+            Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool, optional
             Distribute the OpenMP work over triplets when True and over bands
             when False. If None, chosen automatically.
@@ -220,6 +219,15 @@ class Interaction:
             pure-Python phonon solver over the grid.
 
         """
+        # REMOVE-AT-V5
+        if lapack_zheev_uplo is not None:
+            warnings.warn(
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self._primitive = primitive
         self._bz_grid = bz_grid
         self._primitive_symmetry = primitive_symmetry
@@ -261,7 +269,6 @@ class Interaction:
         self._is_mesh_symmetry = is_mesh_symmetry
         self._symmetrize_fc3q = symmetrize_fc3q
         self._make_r0_average = make_r0_average
-        self._lapack_zheev_uplo: Literal["L", "U"] = lapack_zheev_uplo
         self._openmp_per_triplets = openmp_per_triplets
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
@@ -307,8 +314,7 @@ class Interaction:
         The backend is determined by ``self._lang`` (set at construction).
 
         """
-        if not self.phonon_all_done:
-            self.run_phonon_solver()
+        self.run_phonon_solver()
 
         if self._triplets_at_q is None:
             raise RuntimeError("Set grid point first by set_grid_point().")
@@ -390,9 +396,21 @@ class Interaction:
         """Return Symmetry class instance of primitive cell."""
         return self._primitive_symmetry
 
+    # REMOVE-AT-V5
     @property
     def phonon_all_done(self) -> bool:
-        """Return whether phonons on all grid points have been solved or set."""
+        """Return whether phonons on all grid points have been solved or set.
+
+        This attribute is deprecated and will be removed in v5.0. The
+        ``phonons`` property solves the phonons first if needed.
+
+        """
+        warnings.warn(
+            "phonon_all_done is deprecated and will be removed in v5.0. "
+            "The phonons property solves the phonons first if needed.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return self._grid_phonons is not None and self._grid_phonons.solved
 
     def get_triplets_at_q(
@@ -482,8 +500,9 @@ class Interaction:
         )
         if self._grid_phonons is None:
             return None, None, None
-        phonons = self._grid_phonons.phonon_data
-        return phonons.frequencies, phonons.eigenvectors, phonons.phonon_done
+        phonons = self._grid_phonons.phonons
+        phonon_done = np.ones(len(phonons.frequencies), dtype="byte")
+        return phonons.frequencies, phonons.eigenvectors, phonon_done
 
     @property
     def phonons(self) -> Phonons | None:
@@ -505,10 +524,16 @@ class Interaction:
         """Return phonon frequency conversion factor to THz."""
         return self._frequency_factor_to_THz
 
+    # REMOVE-AT-V5
     @property
     def lapack_zheev_uplo(self) -> Literal["L", "U"]:
-        """Return U or L for lapack zheev solver."""
-        return self._lapack_zheev_uplo
+        """Return 'L'. Deprecated and will be removed in v5.0."""
+        warnings.warn(
+            "lapack_zheev_uplo is deprecated and will be removed in v5.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return "L"
 
     @property
     def cutoff_frequency(self) -> float:
@@ -755,7 +780,6 @@ class Interaction:
             self._dm,
             self._bz_grid,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
-            lapack_zheev_uplo=self._lapack_zheev_uplo,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
             lang=self._lang,
         )

@@ -69,7 +69,6 @@ def _build_isotope_solver(
         frequency_factor_to_THz=pp.frequency_factor_to_THz,
         symprec=pp.primitive_symmetry.tolerance,
         cutoff_frequency=kappa_settings.cutoff_frequency,
-        lapack_zheev_uplo=pp.lapack_zheev_uplo,
         symmetrize_tetrahedra=pp.symmetrize_tetrahedra,
         average_degenerate_weights=pp.average_degenerate_weights,
         exclude_gamma_acoustic=pp.exclude_gamma_acoustic,

@@ -665,11 +665,6 @@ def get_real_self_energy(
 
     _temperatures = np.asarray(temperatures, dtype="double")
 
-    if not interaction.phonon_all_done:
-        if log_level:
-            print("Running harmonic phonon calculations...")
-        interaction.run_phonon_solver()
-
     mesh = interaction.mesh_numbers
     bz_grid = interaction.bz_grid
 

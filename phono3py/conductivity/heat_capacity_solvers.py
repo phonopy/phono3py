@@ -156,8 +156,7 @@ class ModeHeatCapacitySolver:
     Parameters
     ----------
     pp : Interaction
-        Interaction instance.  Phonon solver must have been run
-        (``phonon_all_done == True``) before calling ``compute``.
+        Interaction instance.
 
     """
 

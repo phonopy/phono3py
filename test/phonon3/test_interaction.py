@@ -225,8 +225,7 @@ def test_removed_nac_q_direction(si_pbesol: Phono3py):
 def test_zero_gamma_acoustic_frequencies():
     """The three smallest |nu| at Gamma are set to zero, not the most negative."""
     frequencies = np.array([[2e-7, -3.0, -1e-7, 3e-7, 5.0], [1e-7, 1.0, 2.0, 3.0, 4.0]])
-    phonon_done = np.array([1, 1], dtype="byte")
-    zero_gamma_acoustic_frequencies(frequencies, phonon_done, 0)
+    zero_gamma_acoustic_frequencies(frequencies, 0)
     np.testing.assert_array_equal(
         frequencies, [[0, -3.0, 0, 0, 5.0], [1e-7, 1.0, 2.0, 3.0, 4.0]]
     )
@@ -268,7 +267,6 @@ def test_solve_by_rotation_deprecated(nacl_pbe: Phono3py):
             else:
                 itr.run_phonon_solver_with_eigvec_rotation()
         assert len(record) == 1
-        assert itr.phonon_all_done
         np.testing.assert_allclose(
             itr.phonons.frequencies, itr_ref.phonons.frequencies, rtol=0, atol=1e-5
         )
@@ -455,7 +453,27 @@ def test_run_phonon_solver_grid_points_deprecated(si_pbesol: Phono3py):
     itr = _get_irt(si_pbesol, [4, 4, 4], solve_dynamical_matrices=False)
     with pytest.warns(DeprecationWarning, match="grid_points"):
         itr.run_phonon_solver(grid_points=[1])
-    assert itr.phonon_all_done
+    assert (itr.phonons.frequencies.max(axis=1) > 1).all()
+
+
+# REMOVE-AT-V5
+def test_phonon_all_done_deprecated(si_pbesol: Phono3py):
+    """phonon_all_done is deprecated and tells whether phonons are solved."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], solve_dynamical_matrices=False)
+    for expected in (False, True):
+        with pytest.warns(DeprecationWarning, match="phonon_all_done"):
+            assert itr.phonon_all_done is expected
+        itr.run_phonon_solver()
+
+
+# REMOVE-AT-V5
+def test_get_phonons_solves_phonons(si_pbesol: Phono3py):
+    """get_phonons solves the phonons first if needed."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], solve_dynamical_matrices=False)
+    with pytest.warns(DeprecationWarning, match="get_phonons"):
+        frequencies, _, phonon_done = itr.get_phonons()
+    assert (frequencies.max(axis=1) > 1).all()
+    assert (phonon_done == 1).all()
 
 
 def test_set_phonon_data_with_nac_at_gamma(nacl_pbe: Phono3py):
