@@ -444,10 +444,11 @@ def test_jdos_nac_direction_phonon_NaCl(nacl_pbe: Phono3py):
     )
 
 
-def test_jdos_nac_direction_phonon_NaCl_second_error(nacl_pbe: Phono3py):
+def test_jdos_nac_direction_phonon_NaCl_second_without_nac(nacl_pbe: Phono3py):
     """Test JDOS of NaCl with nac_q_direction.
 
-    Second setting non-gamma grid point must raise exception.
+    After Gamma, setting a non-Gamma grid point puts the phonons at Gamma
+    without NAC back, although nac_q_direction is still set.
 
     """
     jdos = _get_jdos(
@@ -457,8 +458,11 @@ def test_jdos_nac_direction_phonon_NaCl_second_error(nacl_pbe: Phono3py):
     )
     jdos.nac_q_direction = [1, 0, 0]
     jdos.set_grid_point(0)
-    with pytest.raises(RuntimeError):
-        jdos.set_grid_point(1)
+    jdos.set_grid_point(1)
+    frequencies = jdos.phonons.frequencies
+    np.testing.assert_allclose(
+        frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 4.59488262], rtol=0, atol=1e-6
+    )
 
 
 def test_jdos_nac_direction_phonon_NaCl_second_no_error(nacl_pbe: Phono3py):
