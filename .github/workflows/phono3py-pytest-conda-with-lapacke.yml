@@ -27,7 +27,7 @@ jobs:
         run: |
           conda activate test
           conda install --yes python=${{ matrix.python-version }}
-          conda install --yes matplotlib-base pyyaml "libblas=*=*openblas" openblas h5py scipy pytest spglib cmake "nanobind<2.10" c-compiler cxx-compiler maturin
+          conda install --yes matplotlib-base pyyaml "libblas=*=*openblas" openblas h5py scipy pytest pytest-xdist spglib cmake "nanobind<2.10" c-compiler cxx-compiler maturin
       - name: Install symfc develop branch
         run: |
           conda activate test
@@ -60,7 +60,11 @@ jobs:
           cmake --build build/cmake
           cmake --install build/cmake --prefix .
           python -I -c "import phono3py._phononcalc, phono3py._phono3py as c; assert c.include_lapacke()"
+      # The tests run in 4 processes, so each process uses a single thread.
       - name: Run pytest
+        env:
+          OMP_NUM_THREADS: 1
+          RAYON_NUM_THREADS: 1
         run: |
           conda activate test
-          pytest -v test
+          pytest -v -n 4 --dist loadfile test
