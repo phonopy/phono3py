@@ -36,18 +36,18 @@ jobs:
           git clone --depth 1 https://github.com/symfc/symfc.git
           cd symfc
           pip install -e . -vvv
-      - name: Install phonopy main branch
-        run: |
-          conda activate test
-          git clone https://github.com/phonopy/phonopy.git
-          cd phonopy
-          pip install -e . -vvv
       - name: Build and install phonors
         run: |
           conda activate test
           git clone https://github.com/phonopy/phonors.git
           cd phonors
           maturin develop --release
+      - name: Install phonopy main branch
+        run: |
+          conda activate test
+          git clone https://github.com/phonopy/phonopy.git
+          cd phonopy
+          pip install -e . -vvv
       - name: Install phono3py
         run: |
           conda activate test
