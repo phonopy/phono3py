@@ -11,7 +11,7 @@ from typing import Literal
 import numpy as np
 from numpy.typing import NDArray
 from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, get_dynamical_matrix
-from phonopy.phonon.grid import BZGrid, get_grid_point_from_address
+from phonopy.phonon.grid import BZGrid
 from phonopy.phonon.thermal_properties import bose_einstein_dist
 from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
@@ -292,7 +292,7 @@ class JointDos:
         self._joint_dos = None
 
         assert self._phonons is not None
-        gamma_gp = get_grid_point_from_address([0, 0, 0], self._bz_grid.D_diag)
+        gamma_gp = self._bz_grid.gp_Gamma
         if (self._bz_grid.addresses[grid_point] == 0).all():
             if self._nac_q_direction is not None:
                 self._done_nac_at_gamma = True
