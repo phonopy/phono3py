@@ -172,7 +172,7 @@ class Isotope:
         use_grg: bool = False,
         symprec: float = 1e-5,
         cutoff_frequency: float | None = None,
-        lapack_zheev_uplo: Literal["L", "U"] = "L",
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         average_degenerate_weights: bool = False,
         exclude_gamma_acoustic: bool = False,
@@ -218,8 +218,8 @@ class Isotope:
         cutoff_frequency : float, optional
             Phonon modes with frequency below this value in THz are left out.
             If None, 0.
-        lapack_zheev_uplo : str, optional, default='L'
-            'L' or 'U' passed to the LAPACK zheev phonon solver.
+        lapack_zheev_uplo : str, optional
+            Deprecated. It has no effect and will be removed in v5.0.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -260,6 +260,15 @@ class Isotope:
             Backend, 'C', 'Python' or 'Rust'.
 
         """
+        # REMOVE-AT-V5
+        if lapack_zheev_uplo is not None:
+            warnings.warn(
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self._mesh = mesh
         if mass_variances is None:
             self._mass_variances = get_mass_variances(
@@ -278,7 +287,6 @@ class Isotope:
             self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
         else:
             self._frequency_factor_to_THz = frequency_factor_to_THz
-        self._lapack_zheev_uplo: Literal["L", "U"] = lapack_zheev_uplo
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._average_degenerate_weights = average_degenerate_weights
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
@@ -535,7 +543,6 @@ class Isotope:
             self._dm,
             self._bz_grid,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
-            lapack_zheev_uplo=self._lapack_zheev_uplo,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
             lang="C" if self._lang == "C" else "Rust",
         )
@@ -592,8 +599,7 @@ class Isotope:
         assert gp_Gamma is not None
         frequencies = phonons.frequencies.copy()
         degenerate_ids = phonons.degenerate_ids.copy()
-        phonon_done = np.ones(len(frequencies), dtype="byte")
-        zero_gamma_acoustic_frequencies(frequencies, phonon_done, gp_Gamma)
+        zero_gamma_acoustic_frequencies(frequencies, gp_Gamma)
         degenerate_ids[gp_Gamma] = get_degenerate_ids(frequencies[[gp_Gamma]])[0]
         return Phonons(
             frequencies=frequencies,

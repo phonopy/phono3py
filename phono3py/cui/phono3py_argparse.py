@@ -616,11 +616,12 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help="Temperatures for damping functions",
     )
     add_option(parser, "--tstep", prog="phono3py")
+    # REMOVE-AT-V5
     parser.add_argument(
         "--uplo",
         dest="lapack_zheev_uplo",
         default=None,
-        help="Lapack zheev UPLO for phonon solver (default: L)",
+        help="Deprecated. This option has no effect.",
     )
     parser.add_argument(
         "--v2",

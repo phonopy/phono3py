@@ -39,6 +39,8 @@ def _parse(tmp_path: pathlib.Path, options: list[str], conf: str) -> Phono3pyCon
         ([], "GRUNEISEN = .TRUE.", ["--gruneisen"]),
         (["--gv-delta-q", "1e-5"], "", ["--gv-delta-q"]),
         ([], "GV_DELTA_Q = 1e-5", ["--gv-delta-q"]),
+        (["--uplo", "U"], "", ["--uplo"]),
+        ([], "LAPACK_ZHEEV_UPLO = U", ["--uplo"]),
         ([], "COMPACT_FC = .FALSE.", ["COMPACT_FC"]),
         ([], "MP = 3 3 3", ["MP"]),
         (["--gruneisen"], "MP = 3 3 3", ["--gruneisen", "MP"]),

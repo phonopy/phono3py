@@ -50,10 +50,8 @@ def test_frequencies_are_solved_when_read(si_pbesol: Phono3py):
     """The phonons on all grid points are solved when frequencies are read."""
     gph = _get_grid_phonons(si_pbesol, [4, 4, 4])
     assert not gph.solved
-    assert (gph.phonon_data.phonon_done == 0).all()
     freqs = gph.frequencies
     assert gph.solved
-    assert (gph.phonon_data.phonon_done == 1).all()
     assert (np.abs(freqs).max(axis=1) > 1).all()
 
 
@@ -151,7 +149,6 @@ def test_solve_gamma_without_solving_all(nacl_pbe: Phono3py):
     gph = _get_grid_phonons(nacl_pbe, [7, 7, 7])
     gamma_phonons = gph.solve_gamma()
     assert not gph.solved
-    assert (gph.phonon_data.phonon_done == 0).all()
     np.testing.assert_allclose(
         gamma_phonons.frequencies, nacl_gamma_without_nac, rtol=0, atol=1e-6
     )
@@ -179,3 +176,10 @@ def test_set_phonons(nacl_pbe: Phono3py):
         gph.eigenvectors, gph_ref.eigenvectors, rtol=0, atol=1e-6
     )
     np.testing.assert_array_equal(gph.degenerate_ids, gph_ref.degenerate_ids)
+
+
+def test_set_phonons_wrong_shape(si_pbesol: Phono3py):
+    """Phonons on another number of grid points are rejected."""
+    gph = _get_grid_phonons(si_pbesol, [4, 4, 4])
+    with pytest.raises(ValueError, match="Shapes of frequencies"):
+        gph.set_phonons(gph.frequencies[:-1], gph.eigenvectors[:-1])

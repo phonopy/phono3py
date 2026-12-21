@@ -1174,7 +1174,7 @@ class Phono3py:
         constant_averaged_interaction: float | None = None,
         frequency_scale_factor: float | None = None,
         symmetrize_fc3q: bool = False,
-        lapack_zheev_uplo: Literal["L", "U"] | None = None,
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         openmp_per_triplets: bool | None = None,
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
@@ -1212,10 +1212,7 @@ class Phono3py:
             fc3 in phonon space is symmetrized by permutation symmetry.
             Default is False.
         lapack_zheev_uplo : str, optional
-            Deprecated and will be removed in v5.0. 'L' or 'U' that was passed
-            to the LAPACK zheev phonon solver. Default is None, which means
-            'L' is used. Supplying this parameter raises a
-            ``DeprecationWarning``.
+            Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool or None, optional, default is None
             Normally this parameter should not be touched.
             When `True`, ph-ph interaction strength calculation runs with
@@ -1253,16 +1250,13 @@ class Phono3py:
             raise RuntimeError(msg)
 
         # REMOVE-AT-V5
-        if lapack_zheev_uplo is None:
-            _lapack_zheev_uplo: Literal["L", "U"] = "L"
-        else:
+        if lapack_zheev_uplo is not None:
             warnings.warn(
-                "lapack_zheev_uplo parameter is deprecated and will be "
-                "removed in v5.0.",
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
                 DeprecationWarning,
                 stacklevel=2,
             )
-            _lapack_zheev_uplo = lapack_zheev_uplo
 
         self._interaction = Interaction(
             self._primitive,
@@ -1282,7 +1276,6 @@ class Phono3py:
             is_mesh_symmetry=self._is_mesh_symmetry,
             symmetrize_fc3q=symmetrize_fc3q,
             make_r0_average=self._make_r0_average,
-            lapack_zheev_uplo=_lapack_zheev_uplo,  # REMOVE-AT-V5
             openmp_per_triplets=openmp_per_triplets,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
             exclude_gamma_acoustic=exclude_gamma_acoustic,

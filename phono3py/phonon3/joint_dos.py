@@ -44,7 +44,7 @@ class JointDos:
         frequency_scale_factor: float | None = None,
         is_mesh_symmetry: bool = True,
         log_level: int = 0,
-        lapack_zheev_uplo: Literal["L", "U"] = "L",
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
@@ -83,8 +83,8 @@ class JointDos:
             point, weighted by their multiplicities, instead of all triplets.
         log_level : int, optional, default=0
             Verbosity of the standard output.
-        lapack_zheev_uplo : str, optional, default='L'
-            'L' or 'U' passed to the LAPACK zheev phonon solver.
+        lapack_zheev_uplo : str, optional
+            Deprecated. It has no effect and will be removed in v5.0.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -101,6 +101,15 @@ class JointDos:
             Backend, 'C', 'Python' or 'Rust'.
 
         """
+        # REMOVE-AT-V5
+        if lapack_zheev_uplo is not None:
+            warnings.warn(
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self._grid_point: int | None = None
         self._primitive = primitive
         self._supercell = supercell
@@ -125,7 +134,6 @@ class JointDos:
         self._frequency_scale_factor = frequency_scale_factor
         self._is_mesh_symmetry = is_mesh_symmetry
         self._log_level = log_level
-        self._lapack_zheev_uplo: Literal["L", "U"] = lapack_zheev_uplo
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
         if lang in ("C", "Rust"):
@@ -189,8 +197,9 @@ class JointDos:
         )
         if self._grid_phonons is None:
             return None, None, None
-        phonons = self._grid_phonons.phonon_data
-        return phonons.frequencies, phonons.eigenvectors, phonons.phonon_done
+        phonons = self._grid_phonons.phonons
+        phonon_done = np.ones(len(phonons.frequencies), dtype="byte")
+        return phonons.frequencies, phonons.eigenvectors, phonon_done
 
     @property
     def phonons(self) -> Phonons | None:
@@ -545,7 +554,6 @@ class JointDos:
             self._dm,
             self._bz_grid,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
-            lapack_zheev_uplo=self._lapack_zheev_uplo,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
             lang=self._lang,
         )

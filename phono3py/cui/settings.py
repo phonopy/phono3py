@@ -60,7 +60,7 @@ class Phono3pySettings(Settings):
         self.symmetrize_tetrahedra: bool = False
         self.average_degenerate_weights: bool = False
         self.is_tetrahedron_method: bool = False
-        self.lapack_zheev_uplo: Literal["L", "U"] | None = None
+        self.lapack_zheev_uplo: Literal["L", "U"] | None = None  # REMOVE-AT-V5
         self.mass_variances: list[float] | None = None
         self.max_freepath: float | None = None
         self.num_points_in_batch: int | None = None
@@ -346,6 +346,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             if args.degenerate_intraband:
                 self._confs["degenerate_intraband"] = args.degenerate_intraband
 
+        # REMOVE-AT-V5
         if "lapack_zheev_uplo" in arg_list:
             if args.lapack_zheev_uplo is not None:
                 self._confs["lapack_zheev_uplo"] = args.lapack_zheev_uplo
@@ -656,6 +657,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 else:
                     self.setting_error("Grid matrix are incorrectly set.")
 
+            # REMOVE-AT-V5
             if conf_key == "lapack_zheev_uplo":
                 self._set_parameter(
                     "lapack_zheev_uplo", confs["lapack_zheev_uplo"].upper()
@@ -805,6 +807,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
         if "kappa_star" in params:
             settings.is_kappa_star = params["kappa_star"]
 
+        # REMOVE-AT-V5
         if "lapack_zheev_uplo" in params:
             settings.lapack_zheev_uplo = params["lapack_zheev_uplo"]
 

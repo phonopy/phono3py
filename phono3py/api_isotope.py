@@ -33,7 +33,7 @@ class Phono3pyIsotope:
         use_grg: bool = False,
         symprec: float = 1e-5,
         cutoff_frequency: float | None = None,
-        lapack_zheev_uplo: Literal["L", "U"] | None = None,
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         average_degenerate_weights: bool = False,
         exclude_gamma_acoustic: bool = False,
@@ -72,9 +72,7 @@ class Phono3pyIsotope:
             Phonon modes with frequency below this value in THz are left out.
             If None, 0.
         lapack_zheev_uplo : str, optional
-            Deprecated and will be removed in v5.0. 'L' or 'U' passed to the
-            LAPACK zheev phonon solver. Passing it emits a
-            ``DeprecationWarning``. If None, 'L'.
+            Deprecated. It has no effect and will be removed in v5.0.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -121,16 +119,13 @@ class Phono3pyIsotope:
             _frequency_factor_to_THz = frequency_factor_to_THz
 
         # REMOVE-AT-V5
-        if lapack_zheev_uplo is None:
-            _lapack_zheev_uplo: Literal["L", "U"] = "L"
-        else:
+        if lapack_zheev_uplo is not None:
             warnings.warn(
-                "lapack_zheev_uplo parameter is deprecated and will be "
-                "removed in v5.0.",
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
                 DeprecationWarning,
                 stacklevel=2,
             )
-            _lapack_zheev_uplo = lapack_zheev_uplo
 
         self._iso = Isotope(
             mesh,
@@ -141,7 +136,6 @@ class Phono3pyIsotope:
             use_grg=use_grg,
             symprec=symprec,
             cutoff_frequency=cutoff_frequency,
-            lapack_zheev_uplo=_lapack_zheev_uplo,  # REMOVE-AT-V5
             symmetrize_tetrahedra=symmetrize_tetrahedra,
             average_degenerate_weights=average_degenerate_weights,
             exclude_gamma_acoustic=exclude_gamma_acoustic,

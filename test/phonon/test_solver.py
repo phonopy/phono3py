@@ -10,7 +10,6 @@ from phonopy.physical_units import get_physical_units
 
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon.solver import (
-    PhononData,
     run_phonon_solver_py,
     run_phonon_solver_rust,
     run_phonon_solver_with_eigvec_rotation,
@@ -45,54 +44,29 @@ def test_run_phonon_solver_py_matches_rust(request, ph3_name, exclude_gamma_acou
         lattice=ph3.primitive.cell,
         symmetry_dataset=ph3.primitive_symmetry.dataset,
     )
-    num_grid_points = len(bz_grid.addresses)
-    num_band = len(ph3.phonon_primitive) * 3
-    factor = get_physical_units().DefaultToTHz
-
-    phonons_py = PhononData.allocate(num_grid_points, num_band)
-    for gp in range(num_grid_points):
-        run_phonon_solver_py(
-            gp,
-            phonons_py.phonon_done,
-            phonons_py.frequencies,
-            phonons_py.eigenvectors,
+    results = [
+        solver(
+            dm,
             bz_grid.addresses,
             bz_grid.QDinv,
-            dm,
-            factor,
             exclude_gamma_acoustic=exclude_gamma_acoustic,
-            degenerate_ids=phonons_py.degenerate_ids,
         )
+        for solver in (run_phonon_solver_py, run_phonon_solver_rust)
+    ]
+    (freqs_py, eigvecs_py), (freqs_rust, eigvecs_rust) = results
 
-    phonons_rust = PhononData.allocate(num_grid_points, num_band)
-    run_phonon_solver_rust(
-        dm,
-        phonons_rust.frequencies,
-        phonons_rust.eigenvectors,
-        phonons_rust.phonon_done,
-        np.arange(num_grid_points, dtype="int64"),
-        bz_grid.addresses,
-        bz_grid.QDinv,
-        factor,
-        exclude_gamma_acoustic=exclude_gamma_acoustic,
-        degenerate_ids=phonons_rust.degenerate_ids,
-    )
-
-    assert phonons_py.phonon_done.all()
-    assert phonons_rust.frequencies.max() > 1
+    assert (freqs_rust.max(axis=1) > 1).all()
     # The acoustic frequencies at Gamma are square roots of rounding errors.
+    np.testing.assert_allclose(freqs_py, freqs_rust, rtol=0, atol=1e-5)
     np.testing.assert_allclose(
-        phonons_py.frequencies, phonons_rust.frequencies, rtol=0, atol=1e-5
-    )
-    np.testing.assert_allclose(
-        _get_dynamical_matrices(phonons_py.frequencies, phonons_py.eigenvectors),
-        _get_dynamical_matrices(phonons_rust.frequencies, phonons_rust.eigenvectors),
+        _get_dynamical_matrices(freqs_py, eigvecs_py),
+        _get_dynamical_matrices(freqs_rust, eigvecs_rust),
         rtol=0,
         atol=1e-8,
     )
-    np.testing.assert_array_equal(
-        phonons_py.degenerate_ids, phonons_rust.degenerate_ids
-    )
+    if exclude_gamma_acoustic:
+        for frequencies in (freqs_py, freqs_rust):
+            assert np.count_nonzero(frequencies[bz_grid.gp_Gamma] == 0) == 3
 
 
 @pytest.mark.parametrize(
