@@ -35,6 +35,15 @@ The option is described under
 {ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`. It is off by
 default in v4.x and will be on by default in v5.0.
 
+This option also changes the default cutoff frequency. With the option, the
+default is 0. The option will be on by default in v5.0, so the default cutoff
+frequency will also be 0 in v5.0.
+
+Without the option, the default in v4.x is 0.01 THz in the command, and 0.0001
+THz in `Phono3py` and `Phono3pyJointDos`. In v5.0, it will be 0.01 THz in all of
+them. To keep the v4.x value in Python after v5.0, pass `cutoff_frequency=1e-4`
+together with `exclude_gamma_acoustic=False`.
+
 To get the v5.0 result now, add `--exclude-gamma-acoustic` to the command, or
 `EXCLUDE_GAMMA_ACOUSTIC = .TRUE.` to the configuration file:
 

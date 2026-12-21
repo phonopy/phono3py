@@ -19,6 +19,11 @@ from phono3py.cui.show_log import show_phono3py_settings
     "options,conf,cutoff_frequency,is_warned",
     [
         ([], "", "0.01", False),
+        (["--exclude-gamma-acoustic"], "", "0.0", False),
+        ([], "EXCLUDE_GAMMA_ACOUSTIC = .TRUE.", "0.0", False),
+        (["--v5"], "", "0.0", False),
+        (["--v5", "--no-exclude-gamma-acoustic"], "", "0.01", False),
+        (["--v5", "--cutoff-frequency", "1e-4"], "", "0.0001", False),
         (["--cutoff-frequency", "1e-4"], "", "0.0001", False),
         (["--cutoff-frequency", "0"], "", "0.0", True),
         ([], "CUTOFF_FREQUENCY = 0", "0.0", True),
@@ -41,7 +46,11 @@ def test_cutoff_frequency(
     cutoff_frequency: str,
     is_warned: bool,
 ):
-    """The cutoff is always shown, and zero warns unless Gamma is excluded."""
+    """The cutoff is always shown, and zero warns unless Gamma is excluded.
+
+    The default cutoff is zero when the acoustic modes at Gamma are excluded.
+
+    """
     conf_filename = tmp_path / "phono3py.conf"
     conf_filename.write_text(conf + "\n")
     parser, _ = get_run_parser()
