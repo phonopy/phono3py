@@ -189,9 +189,8 @@ def test_GammaDOSsmearing(nacl_pbe: Phono3py):
     ph3 = nacl_pbe
     ph3.mesh_numbers = [21, 21, 21]
     ph3.init_phph_interaction()
-    ph3.run_phonon_solver()
     bz_grid = ph3.grid
-    frequencies, _, _ = ph3.get_phonon_data()
+    frequencies = ph3.phonons.frequencies
     ir_grid_points, ir_weights, _ = get_ir_grid_points(bz_grid)
     ir_frequencies = frequencies[bz_grid.grg2bzg[ir_grid_points]]
     res = SmearingDOSAccumulator(
@@ -260,9 +259,8 @@ def test_GammaDOSsmearing_with_sigma(nacl_pbe: Phono3py, sigma: float, gdos_ref:
     ph3 = nacl_pbe
     ph3.mesh_numbers = [21, 21, 21]
     ph3.init_phph_interaction()
-    ph3.run_phonon_solver()
     bz_grid = ph3.grid
-    frequencies, _, _ = ph3.get_phonon_data()
+    frequencies = ph3.phonons.frequencies
     ir_grid_points, ir_weights, _ = get_ir_grid_points(bz_grid)
     ir_frequencies = frequencies[bz_grid.grg2bzg[ir_grid_points]]
     res = SmearingDOSAccumulator(

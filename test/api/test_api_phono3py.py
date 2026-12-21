@@ -553,6 +553,29 @@ def test_symmetrize_fc_symfc_symmetry_of_each_supercell(
     assert symmetries[2] is ph3.phonon_supercell_symmetry
 
 
+# REMOVE-AT-V5
+def test_phonon_methods_deprecated(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
+    """The deprecated methods warn and still work."""
+    nacl_pbe.mesh_numbers = [5, 5, 5]
+    nacl_pbe.init_phph_interaction()
+    assert nacl_pbe.phph_interaction is not None
+    with pytest.warns(DeprecationWarning, match="run_phonon_solver"):
+        nacl_pbe.run_phonon_solver()
+    assert nacl_pbe.phph_interaction.phonon_all_done
+    with pytest.warns(DeprecationWarning, match="get_phonon_data"):
+        frequencies, eigenvectors, addresses = nacl_pbe.get_phonon_data()
+    assert nacl_pbe.phonons is not None
+    assert nacl_pbe.grid is not None
+    assert frequencies is nacl_pbe.phonons.frequencies
+    assert eigenvectors is nacl_pbe.phonons.eigenvectors
+    np.testing.assert_array_equal(addresses, nacl_pbe.grid.addresses)
+
+    ph3 = Phono3py(aln_cell, supercell_matrix=[1, 1, 1])
+    for method in (ph3.run_phonon_solver, ph3.get_phonon_data):
+        with pytest.warns(DeprecationWarning), pytest.raises(RuntimeError):
+            method()
+
+
 def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
     """Phono3py.phonons solves the phonons first, also after NAC params change."""
     assert Phono3py(aln_cell, supercell_matrix=[1, 1, 1]).phonons is None

@@ -15,12 +15,11 @@ from phono3py.phonon.solver import zero_gamma_acoustic_frequencies
 from phono3py.phonon3.interaction import Interaction
 
 
-@pytest.mark.parametrize("lang", ["C", "Python"])
-def test_interaction_RTA_si(si_pbesol: Phono3py, lang: Literal["C", "Python"]):
+@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
+def test_interaction_RTA_si(si_pbesol: Phono3py, lang: Literal["C", "Python", "Rust"]):
     """Test interaction_strength of Si."""
-    # Both C and Python paths reach the C ``imag_self_energy`` /
-    # ``triplets_integration_weights`` kernels.
-    pytest.importorskip("phono3py._phono3py")
+    if lang == "C":
+        pytest.importorskip("phono3py._phono3py")
     ref_itr_RTA_Si = [
         4.522052e-08,
         4.896362e-08,
@@ -173,10 +172,7 @@ def test_interaction_nac_direction_phonon_NaCl_second_without_nac(
         )
 
 
-@pytest.mark.parametrize("solve_by_rotation", [False, True])
-def test_run_phonon_solver_with_nac_q_direction(
-    nacl_pbe: Phono3py, solve_by_rotation: bool
-):
+def test_run_phonon_solver_with_nac_q_direction(nacl_pbe: Phono3py):
     """Phonons at Gamma are with NAC when nac_q_direction is set before solving."""
     itr = _get_irt(
         nacl_pbe,
@@ -185,7 +181,7 @@ def test_run_phonon_solver_with_nac_q_direction(
         solve_dynamical_matrices=False,
     )
     itr.nac_q_direction = [1, 0, 0]
-    itr.run_phonon_solver(solve_by_rotation=solve_by_rotation)
+    itr.run_phonon_solver()
     np.testing.assert_allclose(
         itr.phonons.frequencies[0, 3:],
         [4.59488262, 4.59488262, 7.41183870],
@@ -213,8 +209,8 @@ def test_interaction_nac_direction_phonon_NaCl_second_no_error(nacl_pbe: Phono3p
     )
 
 
-def test_interaction_run_phonon_solver_at_gamma_NaCl(nacl_pbe: Phono3py):
-    """Test run_phonon_solver_at_gamma with nac_q_direction on NaCl.
+def test_interaction_select_gamma_phonons_NaCl(nacl_pbe: Phono3py):
+    """Test select_gamma_phonons with nac_q_direction on NaCl.
 
     Phonon calculation at Gamma without NAC is performed at itr.run_phonon_solver().
     A copy of the phonons at Gamma without NAC is saved.
@@ -222,11 +218,11 @@ def test_interaction_run_phonon_solver_at_gamma_NaCl(nacl_pbe: Phono3py):
     Phonon calculation at Gamma with NAC is performed at itr.set_grid_point(0) and
     stored in phonon variables on grid.
 
-    itr.run_phonon_solver_at_gamma() stored phonons at Gamma without NAC are copied
-    to phonon variables on grid.
+    itr.select_gamma_phonons(None) copies the saved phonons at Gamma without NAC to
+    phonon variables on grid.
 
-    itr.run_phonon_solver_at_gamma(is_nac=True) runs phonon calculation at Gamma with
-    NAC and stores them in phonon variables on grid.
+    itr.select_gamma_phonons([1, 0, 0]) runs phonon calculation at Gamma with NAC and
+    stores them in phonon variables on grid.
 
     """
     itr = _get_irt(nacl_pbe, [7, 7, 7], nac_params=nacl_pbe.nac_params)
@@ -240,11 +236,11 @@ def test_interaction_run_phonon_solver_at_gamma_NaCl(nacl_pbe: Phono3py):
     np.testing.assert_allclose(
         frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 7.41183870], rtol=0, atol=1e-6
     )
-    itr.run_phonon_solver_at_gamma()
+    itr.select_gamma_phonons(None)
     np.testing.assert_allclose(
         frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 4.59488262], rtol=0, atol=1e-6
     )
-    itr.run_phonon_solver_at_gamma(is_nac=True)
+    itr.select_gamma_phonons(itr.nac_q_direction)
     np.testing.assert_allclose(
         frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 7.41183870], rtol=0, atol=1e-6
     )
@@ -264,7 +260,7 @@ def test_interaction_exclude_gamma_acoustic_NaCl(nacl_pbe: Phono3py):
     """Test that the acoustic frequencies at Gamma are exactly zero.
 
     Phonons at Gamma are solved at run_phonon_solver(), again with NAC at
-    set_grid_point(0), and restored by run_phonon_solver_at_gamma(). The
+    set_grid_point(0), and restored by select_gamma_phonons(None). The
     acoustic frequencies are zero after each of them.
 
     """
@@ -279,43 +275,77 @@ def test_interaction_exclude_gamma_acoustic_NaCl(nacl_pbe: Phono3py):
     np.testing.assert_allclose(
         frequencies[0, 3:], [4.59488262, 4.59488262, 7.41183870], rtol=0, atol=1e-6
     )
-    itr.run_phonon_solver_at_gamma()
+    itr.select_gamma_phonons(None)
     np.testing.assert_array_equal(frequencies[0, :3], 0)
 
 
-def test_phonon_solver_expand_RTA_si(si_pbesol: Phono3py):
-    """Test phonon solver with eigenvector rotation of Si.
+# REMOVE-AT-V5
+def test_solve_by_rotation_deprecated(nacl_pbe: Phono3py):
+    """The deprecated rotation solver warns and sets the phonons."""
+    itr_ref = _get_irt(nacl_pbe, [4, 4, 4], nac_params=nacl_pbe.nac_params)
+    itr_ref.select_gamma_phonons([1, 0, 0])
 
-    Eigenvectors can be different but frequencies must be almost the same.
+    for use_parameter in (False, True):
+        itr = _get_irt(
+            nacl_pbe,
+            [4, 4, 4],
+            nac_params=nacl_pbe.nac_params,
+            solve_dynamical_matrices=False,
+        )
+        itr.nac_q_direction = [1, 0, 0]
+        with pytest.warns(DeprecationWarning, match="v5.0") as record:
+            if use_parameter:
+                itr.run_phonon_solver(solve_by_rotation=True)
+            else:
+                itr.run_phonon_solver_with_eigvec_rotation()
+        assert len(record) == 1
+        assert itr.phonon_all_done
+        np.testing.assert_allclose(
+            itr.phonons.frequencies, itr_ref.phonons.frequencies, rtol=0, atol=1e-5
+        )
+        np.testing.assert_array_equal(
+            itr.phonons.degenerate_ids, itr_ref.phonons.degenerate_ids
+        )
 
-    """
+
+# REMOVE-AT-V5
+def test_delete_interaction_strength_deprecated(si_pbesol: Phono3py):
+    """The deprecated method warns and deletes the interaction strength."""
     itr = _get_irt(si_pbesol, [4, 4, 4])
-    freqs = itr.phonons.frequencies
-    itr = _get_irt(si_pbesol, [4, 4, 4], solve_dynamical_matrices=False)
-    itr.run_phonon_solver_with_eigvec_rotation()
-    freqs_expanded = itr.phonons.frequencies
-    np.testing.assert_allclose(freqs, freqs_expanded, rtol=0, atol=1e-6)
+    itr.set_grid_point(1)
+    itr.run()
+    assert itr.interaction_strength is not None
+    with pytest.warns(DeprecationWarning, match="delete_interaction_strength"):
+        itr.delete_interaction_strength()
+    assert itr.interaction_strength is None
+
+
+# REMOVE-AT-V5
+def test_run_phonon_solver_at_gamma_deprecated(nacl_pbe: Phono3py):
+    """The deprecated method uses nac_q_direction when is_nac is True."""
+    itr = _get_irt(nacl_pbe, [7, 7, 7], nac_params=nacl_pbe.nac_params)
+    itr.nac_q_direction = [1, 0, 0]
+    for is_nac, highest_freq in ((True, 7.41183870), (False, 4.59488262)):
+        with pytest.warns(DeprecationWarning, match="select_gamma_phonons"):
+            itr.run_phonon_solver_at_gamma(is_nac=is_nac)
+        np.testing.assert_allclose(
+            itr.phonons.frequencies[0, 5], highest_freq, rtol=0, atol=1e-6
+        )
 
 
 def test_degenerate_ids_si(si_pbesol: Phono3py):
     """Test that degenerate_ids gives the sets of phonopy's degenerate_sets.
 
-    The sets are checked at every BZ-grid point after the phonons are solved
-    over the grid, and again after they are solved with eigenvector rotation.
+    The sets are checked at every BZ-grid point.
 
     """
-    for solve_by_rotation in (False, True):
-        itr = _get_irt(si_pbesol, [6, 6, 6], solve_dynamical_matrices=False)
-        itr.run_phonon_solver(solve_by_rotation=solve_by_rotation)
-        freqs = itr.phonons.frequencies
-        assert freqs is not None
-        assert itr.phonons.degenerate_ids is not None
-        num_degenerate = 0
-        for f, ids in zip(freqs, itr.phonons.degenerate_ids, strict=True):
-            sets = [np.flatnonzero(ids == i).tolist() for i in np.unique(ids)]
-            assert sets == degenerate_sets(f)
-            num_degenerate += len(sets) < len(f)
-        assert num_degenerate > 0
+    itr = _get_irt(si_pbesol, [6, 6, 6])
+    num_degenerate = 0
+    for f, ids in zip(itr.phonons.frequencies, itr.phonons.degenerate_ids, strict=True):
+        sets = [np.flatnonzero(ids == i).tolist() for i in np.unique(ids)]
+        assert sets == degenerate_sets(f)
+        num_degenerate += len(sets) < len(f)
+    assert num_degenerate > 0
 
 
 def test_get_all_shortest(aln_lda: Phono3py):
@@ -407,7 +437,7 @@ def test_init_dynamical_matrix_twice(si_pbesol: Phono3py):
     """A second init_dynamical_matrix replaces the copy of phonons at Gamma.
 
     Scaling fc2 by 4 doubles the frequencies. The copy of the phonons at Gamma
-    without NAC, written back by run_phonon_solver_at_gamma, must be made with
+    without NAC, written back by select_gamma_phonons, must be made with
     the new fc2.
 
     """
@@ -430,7 +460,7 @@ def test_init_dynamical_matrix_twice(si_pbesol: Phono3py):
     itr.init_dynamical_matrix(
         si_pbesol.fc2 * 4, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
     )
-    itr.run_phonon_solver_at_gamma()
+    itr.select_gamma_phonons(None)
     np.testing.assert_allclose(
         itr.phonons.frequencies[gp_Gamma, 3:], 2 * freqs_first[3:], rtol=1e-10
     )

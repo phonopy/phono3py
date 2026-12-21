@@ -1084,16 +1084,16 @@ def _init_phph_interaction(
                 dm.show_nac_message()  # type: ignore[union-attr]
             print("Running harmonic phonon calculations...")
             sys.stdout.flush()
-        phono3py.run_phonon_solver()
+        phonons = phono3py.phonons  # Phonons are solved here.
+        assert phonons is not None
 
         if settings.write_phonon:
-            freqs, eigvecs, grid_address = phono3py.get_phonon_data()
             ir_grid_points, ir_grid_weights, _ = get_ir_grid_points(bz_grid)
             ir_grid_points = np.array(bz_grid.grg2bzg[ir_grid_points], dtype="int64")
             filename = write_phonon_to_hdf5(
-                freqs,
-                eigvecs,
-                grid_address,
+                phonons.frequencies,
+                phonons.eigenvectors,
+                bz_grid.addresses,
                 phono3py.mesh_numbers,
                 bz_grid=bz_grid,
                 ir_grid_points=ir_grid_points,
@@ -1109,15 +1109,17 @@ def _init_phph_interaction(
                     print_error()
                 sys.exit(1)
     else:
-        phonons = read_phonon_from_hdf5(phono3py.mesh_numbers, verbose=(log_level > 0))
-        if phonons is None:
+        phonon_data = read_phonon_from_hdf5(
+            phono3py.mesh_numbers, verbose=(log_level > 0)
+        )
+        if phonon_data is None:
             print("Reading phonons failed.")
             if log_level:
                 print_error()
             sys.exit(1)
 
         try:
-            phono3py.set_phonon_data(*phonons)
+            phono3py.set_phonon_data(*phonon_data)
         except RuntimeError as e:
             print_error_message(str(e))
             if log_level:

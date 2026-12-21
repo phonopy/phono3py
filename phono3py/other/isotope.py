@@ -443,8 +443,9 @@ class Isotope:
         Parameters
         ----------
         phonons : Phonons or PhononData
-            Phonons on the BZ grid of this instance. PhononData will be removed
-            in v5.0. Frequencies when the deprecated form is used.
+            Phonons on the BZ grid of this instance. PhononData is deprecated
+            and will be removed in v5.0. Frequencies when the deprecated form
+            is used.
         eigenvectors : ndarray, optional
             Deprecated. Eigenvectors on the BZ grid.
         phonon_done : ndarray, optional
@@ -464,6 +465,12 @@ class Isotope:
 
         # REMOVE-AT-V5
         if isinstance(phonons, PhononData):
+            warnings.warn(
+                "Passing PhononData to set_phonons() is deprecated, and PhononData "
+                "will be removed in v5.0. Pass a Phonons instance.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
             _check_all_phonons_solved(phonons.phonon_done)
             phonons = Phonons(
                 frequencies=phonons.frequencies,
@@ -581,6 +588,7 @@ class Isotope:
             degenerate_ids=degenerate_ids,
         )
 
+    # REMOVE-AT-V5
     def _run_c(self) -> None:
         phonons = self._get_phonons()
         import phono3py._phono3py as phono3c  # type: ignore
@@ -824,6 +832,11 @@ class Isotope:
         return np.array(gamma[self._band_indices])
 
     def _run_py(self) -> None:
+        """Run isotope scattering in Python.
+
+        This is the reference implementation of _run_rust, and it is slow.
+
+        """
         phonons = self._get_phonons()
 
         if self._sigma is None:

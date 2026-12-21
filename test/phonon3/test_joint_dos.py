@@ -589,3 +589,29 @@ def test_jdos_run_phonon_solver_grid_points_deprecated(si_pbesol: Phono3py):
     with pytest.warns(DeprecationWarning, match="get_phonons"):
         _, _, phonon_done = jdos.get_phonons()
     assert (phonon_done == 1).all()
+
+
+# REMOVE-AT-V5
+def test_jdos_run_phonon_solver_at_gamma_deprecated(nacl_pbe: Phono3py):
+    """The deprecated method uses nac_q_direction when is_nac is True."""
+    jdos = JointDos(
+        nacl_pbe.phonon_primitive,
+        nacl_pbe.phonon_supercell,
+        BZGrid(
+            [7, 7, 7],
+            lattice=nacl_pbe.phonon_primitive.cell,
+            symmetry_dataset=nacl_pbe.primitive_symmetry.dataset,
+            store_dense_gp_map=True,
+        ),
+        nacl_pbe.fc2,
+        nac_params=nacl_pbe.nac_params,
+        nac_q_direction=[1, 0, 0],
+    )
+    assert jdos.phonons is not None
+    gp_Gamma = jdos.bz_grid.gp_Gamma
+    for is_nac, highest_freq in ((True, 7.41183870), (False, 4.59488262)):
+        with pytest.warns(DeprecationWarning, match="select_gamma_phonons"):
+            jdos.run_phonon_solver_at_gamma(is_nac=is_nac)
+        np.testing.assert_allclose(
+            jdos.phonons.frequencies[gp_Gamma, 5], highest_freq, rtol=0, atol=1e-6
+        )

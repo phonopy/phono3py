@@ -15,6 +15,11 @@ from phonopy.harmonic.dynamical_matrix import (
     diagonalize_dynamical_matrices,
 )
 from phonopy.phonon.degeneracy import get_degenerate_ids
+from phonopy.phonon.grid import (
+    BZGrid,
+    get_grid_points_by_rotations,
+    get_ir_grid_points,
+)
 from phonopy.physical_units import get_physical_units
 
 
@@ -449,6 +454,145 @@ def run_phonon_solver_py(
             _zero_gamma_acoustic_at(frequencies, phonon_done, [gp], grid_address)
         if degenerate_ids is not None:
             degenerate_ids[gp] = get_degenerate_ids(frequencies[gp : gp + 1])[0]
+
+
+def run_phonon_solver_with_eigvec_rotation(
+    dynamical_matrix: DynamicalMatrix,
+    bz_grid: BZGrid,
+    atomic_permutations: NDArray[np.int64],
+    frequency_conversion_factor: float | None = None,
+    exclude_gamma_acoustic: bool = False,
+) -> tuple[NDArray[np.double], NDArray[np.cdouble]]:
+    """Solve phonons at ir-grid points and rotate them to all BZ-grid points.
+
+    This is a reference implementation, and it is not used in the calculations.
+    The phonons at the grid points that no space group operation reaches are
+    the complex conjugates of those at -q, which are solved if needed. NAC along
+    a q-direction at Gamma is not supported.
+
+    The frequencies agree with those of run_phonon_solver_rust. The
+    eigenvectors can differ by phase factors and by the choice in the degenerate
+    subspaces.
+
+    Parameters
+    ----------
+    dynamical_matrix : DynamicalMatrix
+        Dynamical matrix.
+    bz_grid : BZGrid
+        Grid information in reciprocal space.
+    atomic_permutations : ndarray
+        Atomic permutations of the primitive cell by the space group operations,
+        i.e., Symmetry.atomic_permutations of the primitive cell.
+        shape=(space_group_operations, atoms), dtype='int64'
+    frequency_conversion_factor : float, optional
+        Phonon frequency conversion factor to THz. Default is that of VASP.
+    exclude_gamma_acoustic : bool, optional
+        When True, the frequencies of the three modes at Gamma with the smallest
+        absolute values are set to zero. Default is False.
+
+    Returns
+    -------
+    frequencies : ndarray
+        shape=(bz_grid_points, num_band), dtype='double'
+    eigenvectors : ndarray
+        shape=(bz_grid_points, num_band, num_band), dtype='cdouble'
+
+    """
+    num_grid_points = len(bz_grid.addresses)
+    num_band = len(dynamical_matrix.primitive) * 3
+    frequencies = np.zeros((num_grid_points, num_band), dtype="double")
+    eigenvectors = np.zeros((num_grid_points, num_band, num_band), dtype="cdouble")
+    phonon_done = np.zeros(num_grid_points, dtype="byte")
+
+    def solve_at(grid_points: NDArray[np.int64]) -> None:
+        run_phonon_solver_rust(
+            dynamical_matrix,
+            frequencies,
+            eigenvectors,
+            phonon_done,
+            grid_points,
+            bz_grid.addresses,
+            bz_grid.QDinv,
+            frequency_conversion_factor=frequency_conversion_factor,
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+        )
+
+    ir_grid_points, _, _ = get_ir_grid_points(bz_grid)
+    ir_bz_grid_points = bz_grid.grg2bzg[ir_grid_points]
+    solve_at(ir_bz_grid_points)
+
+    translations = bz_grid.grid_symmetry_dataset.translations  # type: ignore
+    for op_i, rec_i in enumerate(_get_reciprocal_rotation_indices(bz_grid)):
+        for ir_gp in ir_bz_grid_points:
+            gp = get_grid_points_by_rotations(
+                ir_gp,
+                bz_grid,
+                reciprocal_rotations=bz_grid.rotations[rec_i].reshape(1, 3, 3),
+                with_surface=True,
+            )[0]
+            if phonon_done[gp]:
+                continue
+            phonon_done[gp] = 1
+            frequencies[gp] = frequencies[ir_gp]
+            eigenvectors[gp] = _rotate_eigenvectors(
+                eigenvectors[ir_gp],
+                np.dot(bz_grid.QDinv, bz_grid.addresses[gp]),
+                bz_grid.rotations_cartesian[rec_i],
+                translations[op_i],
+                atomic_permutations[op_i],
+            )
+
+    inversion = -np.eye(3, dtype="int64").reshape(1, 3, 3)
+    for gp in range(num_grid_points):
+        if phonon_done[gp]:
+            continue
+        gp_minus_q = get_grid_points_by_rotations(
+            gp, bz_grid, reciprocal_rotations=inversion, with_surface=True
+        )[0]
+        solve_at(np.array([gp_minus_q], dtype="int64"))
+        phonon_done[gp] = 1
+        frequencies[gp] = frequencies[gp_minus_q]
+        eigenvectors[gp] = eigenvectors[gp_minus_q].conj()
+
+    return frequencies, eigenvectors
+
+
+def _get_reciprocal_rotation_indices(bz_grid: BZGrid) -> list[int]:
+    """Return indices of reciprocal rotations of the space group operations.
+
+    The reciprocal rotations that are made by time reversal symmetry are not
+    included.
+
+    """
+    rotations = bz_grid.grid_symmetry_dataset.rotations  # type: ignore
+    indices = []
+    for rot in rotations:
+        for i, rec_rot in enumerate(bz_grid.reciprocal_operations):
+            if (rec_rot.T == rot).all():
+                indices.append(i)
+                break
+    assert len(indices) == len(rotations)
+    return indices
+
+
+def _rotate_eigenvectors(
+    eigenvectors: NDArray[np.cdouble],
+    rotated_qpoint: NDArray[np.double],
+    rotation_cartesian: NDArray[np.double],
+    translation: NDArray[np.double],
+    atomic_permutation: NDArray[np.int64],
+) -> NDArray[np.cdouble]:
+    """Return eigenvectors at Rq made from those at q.
+
+    e_j'(Rq) = R e_j(q) exp(-i Rq.tau), where j and j' are the atoms before and
+    after the operation (R, tau).
+
+    """
+    num_band = len(eigenvectors)
+    phase_factor = np.exp(-2j * np.pi * np.dot(rotated_qpoint, translation))
+    vectors = eigenvectors.reshape(-1, 3, num_band)[atomic_permutation]
+    rotated = np.einsum("ab,jbn->jan", rotation_cartesian, vectors)
+    return rotated.reshape(num_band, num_band) * phase_factor
 
 
 def zero_gamma_acoustic_frequencies(

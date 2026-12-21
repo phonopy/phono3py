@@ -201,7 +201,7 @@ class JointDos:
         None before the dynamical matrix is initialized. The arrays in the
         returned Phonons are those used in this instance, not copies. The
         values at Gamma are replaced by set_grid_point() and
-        run_phonon_solver_at_gamma().
+        select_gamma_phonons().
 
         """
         if self._grid_phonons is None:
@@ -288,11 +288,8 @@ class JointDos:
         self._set_triplets()
         self._joint_dos = None
 
-        assert self._grid_phonons is not None
         is_gamma = grid_point == self._bz_grid.gp_Gamma
-        self._grid_phonons.select_gamma_phonons(
-            self._nac_q_direction if is_gamma else None
-        )
+        self.select_gamma_phonons(self._nac_q_direction if is_gamma else None)
 
     def run_phonon_solver(
         self,
@@ -323,8 +320,30 @@ class JointDos:
         assert self._grid_phonons is not None
         self._grid_phonons.solve()
 
+    def select_gamma_phonons(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
+    ) -> None:
+        """Select the phonons at Gamma with or without NAC.
+
+        The phonons at Gamma in the arrays are replaced. The phonons on all grid
+        points are solved first if needed. The nac_q_direction attribute is
+        neither used nor changed.
+
+        Parameters
+        ----------
+        nac_q_direction : array_like or None
+            q-direction in reduced coordinates for NAC at Gamma, or None for
+            no NAC.
+
+        """
+        assert self._grid_phonons is not None
+        self._grid_phonons.select_gamma_phonons(nac_q_direction)
+
+    # REMOVE-AT-V5
     def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
         """Put phonons at Gamma with or without NAC in the arrays.
+
+        Deprecated. Use select_gamma_phonons().
 
         Parameters
         ----------
@@ -333,10 +352,13 @@ class JointDos:
             otherwise without NAC. Default is False.
 
         """
-        assert self._grid_phonons is not None
-        self._grid_phonons.select_gamma_phonons(
-            self._nac_q_direction if is_nac else None
+        warnings.warn(
+            "run_phonon_solver_at_gamma() is deprecated and will be removed in "
+            "v5.0. Use select_gamma_phonons(nac_q_direction).",
+            DeprecationWarning,
+            stacklevel=2,
         )
+        self.select_gamma_phonons(self._nac_q_direction if is_nac else None)
 
     def run(self) -> None:
         """Calculate joint-density-of-states."""

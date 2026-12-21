@@ -13,22 +13,14 @@ from phonopy.harmonic.dynamical_matrix import (
     NacParams,
     get_dynamical_matrix,
 )
-from phonopy.phonon.grid import (
-    BZGrid,
-    get_grid_points_by_rotations,
-    get_ir_grid_points,
-)
+from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
-from phono3py.phonon.solver import (
-    PhononData,
-    run_phonon_solver_c,
-    run_phonon_solver_rust,
-)
+from phono3py.phonon.solver import run_phonon_solver_with_eigvec_rotation
 from phono3py.phonon3.real_to_reciprocal import RealToReciprocal
 from phono3py.phonon3.reciprocal_to_normal import ReciprocalToNormal
 from phono3py.phonon3.triplets import get_nosym_triplets_at_q, get_triplets_at_q
@@ -224,9 +216,9 @@ class Interaction:
             degenerate subspaces. See get_triplets_integration_weights.
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust', used by ``run``,
-            ``run_phonon_solver`` and ``run_phonon_solver_at_gamma``. It can
+            ``run_phonon_solver`` and ``select_gamma_phonons``. It can
             be overridden per call through the ``lang`` argument of ``run``.
-            'Python' falls back to the C phonon solver, since there is no
+            'Python' uses the Rust phonon solver, since there is no
             pure-Python phonon solver over the grid.
 
         """
@@ -514,7 +506,7 @@ class Interaction:
         None before init_dynamical_matrix() is called. The arrays in the
         returned Phonons are those used in this instance, not copies. The
         values at Gamma are replaced by set_grid_point() and
-        run_phonon_solver_at_gamma().
+        select_gamma_phonons().
 
         """
         if self._grid_phonons is None:
@@ -674,7 +666,7 @@ class Interaction:
                     ir_map_at_q,
                 ) = get_triplets_at_q(grid_point, self._bz_grid)
 
-        self.run_phonon_solver_at_gamma(is_nac=is_gamma)
+        self.select_gamma_phonons(self._nac_q_direction if is_gamma else None)
 
         reciprocal_lattice = np.linalg.inv(self._primitive.cell)
         for triplet in triplets_at_q:
@@ -761,7 +753,7 @@ class Interaction:
     def run_phonon_solver(
         self,
         grid_points: Sequence[int] | NDArray[np.int64] | None = None,  # REMOVE-AT-V5
-        solve_by_rotation: bool = False,
+        solve_by_rotation: bool | None = None,  # REMOVE-AT-V5
     ) -> None:
         """Solve phonons on all BZ-grid points.
 
@@ -773,9 +765,10 @@ class Interaction:
         ----------
         grid_points : array_like or None, optional
             Deprecated. It has no effect and will be removed in v5.0.
-        solve_by_rotation : bool, optional
-            When True, run_phonon_solver_with_eigvec_rotation is used. Default
-            is False.
+        solve_by_rotation : bool or None, optional
+            Deprecated and will be removed in v5.0. When True,
+            run_phonon_solver_with_eigvec_rotation is used. Default is None,
+            which means False.
 
         """
         # REMOVE-AT-V5
@@ -787,9 +780,19 @@ class Interaction:
                 stacklevel=2,
             )
 
+        # REMOVE-AT-V5
+        if solve_by_rotation is not None:
+            warnings.warn(
+                "solve_by_rotation parameter is deprecated and will be removed in "
+                "v5.0. Use phono3py.phonon.solver."
+                "run_phonon_solver_with_eigvec_rotation.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         grid_phonons = self._get_initialized_grid_phonons()
-        if solve_by_rotation:
-            self.run_phonon_solver_with_eigvec_rotation()
+        if solve_by_rotation:  # REMOVE-AT-V5
+            self._set_phonons_by_rotation()
         elif not grid_phonons.solved:
             grid_phonons.select_gamma_phonons(self._nac_q_direction)
 
@@ -821,10 +824,29 @@ class Interaction:
             print(" init_phph_interaction(exclude_gamma_acoustic=True) in Python.")
             print("=" * 63)
 
+    def select_gamma_phonons(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
+    ) -> None:
+        """Select the phonons at Gamma with or without NAC.
+
+        The phonons at Gamma in the arrays are replaced. The phonons on all grid
+        points are solved first if needed. The nac_q_direction attribute is
+        neither used nor changed.
+
+        Parameters
+        ----------
+        nac_q_direction : array_like or None
+            q-direction in reduced coordinates for NAC at Gamma, or None for
+            no NAC.
+
+        """
+        self._get_initialized_grid_phonons().select_gamma_phonons(nac_q_direction)
+
+    # REMOVE-AT-V5
     def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
         """Put phonons at Gamma with or without NAC in the arrays.
 
-        The phonons on all grid points are solved first if needed.
+        Deprecated. Use select_gamma_phonons().
 
         Parameters
         ----------
@@ -833,131 +855,60 @@ class Interaction:
             otherwise without NAC. Default is False.
 
         """
-        self._get_initialized_grid_phonons().select_gamma_phonons(
-            self._nac_q_direction if is_nac else None
+        warnings.warn(
+            "run_phonon_solver_at_gamma() is deprecated and will be removed in "
+            "v5.0. Use select_gamma_phonons(nac_q_direction).",
+            DeprecationWarning,
+            stacklevel=2,
         )
+        self.select_gamma_phonons(self._nac_q_direction if is_nac else None)
 
+    # REMOVE-AT-V5
     def run_phonon_solver_with_eigvec_rotation(self) -> None:
-        """Phonons at ir-grid-points are copied by proper rotations.
+        """Solve phonons at ir-grid points and rotate them to all grid points.
 
-        Some phonons that are not covered by rotations are solved. All
-        phonons are replaced even when they have already been solved.
+        Deprecated. Use phono3py.phonon.solver.run_phonon_solver_with_eigvec_rotation.
+        All phonons are replaced even when they have already been solved.
 
         """
+        warnings.warn(
+            "Interaction.run_phonon_solver_with_eigvec_rotation() is deprecated and "
+            "will be removed in v5.0. Use the function of the same name in "
+            "phono3py.phonon.solver.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._set_phonons_by_rotation()
+
+    # REMOVE-AT-V5
+    def _set_phonons_by_rotation(self) -> None:
         grid_phonons = self._get_initialized_grid_phonons()
-        phonons = grid_phonons.phonon_data
-        phonons.phonon_done[:] = 0
-        ir_grid_points, _, _ = get_ir_grid_points(self._bz_grid)
-        ir_bz_grid_points = self._bz_grid.grg2bzg[ir_grid_points]
-        self._solve_phonons_at(phonons, ir_bz_grid_points)
-
-        d2r_map = self._get_reciprocal_rotations_in_space_group_operations()
-        perms = self._primitive_symmetry.atomic_permutations
-
-        for d_i, r_i in enumerate(d2r_map):
-            rot = self._bz_grid.rotations[r_i]
-            r_cart = self._bz_grid.rotations_cartesian[r_i]
-            for irgp in ir_bz_grid_points:
-                bzgp = get_grid_points_by_rotations(
-                    irgp,
-                    self._bz_grid,
-                    reciprocal_rotations=rot.reshape(1, 3, 3),
-                    with_surface=True,
-                )[0]
-                if phonons.phonon_done[bzgp]:
-                    continue
-
-                self._rotate_eigvecs(phonons, irgp, bzgp, r_cart, perms[d_i], d_i)
-
-        self._set_phonons_at_minus_q(phonons)
-        grid_phonons.set_phonons(phonons.frequencies, phonons.eigenvectors)
+        assert self._dm is not None
+        frequencies, eigenvectors = run_phonon_solver_with_eigvec_rotation(
+            self._dm,
+            self._bz_grid,
+            self._primitive_symmetry.atomic_permutations,
+            frequency_conversion_factor=self._frequency_factor_to_THz,
+            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+        )
+        grid_phonons.set_phonons(frequencies, eigenvectors)
         grid_phonons.select_gamma_phonons(self._nac_q_direction)
 
-    def _get_reciprocal_rotations_in_space_group_operations(self) -> list[int]:
-        """Collect reciprocal rotations that belong to space group operations.
-
-        Exclude reciprocal rotations that are made by time reversal symmetry.
-
-        Returns
-        -------
-        d2r_map : list
-            Indices of reciprocal rotations.
-
-        """
-        d2r_map = []
-        for rot in self._bz_grid.grid_symmetry_dataset.rotations:  # type: ignore
-            for i, rec_r in enumerate(self._bz_grid.reciprocal_operations):
-                if (rec_r.T == rot).all():
-                    d2r_map.append(i)
-                    break
-
-        assert len(d2r_map) == len(self._bz_grid.grid_symmetry_dataset.rotations)  # type: ignore
-
-        return d2r_map
-
-    def _rotate_eigvecs(
-        self,
-        phonons: PhononData,
-        orig_gp: int,
-        bzgp: int,
-        r_cart: NDArray[np.double],
-        perm: NDArray[np.int64],
-        t_i: int,
-    ) -> None:
-        r"""Rotate eigenvectors at q to those Rq.
-
-        e_j'(Rq) = R e_j(q) exp(-iRq.\tau)
-
-        """
-        Rq = np.dot(self._bz_grid.QDinv, self._bz_grid.addresses[bzgp])
-        tau = self._bz_grid.grid_symmetry_dataset.translations[t_i]  # type: ignore
-        phase_factor = np.exp(-2j * np.pi * np.dot(Rq, tau))
-        phonons.phonon_done[bzgp] = 1
-        phonons.frequencies[bzgp, :] = phonons.frequencies[orig_gp, :]
-        eigvecs = phonons.eigenvectors[orig_gp, :, :] * phase_factor
-        for i, vec in enumerate(eigvecs.T):
-            vec_perm = vec.reshape(-1, 3)[perm, :].T
-            vec_rot = np.dot(r_cart, vec_perm).T.ravel()
-            phonons.eigenvectors[bzgp, :, i] = vec_rot
-
-    def _set_phonons_at_minus_q(self, phonons: PhononData) -> None:
-        """Phonons at -q are given by phonons at q.
-
-        A few points may be uncovered by rotations. The phonons at -q of those
-        points are solved.
-
-        """
-        r_inv = -np.eye(3, dtype="int64")
-        for bzgp, done in enumerate(phonons.phonon_done):
-            if done:
-                continue
-
-            # Get grid point at -q.
-            bzgp_mq = get_grid_points_by_rotations(
-                bzgp,
-                self._bz_grid,
-                reciprocal_rotations=r_inv.reshape(1, 3, 3),
-                with_surface=True,
-            )[0]
-
-            if phonons.phonon_done[bzgp_mq] == 0:
-                self._solve_phonons_at(phonons, np.array([bzgp_mq], dtype="int64"))
-
-            phonons.phonon_done[bzgp] = 1
-            phonons.frequencies[bzgp, :] = phonons.frequencies[bzgp_mq, :]
-            phonons.eigenvectors[bzgp, :, :] = np.conj(
-                phonons.eigenvectors[bzgp_mq, :, :]
-            )
-
-        assert (phonons.phonon_done == 1).all()
-
+    # REMOVE-AT-V5
     def delete_interaction_strength(self) -> None:
         """Delete large arrays loosely.
+
+        Deprecated and will be removed in v5.0.
 
         Memory deallocation would rely on garbage collector of python.
         So this may not work as expected.
 
         """
+        warnings.warn(
+            "delete_interaction_strength() is deprecated and will be removed in v5.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self._interaction_strength = None
         self._g_zero = None
 
@@ -991,6 +942,7 @@ class Interaction:
                 fc3_nonzero_indices, dtype="byte", order="C"
             )
 
+    # REMOVE-AT-V5
     def _run_c(self, g_zero: NDArray[np.byte] | None) -> None:
         import phono3py._phono3py as phono3c  # type: ignore
 
@@ -1093,31 +1045,14 @@ class Interaction:
             )
         return self._grid_phonons
 
-    def _solve_phonons_at(
-        self, phonons: PhononData, grid_points: NDArray[np.int64]
-    ) -> None:
-        """Solve phonons without NAC at Gamma at the grid points not solved yet.
+    def _run_py(self) -> None:
+        """Calculate the interaction strength in Python.
 
-        This is used only by ``run_phonon_solver_with_eigvec_rotation``.
+        This is the reference implementation of _run_rust. It is slow and
+        calculates all elements without using g_zero. symmetrize_fc3q is not
+        supported.
 
         """
-        assert self._dm is not None
-        solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
-        solver(
-            self._dm,
-            phonons.frequencies,
-            phonons.eigenvectors,
-            phonons.phonon_done,
-            grid_points,
-            self._bz_grid.addresses,
-            self._bz_grid.QDinv,
-            frequency_conversion_factor=self._frequency_factor_to_THz,
-            nac_q_direction=None,
-            lapack_zheev_uplo=self._lapack_zheev_uplo,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-        )
-
-    def _run_py(self):
         assert self._interaction_strength is not None
         assert self._triplets_at_q is not None
         assert self._grid_phonons is not None

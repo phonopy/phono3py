@@ -394,11 +394,11 @@ class SpectralFunction:
             self._pp.run_phonon_solver()
 
         # Set phonon at Gamma without NAC for finding max_phonon_freq.
-        self._pp.run_phonon_solver_at_gamma()
+        self._pp.select_gamma_phonons(None)
         phonons = self._pp.phonons.frequencies
         assert phonons is not None
         max_phonon_freq = np.amax(phonons)
-        self._pp.run_phonon_solver_at_gamma(is_nac=True)
+        self._pp.select_gamma_phonons(self._pp.nac_q_direction)
 
         self._frequency_points = get_frequency_points(
             max_phonon_freq=max_phonon_freq,

@@ -72,8 +72,8 @@ def test_get_integration_weights(si_pbesol_111: Phono3py):
     """
     si_pbesol_111.mesh_numbers = [4, 4, 4]
     si_pbesol_111.init_phph_interaction()
-    si_pbesol_111.run_phonon_solver()
-    frequencies, _, _ = si_pbesol_111.get_phonon_data()
+    assert si_pbesol_111.phonons is not None
+    frequencies = si_pbesol_111.phonons.frequencies
     bzgrid = si_pbesol_111.grid
     assert bzgrid is not None
     grg_frequencies = frequencies[bzgrid.grg2bzg]
@@ -221,8 +221,8 @@ def test_get_integration_weights_rust_vs_c(si_pbesol_111: Phono3py):
 
     si_pbesol_111.mesh_numbers = [4, 4, 4]
     si_pbesol_111.init_phph_interaction()
-    si_pbesol_111.run_phonon_solver()
-    frequencies, _, _ = si_pbesol_111.get_phonon_data()
+    assert si_pbesol_111.phonons is not None
+    frequencies = si_pbesol_111.phonons.frequencies
     bzgrid = si_pbesol_111.grid
     assert bzgrid is not None
     grg_frequencies = frequencies[bzgrid.grg2bzg]
