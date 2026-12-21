@@ -13,7 +13,6 @@ from phonopy.harmonic.dynamical_matrix import (
     NacParams,
     get_dynamical_matrix,
 )
-from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.phonon.grid import (
     BZGrid,
     get_grid_points_by_rotations,
@@ -24,12 +23,11 @@ from phonopy.structure.cells import Primitive, Supercell
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import log_dispatch, resolve_lang
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon.solver import (
     PhononData,
     run_phonon_solver_c,
-    run_phonon_solver_py,
     run_phonon_solver_rust,
-    zero_gamma_acoustic_frequencies,
 )
 from phono3py.phonon3.real_to_reciprocal import RealToReciprocal
 from phono3py.phonon3.reciprocal_to_normal import ReciprocalToNormal
@@ -292,11 +290,7 @@ class Interaction:
         self._interaction_strength: NDArray[np.double] | None = None
         self._g_zero: NDArray[np.byte] | None = None
 
-        self._phonons: PhononData | None = None
-        self._phonon_all_done: bool = False
-        self._done_nac_at_gamma: bool = False  # Phonon at Gamma is calculated with NAC.
-        self._frequencies_at_gamma: NDArray[np.double] | None = None
-        self._eigenvectors_at_gamma: NDArray[np.cdouble] | None = None
+        self._grid_phonons: GridPhonons | None = None
         self._dm: DynamicalMatrix | None = None
         self._nac_params: NacParams | None = None
         self._nac_q_direction: NDArray[np.double] | None = None
@@ -322,7 +316,7 @@ class Interaction:
         The backend is determined by ``self._lang`` (set at construction).
 
         """
-        if not self._phonon_all_done:
+        if not self.phonon_all_done:
             self.run_phonon_solver()
 
         if self._triplets_at_q is None:
@@ -407,15 +401,8 @@ class Interaction:
 
     @property
     def phonon_all_done(self) -> bool:
-        """Return whether phonon calculation is done at all grid points.
-
-        True value is set in run_phonon_solver(). Even when False, it is
-        possible that all phonons are already calculated, but it is safer to
-        think some of phonons are not calculated yet. To be sure, check
-        (self.phonons.phonon_done == 0).any().
-
-        """
-        return self._phonon_all_done
+        """Return whether phonons on all grid points have been solved or set."""
+        return self._grid_phonons is not None and self._grid_phonons.solved
 
     def get_triplets_at_q(
         self,
@@ -515,23 +502,25 @@ class Interaction:
             DeprecationWarning,
             stacklevel=2,
         )
-        if self._phonons is None:
+        if self._grid_phonons is None:
             return None, None, None
-        return (
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
-        )
+        phonons = self._grid_phonons.phonon_data
+        return phonons.frequencies, phonons.eigenvectors, phonons.phonon_done
 
     @property
-    def phonons(self) -> PhononData | None:
-        """Return phonons on grid.
+    def phonons(self) -> Phonons | None:
+        """Return phonons on all grid points, solving them first if needed.
 
         None before init_dynamical_matrix() is called. The arrays in the
-        returned PhononData are those used in this instance, not copies.
+        returned Phonons are those used in this instance, not copies. The
+        values at Gamma are replaced by set_grid_point() and
+        run_phonon_solver_at_gamma().
 
         """
-        return self._phonons
+        if self._grid_phonons is None:
+            return None
+        self.run_phonon_solver()
+        return self._grid_phonons.phonons
 
     @property
     def frequency_factor_to_THz(self) -> float:
@@ -641,7 +630,14 @@ class Interaction:
         self._g_zero = g_zero
 
     def set_grid_point(self, grid_point: int, store_triplets_map: bool = False) -> None:
-        """Set grid point and prepare grid point triplets."""
+        """Set grid point and prepare grid point triplets.
+
+        The phonons at Gamma are those with NAC along nac_q_direction only
+        when grid_point is Gamma. The phonons on all grid points are solved
+        first if needed.
+
+        """
+        is_gamma = bool(grid_point == self._bz_grid.gp_Gamma)
         if not self._is_mesh_symmetry:
             (
                 triplets_at_q,
@@ -652,9 +648,7 @@ class Interaction:
         else:
             # Special treatment of symmetry is applied when q_direction is used
             # at Gamma point = (0 0 0).
-            if (
-                self._bz_grid.addresses[grid_point] == 0
-            ).all() and self._nac_q_direction is not None:
+            if is_gamma and self._nac_q_direction is not None:
                 rotations = []
                 for i, r in enumerate(self._bz_grid.reciprocal_operations):
                     dq = self._nac_q_direction
@@ -681,21 +675,7 @@ class Interaction:
                     ir_map_at_q,
                 ) = get_triplets_at_q(grid_point, self._bz_grid)
 
-            # Re-calculate phonon at Gamma-point when q-direction is given.
-            if (self._bz_grid.addresses[grid_point] == 0).all():
-                self.run_phonon_solver_at_gamma(is_nac=True)
-            elif self._done_nac_at_gamma:
-                if self._nac_q_direction is None:
-                    self.run_phonon_solver_at_gamma()
-                else:
-                    msg = (
-                        "Phonons at Gamma has been calculated with NAC, "
-                        "but ph-ph interaction is expected to calculate at "
-                        "non-Gamma point. Setting Interaction.nac_q_direction = "
-                        "None, can avoid raising this exception to re-run phonon "
-                        "calculation at Gamma without NAC."
-                    )
-                    raise RuntimeError(msg)
+        self.run_phonon_solver_at_gamma(is_nac=is_gamma)
 
         reciprocal_lattice = np.linalg.inv(self._primitive.cell)
         for triplet in triplets_at_q:
@@ -737,9 +717,7 @@ class Interaction:
     ) -> None:
         """Prepare for phonon calculation on grid.
 
-        Phonons at Gamma without NAC are solved here, and a copy of them is
-        stored (see ``_store_phonon_at_gamma``). Phonons at the other grid
-        points are solved later.
+        Phonons are not solved here. They are solved when they are needed.
 
         """
         self._nac_params = nac_params
@@ -753,8 +731,14 @@ class Interaction:
             decimals=decimals,
             lang=_dm_lang,
         )
-        self._allocate_phonon()
-        self._store_phonon_at_gamma()
+        self._grid_phonons = GridPhonons(
+            self._dm,
+            self._bz_grid,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
+            lapack_zheev_uplo=self._lapack_zheev_uplo,
+            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            lang=self._lang,
+        )
 
     def set_phonon_data(
         self,
@@ -772,39 +756,43 @@ class Interaction:
             raise RuntimeError(
                 "Input grid addresses are inconsistent. Setting phonons failed."
             )
-        else:
-            if self._phonons is None:
-                raise RuntimeError(
-                    "Phonons are not initialized. Call init_dynamical_matrix() first."
-                )
-            self._phonons.phonon_done[:] = 1
-            self._phonons.frequencies[:] = frequencies
-            self._phonons.eigenvectors[:] = eigenvectors
-            gp_Gamma = self._bz_grid.gp_Gamma
-            if self._exclude_gamma_acoustic:
-                zero_gamma_acoustic_frequencies(
-                    self._phonons.frequencies, self._phonons.phonon_done, gp_Gamma
-                )
-            self._frequencies_at_gamma = self._phonons.frequencies[gp_Gamma].copy()
-            self._eigenvectors_at_gamma = self._phonons.eigenvectors[gp_Gamma].copy()
-            self._update_degenerate_ids()
+
+        self._get_initialized_grid_phonons().set_phonons(frequencies, eigenvectors)
 
     def run_phonon_solver(
         self,
-        grid_points: Sequence[int] | NDArray[np.int64] | None = None,
+        grid_points: Sequence[int] | NDArray[np.int64] | None = None,  # REMOVE-AT-V5
         solve_by_rotation: bool = False,
     ) -> None:
-        """Run phonon solver at BZ-grid points."""
-        if grid_points is None:
-            if solve_by_rotation:
-                self.run_phonon_solver_with_eigvec_rotation()
-            else:
-                self._run_phonon_solver_on_grid(
-                    np.arange(len(self._bz_grid.addresses), dtype="int64")
-                )
-            self._phonon_all_done = True
-        else:
-            self._run_phonon_solver_on_grid(np.asarray(grid_points, dtype="int64"))
+        """Solve phonons on all BZ-grid points.
+
+        Nothing is done when the phonons have already been solved, unless
+        solve_by_rotation is True. After solving, the phonons at Gamma are
+        those with NAC when nac_q_direction is set.
+
+        Parameters
+        ----------
+        grid_points : array_like or None, optional
+            Deprecated. It has no effect and will be removed in v5.0.
+        solve_by_rotation : bool, optional
+            When True, run_phonon_solver_with_eigvec_rotation is used. Default
+            is False.
+
+        """
+        # REMOVE-AT-V5
+        if grid_points is not None:
+            warnings.warn(
+                "grid_points parameter is deprecated and will be removed in v5.0. "
+                "Phonons on all grid points are solved.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        grid_phonons = self._get_initialized_grid_phonons()
+        if solve_by_rotation:
+            self.run_phonon_solver_with_eigvec_rotation()
+        elif not grid_phonons.solved:
+            grid_phonons.select_gamma_phonons(self._nac_q_direction)
 
     def warn_gamma_acoustic_above_cutoff(self) -> None:
         """Warn about acoustic modes at Gamma not below the cutoff frequency.
@@ -816,10 +804,11 @@ class Interaction:
 
         """
         lines = []
-        if not self._exclude_gamma_acoustic and self._frequencies_at_gamma is not None:
+        if not self._exclude_gamma_acoustic and self._grid_phonons is not None:
+            freqs = self._grid_phonons.frequencies_at_gamma_without_nac
             lines = [
                 f"   band {i + 1}: {freq:.6g}"
-                for i, freq in enumerate(self._frequencies_at_gamma[:3])
+                for i, freq in enumerate(freqs[:3])
                 if not (freq < self._cutoff_frequency)
             ]
         if lines:
@@ -834,11 +823,9 @@ class Interaction:
             print("=" * 63)
 
     def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
-        """Run phonon solver at Gamma point.
+        """Put phonons at Gamma with or without NAC in the arrays.
 
-        Run phonon solver at Gamma point with/without NAC. When `self._nac_q_direction`
-        is None, always without NAC. `self._nac_q_direction` will be unchanged in any
-        case.
+        The phonons on all grid points are solved first if needed.
 
         Parameters
         ----------
@@ -847,50 +834,23 @@ class Interaction:
             otherwise without NAC. Default is False.
 
         """
-        if self._phonons is None:
-            raise RuntimeError(
-                "Phonons are not initialized. Call init_dynamical_matrix() first."
-            )
-
-        if not is_nac and self._frequencies_at_gamma is not None:
-            gp_Gamma = self._bz_grid.gp_Gamma
-            self._phonons.frequencies[gp_Gamma] = self._frequencies_at_gamma
-            self._phonons.eigenvectors[gp_Gamma] = self._eigenvectors_at_gamma
-            self._update_degenerate_ids(None if gp_Gamma is None else [gp_Gamma])
-            return
-
-        self._phonons.phonon_done[self._bz_grid.gp_Gamma] = 0
-        if is_nac:
-            self._done_nac_at_gamma = True
-            self.run_phonon_solver([self._bz_grid.gp_Gamma])
-        else:
-            self._done_nac_at_gamma = False
-            _nac_q_direction = self._nac_q_direction
-            self._nac_q_direction = None
-            self.run_phonon_solver([self._bz_grid.gp_Gamma])
-            self._nac_q_direction = _nac_q_direction
+        self._get_initialized_grid_phonons().select_gamma_phonons(
+            self._nac_q_direction if is_nac else None
+        )
 
     def run_phonon_solver_with_eigvec_rotation(self) -> None:
         """Phonons at ir-grid-points are copied by proper rotations.
 
-        Some phonons that are not covered by rotations are solved.
-
-        The following data are updated.
-            self._phonons.frequencies
-            self._phonons.eigenvectors
-            self._phonons.phonon_done
-            self._phonons.degenerate_ids
+        Some phonons that are not covered by rotations are solved. All
+        phonons are replaced even when they have already been solved.
 
         """
-        if self._phonons is None:
-            raise RuntimeError(
-                "Phonons are not initialized. Call init_dynamical_matrix() first."
-            )
-
-        self._phonons.phonon_done[:] = 0
+        grid_phonons = self._get_initialized_grid_phonons()
+        phonons = grid_phonons.phonon_data
+        phonons.phonon_done[:] = 0
         ir_grid_points, _, _ = get_ir_grid_points(self._bz_grid)
         ir_bz_grid_points = self._bz_grid.grg2bzg[ir_grid_points]
-        self.run_phonon_solver(grid_points=ir_bz_grid_points)
+        self._solve_phonons_at(phonons, ir_bz_grid_points)
 
         d2r_map = self._get_reciprocal_rotations_in_space_group_operations()
         perms = self._primitive_symmetry.atomic_permutations
@@ -905,13 +865,14 @@ class Interaction:
                     reciprocal_rotations=rot.reshape(1, 3, 3),
                     with_surface=True,
                 )[0]
-                if self._phonons.phonon_done[bzgp]:
+                if phonons.phonon_done[bzgp]:
                     continue
 
-                self._rotate_eigvecs(irgp, bzgp, r_cart, perms[d_i], d_i)
+                self._rotate_eigvecs(phonons, irgp, bzgp, r_cart, perms[d_i], d_i)
 
-        self._set_phonons_at_minus_q()
-        self._update_degenerate_ids()
+        self._set_phonons_at_minus_q(phonons)
+        grid_phonons.set_phonons(phonons.frequencies, phonons.eigenvectors)
+        grid_phonons.select_gamma_phonons(self._nac_q_direction)
 
     def _get_reciprocal_rotations_in_space_group_operations(self) -> list[int]:
         """Collect reciprocal rotations that belong to space group operations.
@@ -937,6 +898,7 @@ class Interaction:
 
     def _rotate_eigvecs(
         self,
+        phonons: PhononData,
         orig_gp: int,
         bzgp: int,
         r_cart: NDArray[np.double],
@@ -948,30 +910,26 @@ class Interaction:
         e_j'(Rq) = R e_j(q) exp(-iRq.\tau)
 
         """
-        assert self._phonons is not None
-
         Rq = np.dot(self._bz_grid.QDinv, self._bz_grid.addresses[bzgp])
         tau = self._bz_grid.grid_symmetry_dataset.translations[t_i]  # type: ignore
         phase_factor = np.exp(-2j * np.pi * np.dot(Rq, tau))
-        self._phonons.phonon_done[bzgp] = 1
-        self._phonons.frequencies[bzgp, :] = self._phonons.frequencies[orig_gp, :]
-        eigvecs = self._phonons.eigenvectors[orig_gp, :, :] * phase_factor
+        phonons.phonon_done[bzgp] = 1
+        phonons.frequencies[bzgp, :] = phonons.frequencies[orig_gp, :]
+        eigvecs = phonons.eigenvectors[orig_gp, :, :] * phase_factor
         for i, vec in enumerate(eigvecs.T):
             vec_perm = vec.reshape(-1, 3)[perm, :].T
             vec_rot = np.dot(r_cart, vec_perm).T.ravel()
-            self._phonons.eigenvectors[bzgp, :, i] = vec_rot
+            phonons.eigenvectors[bzgp, :, i] = vec_rot
 
-    def _set_phonons_at_minus_q(self) -> None:
+    def _set_phonons_at_minus_q(self, phonons: PhononData) -> None:
         """Phonons at -q are given by phonons at q.
 
         A few points may be uncovered by rotations. The phonons at -q of those
         points are solved.
 
         """
-        assert self._phonons is not None
-
         r_inv = -np.eye(3, dtype="int64")
-        for bzgp, done in enumerate(self._phonons.phonon_done):
+        for bzgp, done in enumerate(phonons.phonon_done):
             if done:
                 continue
 
@@ -983,23 +941,16 @@ class Interaction:
                 with_surface=True,
             )[0]
 
-            if self._phonons.phonon_done[bzgp_mq] == 0:
-                self.run_phonon_solver(
-                    grid_points=np.array(
-                        [
-                            bzgp_mq,
-                        ],
-                        dtype="int64",
-                    )
-                )
+            if phonons.phonon_done[bzgp_mq] == 0:
+                self._solve_phonons_at(phonons, np.array([bzgp_mq], dtype="int64"))
 
-            self._phonons.phonon_done[bzgp] = 1
-            self._phonons.frequencies[bzgp, :] = self._phonons.frequencies[bzgp_mq, :]
-            self._phonons.eigenvectors[bzgp, :, :] = np.conj(
-                self._phonons.eigenvectors[bzgp_mq, :, :]
+            phonons.phonon_done[bzgp] = 1
+            phonons.frequencies[bzgp, :] = phonons.frequencies[bzgp_mq, :]
+            phonons.eigenvectors[bzgp, :, :] = np.conj(
+                phonons.eigenvectors[bzgp_mq, :, :]
             )
 
-        assert (self._phonons.phonon_done == 1).all()
+        assert (phonons.phonon_done == 1).all()
 
     def delete_interaction_strength(self) -> None:
         """Delete large arrays loosely.
@@ -1067,12 +1018,13 @@ class Interaction:
         else:
             openmp_per_triplets = self._openmp_per_triplets
 
-        assert self._phonons is not None
+        assert self._grid_phonons is not None
+        phonons = self._grid_phonons.phonon_data
         phono3c.interaction(
             self._interaction_strength,
             _g_zero,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
+            phonons.frequencies,
+            phonons.eigenvectors,
             self._triplets_at_q,
             self._bz_grid.addresses,
             self._bz_grid.D_diag,
@@ -1107,12 +1059,13 @@ class Interaction:
         else:
             _g_zero = g_zero
 
-        assert self._phonons is not None
+        assert self._grid_phonons is not None
+        phonons = self._grid_phonons.phonon_data
         run_interaction_rust(
             self._interaction_strength,
             _g_zero,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
+            phonons.frequencies,
+            phonons.eigenvectors,
             self._triplets_at_q,
             self._bz_grid.addresses,
             self._bz_grid.D_diag,
@@ -1133,31 +1086,43 @@ class Interaction:
         self._interaction_strength *= self._unit_conversion
         self._g_zero = g_zero
 
-    def _run_phonon_solver_on_grid(self, grid_points: NDArray[np.int64]) -> None:
+    def _get_initialized_grid_phonons(self) -> GridPhonons:
+        """Return the GridPhonons instance, or raise if it does not exist yet."""
+        if self._grid_phonons is None:
+            raise RuntimeError(
+                "Phonons are not initialized. Call init_dynamical_matrix() first."
+            )
+        return self._grid_phonons
+
+    def _solve_phonons_at(
+        self, phonons: PhononData, grid_points: NDArray[np.int64]
+    ) -> None:
+        """Solve phonons without NAC at Gamma at the grid points not solved yet.
+
+        This is used only by ``run_phonon_solver_with_eigvec_rotation``.
+
+        """
         assert self._dm is not None
-        assert self._phonons is not None
-        # "Python" falls back to the C phonon solver; there is no pure-Python
-        # grid-wide phonon solver implementation.
         solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
         solver(
             self._dm,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
+            phonons.frequencies,
+            phonons.eigenvectors,
+            phonons.phonon_done,
             grid_points,
             self._bz_grid.addresses,
             self._bz_grid.QDinv,
             frequency_conversion_factor=self._frequency_factor_to_THz,
-            nac_q_direction=self._nac_q_direction,
+            nac_q_direction=None,
             lapack_zheev_uplo=self._lapack_zheev_uplo,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonons.degenerate_ids,
         )
 
     def _run_py(self):
         assert self._interaction_strength is not None
         assert self._triplets_at_q is not None
-        assert self._phonons is not None
+        assert self._grid_phonons is not None
+        phonons = self._grid_phonons.phonon_data
 
         r2r = RealToReciprocal(
             self._fc3,
@@ -1169,8 +1134,8 @@ class Interaction:
         )
         r2n = ReciprocalToNormal(
             self._primitive,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
+            phonons.frequencies,
+            phonons.eigenvectors,
             self._band_indices,
             cutoff_frequency=self._cutoff_frequency,
         )
@@ -1180,83 +1145,12 @@ class Interaction:
             r2r.run(self._bz_grid.addresses[grid_triplet])
             fc3_reciprocal = r2r.get_fc3_reciprocal()
             assert fc3_reciprocal is not None
-            for gp in grid_triplet:
-                self._run_phonon_solver_py(gp)
             r2n.run(fc3_reciprocal, grid_triplet)
             fc3_normal = r2n.get_reciprocal_to_normal()
             assert fc3_normal is not None
             self._interaction_strength[i] = (
                 np.abs(fc3_normal) ** 2 * self._unit_conversion
             )
-
-    def _run_phonon_solver_py(self, grid_point: int) -> None:
-        assert self._phonons is not None
-        assert self._dm is not None
-        run_phonon_solver_py(
-            grid_point,
-            self._phonons.phonon_done,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._bz_grid.addresses,
-            self._bz_grid.QDinv,
-            self._dm,
-            self._frequency_factor_to_THz,
-            self._lapack_zheev_uplo,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonons.degenerate_ids,
-        )
-
-    def _update_degenerate_ids(
-        self, grid_points: Sequence[int] | NDArray[np.int64] | None = None
-    ) -> None:
-        """Update degenerate sets from the frequencies at grid points.
-
-        All grid points are updated when grid_points is None.
-
-        """
-        assert self._phonons is not None
-        if grid_points is None:
-            self._phonons.degenerate_ids[:] = get_degenerate_ids(
-                self._phonons.frequencies
-            )
-        else:
-            gps = np.asarray(grid_points, dtype="int64")
-            self._phonons.degenerate_ids[gps] = get_degenerate_ids(
-                self._phonons.frequencies[gps]
-            )
-
-    def _allocate_phonon(self) -> None:
-        """Allocate phonon arrays."""
-        num_band = len(self._primitive) * 3
-        num_grid = len(self._bz_grid.addresses)
-        self._phonons = PhononData.allocate(num_grid, num_band)
-        self._phonon_all_done = False
-
-    def _store_phonon_at_gamma(self) -> None:
-        """Solve phonons at Gamma without NAC and store a copy of them.
-
-        The copy is stored in ``self._frequencies_at_gamma`` and
-        ``self._eigenvectors_at_gamma``. ``run_phonon_solver_at_gamma`` writes
-        the copy back after phonons at Gamma are solved with NAC.
-        ``warn_gamma_acoustic_above_cutoff`` checks the frequencies of the copy.
-
-        The copy is cleared first, because ``run_phonon_solver_at_gamma`` would
-        otherwise write back a copy made with a previous dynamical matrix
-        instead of solving.
-
-        Gamma is marked as not solved at the end. Therefore,
-        ``run_phonon_solver`` solves Gamma again with the ``nac_q_direction``
-        set at that time.
-
-        """
-        assert self._phonons is not None
-        gp_Gamma = self._bz_grid.gp_Gamma
-        self._frequencies_at_gamma = None
-        self._eigenvectors_at_gamma = None
-        self.run_phonon_solver_at_gamma()
-        self._frequencies_at_gamma = self._phonons.frequencies[gp_Gamma].copy()
-        self._eigenvectors_at_gamma = self._phonons.eigenvectors[gp_Gamma].copy()
-        self._phonons.phonon_done[gp_Gamma] = 0
 
     def _get_all_shortest(self) -> None:
         """Return array indicating distances among three atoms are all shortest.

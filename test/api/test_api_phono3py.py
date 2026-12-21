@@ -16,6 +16,7 @@ import phono3py
 from phono3py import Phono3py
 from phono3py.conductivity.calculators import RTACalculator
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
+from phono3py.phonon.grid_phonons import Phonons
 from phono3py.phonon3.fc3 import get_drift_fc3
 
 cwd = Path(__file__).parent
@@ -550,3 +551,33 @@ def test_symmetrize_fc_symfc_symmetry_of_each_supercell(
 
     assert symmetries[3] is ph3.symmetry
     assert symmetries[2] is ph3.phonon_supercell_symmetry
+
+
+def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
+    """Phono3py.phonons solves the phonons first, also after NAC params change."""
+    assert Phono3py(aln_cell, supercell_matrix=[1, 1, 1]).phonons is None
+
+    nac_params = nacl_pbe.nac_params
+    nacl_pbe.mesh_numbers = [5, 5, 5]
+    nacl_pbe.init_phph_interaction()
+    assert nacl_pbe.phph_interaction is not None
+    assert not nacl_pbe.phph_interaction.phonon_all_done
+    phonons = nacl_pbe.phonons
+    assert isinstance(phonons, Phonons)
+    assert nacl_pbe.phph_interaction.phonon_all_done
+    assert (np.abs(phonons.frequencies).max(axis=1) > 1).all()
+
+    ref = nacl_pbe.phph_interaction.phonons
+    assert ref is not None
+    assert phonons.frequencies is ref.frequencies
+    assert phonons.eigenvectors is ref.eigenvectors
+    assert phonons.degenerate_ids is ref.degenerate_ids
+
+    try:
+        nacl_pbe.nac_params = None
+        phonons_without_nac = nacl_pbe.phonons
+        assert phonons_without_nac is not None
+        diff = phonons_without_nac.frequencies - phonons.frequencies
+        assert np.abs(diff).max() > 0.1
+    finally:
+        nacl_pbe.nac_params = nac_params

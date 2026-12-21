@@ -18,9 +18,13 @@ from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.physical_units import get_physical_units
 
 
+# REMOVE-AT-V5
 @dataclasses.dataclass
 class PhononData:
-    """Phonons on the BZ grid.
+    """Phonons on the BZ grid, including those not solved yet.
+
+    This class will be removed in v5.0. Use
+    ``phono3py.phonon.grid_phonons.Phonons``.
 
     The arrays are shared by reference when a PhononData instance is passed
     between objects, e.g., from Interaction to Isotope.

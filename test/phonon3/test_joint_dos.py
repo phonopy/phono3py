@@ -426,7 +426,7 @@ def test_jdos_get_phonons_deprecated(si_pbesol: Phono3py):
     assert jdos.phonons is not None
     assert frequencies is jdos.phonons.frequencies
     assert eigenvectors is jdos.phonons.eigenvectors
-    assert phonon_done is jdos.phonons.phonon_done
+    assert (phonon_done == 1).all()
 
 
 def test_jdos_nac_direction_phonon_NaCl(nacl_pbe: Phono3py):
@@ -578,3 +578,14 @@ def _get_jdos(ph3: Phono3py, mesh, nac_params=None, exclude_gamma_acoustic=False
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     )
     return jdos
+
+
+# REMOVE-AT-V5
+def test_jdos_run_phonon_solver_grid_points_deprecated(si_pbesol: Phono3py):
+    """grid_points is deprecated, and all grid points are solved."""
+    jdos = _get_jdos(si_pbesol, [4, 4, 4])
+    with pytest.warns(DeprecationWarning, match="grid_points"):
+        jdos.run_phonon_solver(grid_points=np.array([1], dtype="int64"))
+    with pytest.warns(DeprecationWarning, match="get_phonons"):
+        _, _, phonon_done = jdos.get_phonons()
+    assert (phonon_done == 1).all()
