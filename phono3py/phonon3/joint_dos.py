@@ -17,11 +17,8 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
 
 from phono3py._lang import log_dispatch, resolve_lang
-from phono3py.phonon.solver import (
-    PhononData,
-    run_phonon_solver_c,
-    run_phonon_solver_rust,
-)
+from phono3py.phonon.grid_phonons import GridPhonons
+from phono3py.phonon.solver import PhononData
 from phono3py.phonon3.triplets import (
     get_nosym_triplets_at_q,
     get_triplets_at_q,
@@ -113,6 +110,8 @@ class JointDos:
         self._bz_grid = bz_grid
         self._fc2 = fc2
         self._nac_params = nac_params
+        self._grid_phonons: GridPhonons | None = None
+        self._nac_q_direction: NDArray[np.double] | None = None
         self.nac_q_direction = nac_q_direction
         self._sigma: float | None = None
         self.sigma = sigma
@@ -141,8 +140,6 @@ class JointDos:
         self._reciprocal_lattice = np.linalg.inv(self._primitive.cell)
 
         self._tetrahedron_method = None
-        self._phonons: PhononData | None = None
-        self._done_nac_at_gamma = False  # Phonon at Gamma is calculated with NAC.
 
         self._joint_dos: NDArray[np.double] | None = None
         self._frequency_points: NDArray[np.double] | None = None
@@ -193,13 +190,10 @@ class JointDos:
             DeprecationWarning,
             stacklevel=2,
         )
-        if self._phonons is None:
+        if self._grid_phonons is None:
             return None, None, None
-        return (
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
-        )
+        phonons = self._grid_phonons.phonon_data
+        return phonons.frequencies, phonons.eigenvectors, phonons.phonon_done
 
     @property
     def phonons(self) -> PhononData | None:
@@ -209,7 +203,9 @@ class JointDos:
         PhononData are those used in this instance, not copies.
 
         """
-        return self._phonons
+        if self._grid_phonons is None:
+            return None
+        return self._grid_phonons.phonon_data
 
     @property
     def primitive(self) -> Primitive:
@@ -291,63 +287,27 @@ class JointDos:
         self._set_triplets()
         self._joint_dos = None
 
-        assert self._phonons is not None
-        gamma_gp = self._bz_grid.gp_Gamma
-        if (self._bz_grid.addresses[grid_point] == 0).all():
-            if self._nac_q_direction is not None:
-                self._done_nac_at_gamma = True
-                self._phonons.phonon_done[gamma_gp] = 0
-        elif self._done_nac_at_gamma:
-            if self._nac_q_direction is None:
-                self._done_nac_at_gamma = False
-                self._phonons.phonon_done[gamma_gp] = 0
-            else:
-                msg = (
-                    "Phonons at Gamma has been calculated with NAC, "
-                    "but ph-ph interaction is expected to calculate at "
-                    "non-Gamma point. Setting Interaction.nac_q_direction = "
-                    "None, can avoid raising this exception to re-run phonon "
-                    "calculation at Gamma without NAC."
-                )
-                raise RuntimeError(msg)
-
-        self.run_phonon_solver(np.array([gamma_gp, grid_point], dtype="int64"))
+        assert self._grid_phonons is not None
+        is_gamma = bool((self._bz_grid.addresses[grid_point] == 0).all())
+        self._grid_phonons.select_gamma_phonons(
+            self._nac_q_direction if is_gamma else None
+        )
 
     def run_phonon_solver(self, grid_points: NDArray[np.int64] | None = None) -> None:
-        """Calculate phonons at grid_points.
+        """Solve phonons on all grid points.
+
+        The phonons on all grid points are solved even when grid_points is
+        given. Nothing is done when they have already been solved.
 
         This method is used in get_triplets_integration_weights by this
         method name. So this name is not allowed to change.
 
         """
-        assert self._phonons is not None
-        if grid_points is None:
-            _grid_points = np.arange(len(self._bz_grid.addresses), dtype="int64")
-        else:
-            _grid_points = grid_points
-
-        solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
-        solver(
-            self._dm,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
-            _grid_points,
-            self._bz_grid.addresses,
-            self._bz_grid.QDinv,
-            self._frequency_factor_to_THz,
-            self._nac_q_direction,
-            self._lapack_zheev_uplo,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonons.degenerate_ids,
-        )
+        assert self._grid_phonons is not None
+        self._grid_phonons.solve()
 
     def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
-        """Run phonon solver at Gamma point.
-
-        Run phonon solver at Gamma point with/without NAC. When `self._nac_q_direction`
-        is None, always without NAC. `self._nac_q_direction` will be unchanged in any
-        case.
+        """Put phonons at Gamma with or without NAC in the arrays.
 
         Parameters
         ----------
@@ -356,15 +316,10 @@ class JointDos:
             otherwise without NAC. Default is False.
 
         """
-        assert self._phonons is not None
-        self._phonons.phonon_done[self._bz_grid.gp_Gamma] = 0
-        if is_nac:
-            self.run_phonon_solver(np.array([self._bz_grid.gp_Gamma], dtype="int64"))
-        else:
-            _nac_q_direction = self._nac_q_direction
-            self._nac_q_direction = None
-            self.run_phonon_solver(np.array([self._bz_grid.gp_Gamma], dtype="int64"))
-            self._nac_q_direction = _nac_q_direction
+        assert self._grid_phonons is not None
+        self._grid_phonons.select_gamma_phonons(
+            self._nac_q_direction if is_nac else None
+        )
 
     def run(self) -> None:
         """Calculate joint-density-of-states."""
@@ -447,7 +402,8 @@ class JointDos:
         temperature_thz = (
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv
         )
-        assert self._phonons is not None
+        assert self._grid_phonons is not None
+        frequencies = self._grid_phonons.phonon_data.frequencies
         jdos_elem = np.zeros(1, dtype="double")
         if lang == "Rust":
             from phono3py.phonon3.imag_self_energy import (
@@ -460,7 +416,7 @@ class JointDos:
                     self._ones_pp_strength,
                     self._triplets_at_q,
                     self._weights_at_q,
-                    self._phonons.frequencies,
+                    frequencies,
                     temperature_thz,
                     g,
                     self._g_zero,
@@ -477,7 +433,7 @@ class JointDos:
                     self._ones_pp_strength,
                     self._triplets_at_q,
                     self._weights_at_q,
-                    self._phonons.frequencies,
+                    frequencies,
                     temperature_thz,
                     g,
                     self._g_zero,
@@ -488,10 +444,10 @@ class JointDos:
 
     def _run_occupation(self) -> None:
         assert self._temperature is not None
-        assert self._phonons is not None
+        assert self._grid_phonons is not None
         assert self._triplets_at_q is not None
         t = self._temperature
-        freqs = self._phonons.frequencies[self._triplets_at_q[:, 1:]]
+        freqs = self._grid_phonons.phonon_data.frequencies[self._triplets_at_q[:, 1:]]
         self._occupations = np.where(
             freqs > self._cutoff_frequency, bose_einstein_dist(freqs, t), -1
         )
@@ -522,7 +478,14 @@ class JointDos:
             frequency_scale_factor=self._frequency_scale_factor,
             lang="Rust" if self._lang == "Rust" else "C",
         )
-        self._allocate_phonons()
+        self._grid_phonons = GridPhonons(
+            self._dm,
+            self._bz_grid,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
+            lapack_zheev_uplo=self._lapack_zheev_uplo,
+            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            lang=self._lang,
+        )
 
     def _set_triplets(self) -> None:
         assert self._grid_point is not None
@@ -538,8 +501,3 @@ class JointDos:
             (self._triplets_at_q, self._weights_at_q, _, _) = get_triplets_at_q(
                 self._grid_point, self._bz_grid
             )
-
-    def _allocate_phonons(self) -> None:
-        self._phonons = PhononData.allocate(
-            len(self._bz_grid.addresses), self._num_band
-        )
