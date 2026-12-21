@@ -3,10 +3,11 @@
 
 from __future__ import annotations
 
+import copy
 import sys
 import warnings
 from collections.abc import Sequence
-from typing import Literal
+from typing import Any, Literal, NoReturn
 
 import numpy as np
 from numpy.typing import NDArray
@@ -35,7 +36,7 @@ class JointDos:
         bz_grid: BZGrid,
         fc2: NDArray[np.double],
         nac_params: dict | None = None,
-        nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
+        *,
         sigma: float | None = None,
         sigma_cutoff: float | None = None,
         cutoff_frequency: float | None = None,
@@ -64,9 +65,6 @@ class JointDos:
             (atoms in primitive, atoms in supercell, 3, 3), dtype='double'
         nac_params : dict, optional
             Parameters of the non-analytical term correction.
-        nac_q_direction : array_like, optional
-            Direction of q from Gamma in fractional coordinates, used for the
-            non-analytical term correction at the Gamma point. shape=(3,)
         sigma : float, optional
             Width of the Gaussian smearing in THz. If None, the tetrahedron
             method is used.
@@ -110,8 +108,8 @@ class JointDos:
         self._fc2 = fc2
         self._nac_params = nac_params
         self._grid_phonons: GridPhonons | None = None
-        self._nac_q_direction: NDArray[np.double] | None = None
-        self.nac_q_direction = nac_q_direction
+        # Set in the instance made by get_joint_dos_at_gamma().
+        self._gamma_q_direction: NDArray[np.double] | None = None
         self._sigma: float | None = None
         self.sigma = sigma
         self._sigma_cutoff = sigma_cutoff
@@ -200,8 +198,8 @@ class JointDos:
 
         None before the dynamical matrix is initialized. The arrays in the
         returned Phonons are those used in this instance, not copies. The
-        values at Gamma are replaced by set_grid_point() and
-        select_gamma_phonons().
+        phonons at Gamma are without NAC, except in the instance made by
+        get_joint_dos_at_gamma().
 
         """
         if self._grid_phonons is None:
@@ -223,19 +221,16 @@ class JointDos:
         """Return mesh numbers by three integer values."""
         return self._bz_grid.D_diag
 
+    # REMOVE-AT-V5
     @property
-    def nac_q_direction(self) -> NDArray[np.double] | None:
-        """Getter and setter of q-direction for NAC."""
-        return self._nac_q_direction
+    def nac_q_direction(self) -> NoReturn:
+        """Raise an error. Use get_joint_dos_at_gamma() instead."""
+        self._raise_removed("nac_q_direction")
 
+    # REMOVE-AT-V5
     @nac_q_direction.setter
-    def nac_q_direction(
-        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None = None
-    ) -> None:
-        if nac_q_direction is None:
-            self._nac_q_direction = None
-        else:
-            self._nac_q_direction = np.array(nac_q_direction, dtype="double")
+    def nac_q_direction(self, nac_q_direction: Any) -> None:
+        self._raise_removed("nac_q_direction")
 
     @property
     def sigma(self) -> float | None:
@@ -282,14 +277,55 @@ class JointDos:
         """Return triplets information."""
         return self._triplets_at_q, self._weights_at_q
 
+    def get_joint_dos_at_gamma(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double]
+    ) -> JointDos:
+        """Return a new JointDos used to calculate at Gamma with NAC.
+
+        With NAC, the phonons at Gamma depend on the direction in which q
+        approaches Gamma. The new JointDos has the phonons at Gamma for
+        nac_q_direction. Its set_grid_point() raises an error for a grid point
+        other than Gamma.
+
+        The original JointDos is not changed, and its phonons at Gamma are
+        without NAC.
+
+        Parameters
+        ----------
+        nac_q_direction : array_like
+            q-direction in reduced coordinates for NAC at Gamma. shape=(3,)
+
+        """
+        assert self._grid_phonons is not None
+        joint_dos = copy.copy(self)
+        # With this attribute, set_grid_point() accepts only Gamma.
+        joint_dos._gamma_q_direction = np.array(nac_q_direction, dtype="double")
+        joint_dos._grid_phonons = self._grid_phonons.copy_with_nac(
+            joint_dos._gamma_q_direction
+        )
+        joint_dos._grid_point = None
+        joint_dos._triplets_at_q = None
+        joint_dos._weights_at_q = None
+        joint_dos._joint_dos = None
+        return joint_dos
+
     def set_grid_point(self, grid_point: int) -> None:
-        """Set a grid point at which joint-DOS is calculated."""
+        """Set a grid point at which joint-DOS is calculated.
+
+        The phonons on all grid points are solved first if needed.
+
+        Parameters
+        ----------
+        grid_point : int
+            Grid point index in the BZ grid. It has to be Gamma in the instance
+            made by get_joint_dos_at_gamma().
+
+        """
+        self._check_grid_point(grid_point)
+        self.run_phonon_solver()
         self._grid_point = grid_point
         self._set_triplets()
         self._joint_dos = None
-
-        is_gamma = grid_point == self._bz_grid.gp_Gamma
-        self.select_gamma_phonons(self._nac_q_direction if is_gamma else None)
 
     def run_phonon_solver(
         self,
@@ -297,7 +333,8 @@ class JointDos:
     ) -> None:
         """Solve phonons on all grid points.
 
-        Nothing is done when the phonons have already been solved.
+        Nothing is done when the phonons have already been solved. Gamma is
+        solved without NAC.
 
         This method is used in get_triplets_integration_weights by this
         method name. So this name is not allowed to change.
@@ -320,45 +357,24 @@ class JointDos:
         assert self._grid_phonons is not None
         self._grid_phonons.solve()
 
-    def select_gamma_phonons(
-        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
-    ) -> None:
-        """Select the phonons at Gamma with or without NAC.
-
-        The phonons at Gamma in the arrays are replaced. The phonons on all grid
-        points are solved first if needed. The nac_q_direction attribute is
-        neither used nor changed.
-
-        Parameters
-        ----------
-        nac_q_direction : array_like or None
-            q-direction in reduced coordinates for NAC at Gamma, or None for
-            no NAC.
-
-        """
-        assert self._grid_phonons is not None
-        self._grid_phonons.select_gamma_phonons(nac_q_direction)
+    # REMOVE-AT-V5
+    def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> NoReturn:
+        """Raise an error. Use get_joint_dos_at_gamma() instead."""
+        self._raise_removed("run_phonon_solver_at_gamma()")
 
     # REMOVE-AT-V5
-    def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
-        """Put phonons at Gamma with or without NAC in the arrays.
+    @staticmethod
+    def _raise_removed(name: str) -> NoReturn:
+        """Raise an error for the removed API.
 
-        Deprecated. Use select_gamma_phonons().
-
-        Parameters
-        ----------
-        is_nac : bool, optional
-            With NAC when is_nac is True and `self._nac_q_direction` is not None,
-            otherwise without NAC. Default is False.
+        Without the error, an assignment to the removed attribute would be
+        ignored silently.
 
         """
-        warnings.warn(
-            "run_phonon_solver_at_gamma() is deprecated and will be removed in "
-            "v5.0. Use select_gamma_phonons(nac_q_direction).",
-            DeprecationWarning,
-            stacklevel=2,
+        raise AttributeError(
+            f"{name} of JointDos was removed. "
+            "Use get_joint_dos_at_gamma(nac_q_direction)."
         )
-        self.select_gamma_phonons(self._nac_q_direction if is_nac else None)
 
     def run(self) -> None:
         """Calculate joint-density-of-states."""
@@ -441,8 +457,8 @@ class JointDos:
         temperature_thz = (
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv
         )
-        assert self._grid_phonons is not None
-        frequencies = self._grid_phonons.phonon_data.frequencies
+        assert self.phonons is not None
+        frequencies = self.phonons.frequencies
         jdos_elem = np.zeros(1, dtype="double")
         if lang == "Rust":
             from phono3py.phonon3.imag_self_energy import (
@@ -483,10 +499,10 @@ class JointDos:
 
     def _run_occupation(self) -> None:
         assert self._temperature is not None
-        assert self._grid_phonons is not None
         assert self._triplets_at_q is not None
         t = self._temperature
-        freqs = self._grid_phonons.phonon_data.frequencies[self._triplets_at_q[:, 1:]]
+        assert self.phonons is not None
+        freqs = self.phonons.frequencies[self._triplets_at_q[:, 1:]]
         self._occupations = np.where(
             freqs > self._cutoff_frequency, bose_einstein_dist(freqs, t), -1
         )
@@ -506,6 +522,14 @@ class JointDos:
             )
             jdos[i, 0] += np.dot(
                 (n[:, 0, k] - n[:, 1, ll]) * g[1, :, i, k, ll], weights
+            )
+
+    def _check_grid_point(self, grid_point: int) -> None:
+        """Raise if an instance made only for Gamma is used at another point."""
+        if self._gamma_q_direction is not None and grid_point != self._bz_grid.gp_Gamma:
+            raise RuntimeError(
+                "This instance was made by get_joint_dos_at_gamma(), and only "
+                "Gamma can be set as the grid point."
             )
 
     def _init_dynamical_matrix(self) -> None:

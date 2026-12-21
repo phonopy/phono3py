@@ -592,6 +592,7 @@ def get_real_self_energy(
     output_filename: str | os.PathLike | None = None,
     log_level: int = 0,
     lang: Literal["C", "Python", "Rust"] = "Rust",
+    nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
 ) -> tuple[NDArray[np.double] | None, NDArray[np.double]]:
     """Real part of self energy at frequency points.
 
@@ -634,6 +635,10 @@ def get_real_self_energy(
         memory demanding. Default is None, which give the number of 10.
     log_level: int
         Log level. Default is 0.
+    nac_q_direction : array_like, optional
+        q-direction in reduced coordinates for NAC at Gamma. It is used only
+        for Gamma in grid_points. Default is None, which means no NAC at Gamma.
+        shape=(3,)
 
     Returns
     -------
@@ -665,15 +670,11 @@ def get_real_self_energy(
             print("Running harmonic phonon calculations...")
         interaction.run_phonon_solver()
 
-    fst = RealSelfEnergy(interaction, lang=lang)
     mesh = interaction.mesh_numbers
     bz_grid = interaction.bz_grid
 
-    # Set phonon at Gamma without NAC for finding max_phonon_freq.
-    interaction.select_gamma_phonons(None)
     assert interaction.phonons is not None
     max_phonon_freq = np.amax(interaction.phonons.frequencies)  # type: ignore[arg-type]
-    interaction.select_gamma_phonons(interaction.nac_q_direction)
 
     band_indices = interaction.band_indices
 
@@ -704,12 +705,17 @@ def get_real_self_energy(
             dtype="double",
             order="C",
         )
-        fst.frequency_points = _frequency_points
 
     for j, gp in enumerate(grid_points):
+        pp = interaction
+        if nac_q_direction is not None and gp == interaction.bz_grid.gp_Gamma:
+            pp = interaction.get_interaction_at_gamma(nac_q_direction)
+        fst = RealSelfEnergy(pp, lang=lang)
+        if _frequency_points is not None:
+            fst.frequency_points = _frequency_points
         fst.grid_point = gp
         if log_level:
-            weights = interaction.get_triplets_at_q()[1]
+            weights = pp.get_triplets_at_q()[1]
             assert weights is not None
             if len(grid_points) > 1:
                 print(
@@ -725,7 +731,8 @@ def get_real_self_energy(
             print("Number of ir-triplets: %d / %d" % (len(weights), weights.sum()))
 
         fst.run_interaction()
-        frequencies = interaction.phonons.frequencies[gp]  # type: ignore[index]
+        assert pp.phonons is not None
+        frequencies = pp.phonons.frequencies[gp]
 
         if log_level:
             bz_grid = interaction.bz_grid

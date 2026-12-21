@@ -373,7 +373,11 @@ def test_Isotope_init_dynamical_matrix_twice(si_pbesol):
 
 
 def test_Isotope_nac_q_direction(nacl_pbe):
-    """NAC along the q-direction is used only when Gamma is the grid point."""
+    """NAC along the q-direction is used only when Gamma is the grid point.
+
+    The phonons property is always without NAC at Gamma.
+
+    """
     iso = Isotope(
         [7, 7, 7], nacl_pbe.phonon_primitive, symprec=nacl_pbe.symmetry.tolerance
     )
@@ -383,18 +387,21 @@ def test_Isotope_nac_q_direction(nacl_pbe):
         nacl_pbe.phonon_primitive,
         nac_params=nacl_pbe.nac_params,
     )
-    iso.set_nac__qdirection([1, 0, 0])
     gp_Gamma = iso.bz_grid.gp_Gamma
-    for grid_point, highest_freq in (
-        (gp_Gamma, 7.41183870),
-        (1, 4.59488262),
-        (gp_Gamma, 7.41183870),
-    ):
-        iso.set_grid_point(grid_point)
-        iso.run()
-        np.testing.assert_allclose(
-            iso.phonons.frequencies[gp_Gamma, 5], highest_freq, atol=1e-6
-        )
+    frequencies = iso.phonons.frequencies.copy()
+    eigenvectors = iso.phonons.eigenvectors.copy()
+    np.testing.assert_allclose(frequencies[gp_Gamma, 3:], 4.59488262, atol=1e-6)
+    gammas = {}
+    for nac_q_direction in (None, [1, 0, 0]):
+        iso.set_nac__qdirection(nac_q_direction)
+        for grid_point in (gp_Gamma, 1):
+            iso.set_grid_point(grid_point)
+            iso.run()
+            gammas[nac_q_direction is None, grid_point] = iso.gamma.copy()
+            np.testing.assert_array_equal(iso.phonons.frequencies, frequencies)
+            np.testing.assert_array_equal(iso.phonons.eigenvectors, eigenvectors)
+    assert abs(gammas[True, gp_Gamma][5] - gammas[False, gp_Gamma][5]) > 1e-5
+    np.testing.assert_array_equal(gammas[True, 1], gammas[False, 1])
 
 
 # REMOVE-AT-V5

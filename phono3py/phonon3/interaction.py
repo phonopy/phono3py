@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import warnings
 from collections.abc import Sequence
-from typing import Literal
+from typing import Any, Literal, NoReturn
 
 import numpy as np
 from numpy.typing import NDArray
@@ -111,7 +112,6 @@ class Interaction:
     bz_grid
     band_indices
     nac_params
-    nac_q_direction
     zero_value_positions
     frequency_factor_to_THz
     lapack_zheev_uplo
@@ -215,10 +215,8 @@ class Interaction:
             self-energy depends on the choice of eigenvectors in the
             degenerate subspaces. See get_triplets_integration_weights.
         lang : str, optional, default='Rust'
-            Backend, 'C', 'Python' or 'Rust', used by ``run``,
-            ``run_phonon_solver`` and ``select_gamma_phonons``. It can
-            be overridden per call through the ``lang`` argument of ``run``.
-            'Python' uses the Rust phonon solver, since there is no
+            Backend, 'C', 'Python' or 'Rust', used to solve phonons and by
+            ``run``. 'Python' uses the Rust phonon solver, since there is no
             pure-Python phonon solver over the grid.
 
         """
@@ -283,9 +281,10 @@ class Interaction:
         self._g_zero: NDArray[np.byte] | None = None
 
         self._grid_phonons: GridPhonons | None = None
+        # Set in the instance made by get_interaction_at_gamma().
+        self._gamma_q_direction: NDArray[np.double] | None = None
         self._dm: DynamicalMatrix | None = None
         self._nac_params: NacParams | None = None
-        self._nac_q_direction: NDArray[np.double] | None = None
 
         self._band_index_count = 0
 
@@ -441,29 +440,16 @@ class Interaction:
         """Return NAC params."""
         return self._nac_params
 
+    # REMOVE-AT-V5
     @property
-    def nac_q_direction(self) -> NDArray[np.double] | None:
-        """Return q-direction used for NAC at q->0.
+    def nac_q_direction(self) -> NoReturn:
+        """Raise an error. Use get_interaction_at_gamma() instead."""
+        self._raise_removed("nac_q_direction")
 
-        Direction of q-vector watching from Gamma point used for
-        non-analytical term correction. This is effective only at q=0
-        (physically q->0). The direction is given in crystallographic
-        (fractional) coordinates.
-        shape=(3,), dtype='double'.
-        Default value is None, which means this feature is not used.
-
-        """
-        return self._nac_q_direction
-
+    # REMOVE-AT-V5
     @nac_q_direction.setter
-    def nac_q_direction(
-        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
-    ) -> None:
-        self._nac_q_direction = (
-            np.array(nac_q_direction, dtype="double")
-            if nac_q_direction is not None
-            else None
-        )
+    def nac_q_direction(self, nac_q_direction: Any) -> None:
+        self._raise_removed("nac_q_direction")
 
     @property
     def zero_value_positions(self) -> NDArray[np.byte] | None:
@@ -505,8 +491,8 @@ class Interaction:
 
         None before init_dynamical_matrix() is called. The arrays in the
         returned Phonons are those used in this instance, not copies. The
-        values at Gamma are replaced by set_grid_point() and
-        select_gamma_phonons().
+        phonons at Gamma are without NAC, except in the instance made by
+        get_interaction_at_gamma().
 
         """
         if self._grid_phonons is None:
@@ -621,15 +607,60 @@ class Interaction:
         self._interaction_strength = pp_strength
         self._g_zero = g_zero
 
+    def get_interaction_at_gamma(
+        self, nac_q_direction: Sequence[float] | NDArray[np.double]
+    ) -> Interaction:
+        """Return a new Interaction used to calculate at Gamma with NAC.
+
+        With NAC, the phonons at Gamma depend on the direction in which q
+        approaches Gamma. The new Interaction has the phonons at Gamma for
+        nac_q_direction. Its set_grid_point() raises an error for a grid point
+        other than Gamma.
+
+        The original Interaction is not changed, and its phonons at Gamma are
+        without NAC. The phonons are copied to the new Interaction. The other
+        arrays, such as fc3, are shared and not copied.
+
+        Parameters
+        ----------
+        nac_q_direction : array_like
+            q-direction in reduced coordinates for NAC at Gamma. It determines
+            both the phonons at Gamma and the symmetry used for the triplets.
+            shape=(3,)
+
+        """
+        grid_phonons = self._get_initialized_grid_phonons()
+        interaction = copy.copy(self)
+        # With this attribute, set_grid_point() accepts only Gamma.
+        interaction._gamma_q_direction = np.array(nac_q_direction, dtype="double")
+        interaction._grid_phonons = grid_phonons.copy_with_nac(
+            interaction._gamma_q_direction
+        )
+        interaction._triplets_at_q = None
+        interaction._weights_at_q = None
+        interaction._triplets_map_at_q = None
+        interaction._ir_map_at_q = None
+        interaction._interaction_strength = None
+        interaction._g_zero = None
+        return interaction
+
     def set_grid_point(self, grid_point: int, store_triplets_map: bool = False) -> None:
         """Set grid point and prepare grid point triplets.
 
-        The phonons at Gamma are those with NAC along nac_q_direction only
-        when grid_point is Gamma. The phonons on all grid points are solved
-        first if needed.
+        The phonons on all grid points are solved first if needed.
+
+        Parameters
+        ----------
+        grid_point : int
+            Grid point index in the BZ grid. It has to be Gamma in the instance
+            made by get_interaction_at_gamma().
+        store_triplets_map : bool, optional
+            Store the maps of the triplets and of the ir-triplets. Default is
+            False.
 
         """
-        is_gamma = bool(grid_point == self._bz_grid.gp_Gamma)
+        self._check_grid_point(grid_point)
+        self.run_phonon_solver()
         if not self._is_mesh_symmetry:
             (
                 triplets_at_q,
@@ -640,8 +671,8 @@ class Interaction:
         else:
             # Special treatment of symmetry is applied when q_direction is used
             # at Gamma point = (0 0 0).
-            if is_gamma and self._nac_q_direction is not None:
-                dq = self._nac_q_direction / np.linalg.norm(self._nac_q_direction)
+            if self._gamma_q_direction is not None:
+                dq = self._gamma_q_direction / np.linalg.norm(self._gamma_q_direction)
                 rotations = []
                 for i, r in enumerate(self._bz_grid.reciprocal_operations):
                     diff = np.dot(r, dq) - dq
@@ -665,8 +696,6 @@ class Interaction:
                     triplets_map_at_q,
                     ir_map_at_q,
                 ) = get_triplets_at_q(grid_point, self._bz_grid)
-
-        self.select_gamma_phonons(self._nac_q_direction if is_gamma else None)
 
         reciprocal_lattice = np.linalg.inv(self._primitive.cell)
         for triplet in triplets_at_q:
@@ -737,7 +766,12 @@ class Interaction:
         eigenvectors: NDArray[np.cdouble],
         bz_grid_addresses: NDArray[np.int64],
     ) -> None:
-        """Set phonons on grid."""
+        """Set phonons on grid.
+
+        The phonons at Gamma are recalculated here without NAC, because the
+        given ones may have been calculated with NAC along a q-direction.
+
+        """
         if bz_grid_addresses.shape != self._bz_grid.addresses.shape:
             raise RuntimeError(
                 "Input grid address size is inconsistent. Setting phonons failed."
@@ -758,8 +792,7 @@ class Interaction:
         """Solve phonons on all BZ-grid points.
 
         Nothing is done when the phonons have already been solved, unless
-        solve_by_rotation is True. After solving, the phonons at Gamma are
-        those with NAC when nac_q_direction is set.
+        solve_by_rotation is True. Gamma is solved without NAC.
 
         Parameters
         ----------
@@ -793,8 +826,8 @@ class Interaction:
         grid_phonons = self._get_initialized_grid_phonons()
         if solve_by_rotation:  # REMOVE-AT-V5
             self._set_phonons_by_rotation()
-        elif not grid_phonons.solved:
-            grid_phonons.select_gamma_phonons(self._nac_q_direction)
+        else:
+            grid_phonons.solve()
 
     def warn_gamma_acoustic_above_cutoff(self) -> None:
         """Warn about acoustic modes at Gamma not below the cutoff frequency.
@@ -807,7 +840,7 @@ class Interaction:
         """
         lines = []
         if not self._exclude_gamma_acoustic and self._grid_phonons is not None:
-            freqs = self._grid_phonons.frequencies_at_gamma_without_nac
+            freqs = self._grid_phonons.solve_gamma().frequencies
             lines = [
                 f"   band {i + 1}: {freq:.6g}"
                 for i, freq in enumerate(freqs[:3])
@@ -824,44 +857,24 @@ class Interaction:
             print(" init_phph_interaction(exclude_gamma_acoustic=True) in Python.")
             print("=" * 63)
 
-    def select_gamma_phonons(
-        self, nac_q_direction: Sequence[float] | NDArray[np.double] | None
-    ) -> None:
-        """Select the phonons at Gamma with or without NAC.
-
-        The phonons at Gamma in the arrays are replaced. The phonons on all grid
-        points are solved first if needed. The nac_q_direction attribute is
-        neither used nor changed.
-
-        Parameters
-        ----------
-        nac_q_direction : array_like or None
-            q-direction in reduced coordinates for NAC at Gamma, or None for
-            no NAC.
-
-        """
-        self._get_initialized_grid_phonons().select_gamma_phonons(nac_q_direction)
+    # REMOVE-AT-V5
+    def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> NoReturn:
+        """Raise an error. Use get_interaction_at_gamma() instead."""
+        self._raise_removed("run_phonon_solver_at_gamma()")
 
     # REMOVE-AT-V5
-    def run_phonon_solver_at_gamma(self, is_nac: bool = False) -> None:
-        """Put phonons at Gamma with or without NAC in the arrays.
+    @staticmethod
+    def _raise_removed(name: str) -> NoReturn:
+        """Raise an error for the removed API.
 
-        Deprecated. Use select_gamma_phonons().
-
-        Parameters
-        ----------
-        is_nac : bool, optional
-            With NAC when is_nac is True and `self._nac_q_direction` is not None,
-            otherwise without NAC. Default is False.
+        Without the error, an assignment to the removed attribute would be
+        ignored silently.
 
         """
-        warnings.warn(
-            "run_phonon_solver_at_gamma() is deprecated and will be removed in "
-            "v5.0. Use select_gamma_phonons(nac_q_direction).",
-            DeprecationWarning,
-            stacklevel=2,
+        raise AttributeError(
+            f"{name} of Interaction was removed. "
+            "Use get_interaction_at_gamma(nac_q_direction)."
         )
-        self.select_gamma_phonons(self._nac_q_direction if is_nac else None)
 
     # REMOVE-AT-V5
     def run_phonon_solver_with_eigvec_rotation(self) -> None:
@@ -892,7 +905,6 @@ class Interaction:
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
         )
         grid_phonons.set_phonons(frequencies, eigenvectors)
-        grid_phonons.select_gamma_phonons(self._nac_q_direction)
 
     # REMOVE-AT-V5
     def delete_interaction_strength(self) -> None:
@@ -948,6 +960,8 @@ class Interaction:
 
         assert self._interaction_strength is not None
         assert self._triplets_at_q is not None
+        phonons = self.phonons
+        assert phonons is not None
 
         num_band = len(self._primitive) * 3
         if g_zero is None or self._symmetrize_fc3q:
@@ -969,8 +983,6 @@ class Interaction:
         else:
             openmp_per_triplets = self._openmp_per_triplets
 
-        assert self._grid_phonons is not None
-        phonons = self._grid_phonons.phonon_data
         phono3c.interaction(
             self._interaction_strength,
             _g_zero,
@@ -1000,6 +1012,8 @@ class Interaction:
     def _run_rust(self, g_zero: NDArray[np.byte] | None) -> None:
         assert self._interaction_strength is not None
         assert self._triplets_at_q is not None
+        phonons = self.phonons
+        assert phonons is not None
 
         if g_zero is None or self._symmetrize_fc3q:
             _g_zero = np.zeros(
@@ -1010,8 +1024,6 @@ class Interaction:
         else:
             _g_zero = g_zero
 
-        assert self._grid_phonons is not None
-        phonons = self._grid_phonons.phonon_data
         run_interaction_rust(
             self._interaction_strength,
             _g_zero,
@@ -1045,6 +1057,14 @@ class Interaction:
             )
         return self._grid_phonons
 
+    def _check_grid_point(self, grid_point: int) -> None:
+        """Raise if an instance made only for Gamma is used at another point."""
+        if self._gamma_q_direction is not None and grid_point != self._bz_grid.gp_Gamma:
+            raise RuntimeError(
+                "This instance was made by get_interaction_at_gamma(), and only "
+                "Gamma can be set as the grid point."
+            )
+
     def _run_py(self) -> None:
         """Calculate the interaction strength in Python.
 
@@ -1055,8 +1075,8 @@ class Interaction:
         """
         assert self._interaction_strength is not None
         assert self._triplets_at_q is not None
-        assert self._grid_phonons is not None
-        phonons = self._grid_phonons.phonon_data
+        phonons = self.phonons
+        assert phonons is not None
 
         r2r = RealToReciprocal(
             self._fc3,

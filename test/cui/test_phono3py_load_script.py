@@ -799,6 +799,30 @@ def test_phono3py_load_write_phonon():
             os.chdir(original_cwd)
 
 
+def test_phono3py_load_write_phonon_with_q_direction():
+    """The phonons at Gamma are written without NAC although q-direction is given."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        original_cwd = pathlib.Path.cwd()
+        os.chdir(temp_dir)
+
+        try:
+            argparse_control = _get_phono3py_load_args(
+                cwd / ".." / "phono3py_params_NaCl222.yaml.xz",
+                write_phonon=True,
+                nac_q_direction=["1", "0", "0"],
+                mesh_numbers=["5", "5", "5"],
+            )
+            with pytest.raises(SystemExit) as excinfo:
+                main(**argparse_control)
+            assert excinfo.value.code == 0
+
+            with h5py.File("phonon-m555.hdf5") as f:
+                assert (f["grid_address"][0] == 0).all()
+                np.testing.assert_allclose(f["frequency"][0, 3:], 4.59488262, atol=1e-5)
+        finally:
+            os.chdir(original_cwd)
+
+
 def test_phono3py_load_read_gamma():
     """Test phono3py-load script with read_gamma."""
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -1635,6 +1659,7 @@ def _get_phono3py_load_args(
     is_lbte: bool | None = None,
     mesh_numbers: Sequence | None = None,
     mlp_params: str | None = None,
+    nac_q_direction: Sequence | None = None,
     phonon_supercell_dimension: Sequence | None = None,
     random_displacements: int | str | None = None,
     rd_number_estimation_factor: float | None = None,
@@ -1677,6 +1702,7 @@ def _get_phono3py_load_args(
             log_level=1,
             mesh_numbers=mesh_numbers,
             mlp_params=mlp_params,
+            nac_q_direction=nac_q_direction,
             phonon_supercell_dimension=phonon_supercell_dimension,
             random_displacements=random_displacements,
             read_gamma=read_gamma,
@@ -1712,6 +1738,7 @@ def _get_phono3py_load_args(
             is_lbte=is_lbte,
             mesh_numbers=mesh_numbers,
             mlp_params=mlp_params,
+            nac_q_direction=nac_q_direction,
             phonon_supercell_dimension=phonon_supercell_dimension,
             random_displacements=random_displacements,
             rd_number_estimation_factor=rd_number_estimation_factor,

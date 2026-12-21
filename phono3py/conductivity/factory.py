@@ -85,19 +85,6 @@ _REMOVED_METHODS: dict[str, str] = {
 }
 
 
-def _solve_phonons_without_nac_direction(interaction: Interaction) -> None:
-    """Solve phonons and stop using NAC along the q-direction at Gamma.
-
-    nac_q_direction is set to None because set_grid_point() uses it when Gamma
-    is the grid point. The phonons at Gamma may have been solved with it, so
-    those without NAC are written back.
-
-    """
-    interaction.nac_q_direction = None
-    interaction.run_phonon_solver()
-    interaction.select_gamma_phonons(None)
-
-
 def _build_rta_calculator(
     interaction: Interaction,
     config: CalculatorConfig,
@@ -106,7 +93,7 @@ def _build_rta_calculator(
     make_rta_kappa_solver: Callable[[VariantContext], Any],
 ) -> RTACalculator:
     """Build an RTACalculator from variant component factories."""
-    _solve_phonons_without_nac_direction(interaction)
+    interaction.run_phonon_solver()
     kappa_settings = build_rta_kappa_settings(interaction, config)
     scattering_solver = RTAScatteringSolver(
         interaction,
@@ -163,7 +150,7 @@ def _build_lbte_calculator(
     make_lbte_kappa_solver: Callable[[VariantContext], Any],
 ) -> LBTECalculator:
     """Build an LBTECalculator from variant component factories."""
-    _solve_phonons_without_nac_direction(interaction)
+    interaction.run_phonon_solver()
     kappa_settings = build_lbte_kappa_settings(interaction, config)
     grid_point_indices = _get_lbte_grid_point_indices(
         kappa_settings.grid_points, config.grid_points

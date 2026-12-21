@@ -309,13 +309,8 @@ class Phono3pyJointDos:
             )
             print("Running harmonic phonon calculations...", flush=True)
 
-        self._jdos.run_phonon_solver()
         assert self._jdos.phonons is not None
-        frequencies = self._jdos.phonons.frequencies
-        assert frequencies is not None
-        self._jdos.select_gamma_phonons(None)
-        max_phonon_freq = np.max(frequencies)
-        self._jdos.select_gamma_phonons(self._jdos.nac_q_direction)
+        max_phonon_freq = np.max(self._jdos.phonons.frequencies)
 
         self._frequency_points = get_frequency_points(
             max_phonon_freq=max_phonon_freq,
@@ -339,35 +334,33 @@ class Phono3pyJointDos:
         )
 
         for i, gp in enumerate(grid_points):
-            if (self._bz_grid.addresses[gp] == 0).all():
-                self._jdos.nac_q_direction = self._nac_q_direction
-            else:
-                self._jdos.nac_q_direction = None
-            self._jdos.set_grid_point(gp)
+            jdos = self._jdos
+            if self._nac_q_direction is not None and gp == self._bz_grid.gp_Gamma:
+                jdos = jdos.get_joint_dos_at_gamma(self._nac_q_direction)
+            jdos.set_grid_point(gp)
 
             if self._log_level:
-                weights = self._jdos.get_triplets_at_q()[1]
+                weights = jdos.get_triplets_at_q()[1]
                 print(
                     "======================= "
                     "Grid point %d (%d/%d) "
                     "=======================" % (gp, i + 1, len(grid_points))
                 )
-                adrs = self._jdos.bz_grid.addresses[gp]
+                adrs = jdos.bz_grid.addresses[gp]
                 q = np.dot(adrs, self._bz_grid.QDinv.T)
                 print("q-point: (%5.2f %5.2f %5.2f)" % tuple(q))
                 assert weights is not None
                 print("Number of triplets: %d" % len(weights))
                 print("Frequency")
-                _freqs = self._jdos.phonons.frequencies
-                assert _freqs is not None
-                for f in _freqs[gp]:
+                assert jdos.phonons is not None
+                for f in jdos.phonons.frequencies[gp]:
                     print("%8.3f" % f)
 
             if not self._sigmas:
                 raise RuntimeError("sigma or tetrahedron method has to be set.")
 
             for i_s, sigma in enumerate(self._sigmas):
-                self._jdos.sigma = sigma
+                jdos.sigma = sigma
                 if self._log_level:
                     if sigma is None:
                         print("Tetrahedron method is used.")
@@ -378,7 +371,7 @@ class Phono3pyJointDos:
                         f"frequency points are divided into {len(batches)} batches."
                     )
                 for i_t, temperature in enumerate(self._temperatures):
-                    self._jdos.temperature = temperature
+                    jdos.temperature = temperature
 
                     for ib, freq_indices in enumerate(batches):
                         if self._log_level:
@@ -386,11 +379,9 @@ class Phono3pyJointDos:
                                 f"{ib + 1}/{len(batches)}: {freq_indices + 1}",
                                 flush=True,
                             )
-                        self._jdos.frequency_points = self._frequency_points[
-                            freq_indices
-                        ]
-                        self._jdos.run()
-                        self._joint_dos[i_s, i_t, freq_indices] = self._jdos.joint_dos
+                        jdos.frequency_points = self._frequency_points[freq_indices]
+                        jdos.run()
+                        self._joint_dos[i_s, i_t, freq_indices] = jdos.joint_dos
 
                     if write_jdos:
                         filename = write_joint_dos_at_t(
