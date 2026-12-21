@@ -801,13 +801,16 @@ def write_real_self_energy(
     is_mesh_symmetry: bool = True,
     log_level: int = 0,
 ) -> None:
-    """Write real-part of self-energies into files."""
-    if epsilons is None:
-        _epsilons: Sequence[float] = [
-            RealSelfEnergy.default_epsilon,
-        ]
-    else:
-        _epsilons = epsilons
+    """Write real-part of self-energies into files.
+
+    None in epsilons means RealSelfEnergy.default_epsilon, as in the
+    calculation.
+
+    """
+    _epsilons = [
+        RealSelfEnergy.default_epsilon if epsilon is None else epsilon
+        for epsilon in ([None] if epsilons is None else epsilons)
+    ]
 
     for epsilon, rse_temps in zip(_epsilons, real_self_energy, strict=True):
         for t, rse_gps in zip(temperatures, rse_temps, strict=True):

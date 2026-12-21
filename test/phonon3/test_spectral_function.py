@@ -1,10 +1,12 @@
 """Test spectral_function.py."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
 from phono3py import Phono3py
-from phono3py.phonon3.spectral_function import SpectralFunction
+from phono3py.phonon3.spectral_function import SpectralFunction, run_spectral_function
 
 
 @pytest.mark.parametrize("check_bands", [False, True])
@@ -358,3 +360,38 @@ def test_SpectralFunction(si_pbesol: Phono3py, check_bands: bool):
 
     if check_bands:
         si_pbesol.band_indices = None
+
+
+@pytest.mark.parametrize("write_txt", [False, True])
+@pytest.mark.parametrize("write_hdf5", [False, True])
+def test_run_spectral_function_messages(
+    si_pbesol: Phono3py,
+    write_txt: bool,
+    write_hdf5: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+):
+    """The names of the written files, and no others, are shown."""
+    monkeypatch.chdir(tmp_path)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    assert si_pbesol.phph_interaction is not None
+    capsys.readouterr()
+    run_spectral_function(
+        si_pbesol.phph_interaction,
+        [1],
+        temperatures=[300],
+        num_frequency_points=5,
+        band_indices=[np.array([0, 1]), np.array([2, 3])],
+        write_txt=write_txt,
+        write_hdf5=write_hdf5,
+        log_level=1,
+    )
+    shown = [
+        line.split('"')[1]
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("Spectral functions were")
+    ]
+    assert len(shown) == 2 * write_txt + write_hdf5
+    assert sorted(shown) == sorted(path.name for path in tmp_path.iterdir())
