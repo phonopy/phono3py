@@ -700,7 +700,7 @@ def write_spectral_function_at_grid_point(
 
 def write_spectral_function_to_hdf5(
     grid_point: int,
-    band_indices: Sequence[int] | NDArray[np.int64],
+    band_indices: Sequence[Sequence[int] | NDArray[np.int64]],
     temperatures: NDArray[np.double],
     spectral_functions: NDArray[np.double],
     shifts: NDArray[np.double],
@@ -715,6 +715,9 @@ def write_spectral_function_to_hdf5(
 ) -> str:
     """Write spectral functions (currently only bubble) in hdf5.
 
+    band_indices : sequence of array_like
+        Sets of band indices. They are written in one dimension in the same
+        order as the band axis of spectral_functions.
     spectral_functions : ndarray
         Spectral functions.
         shape=(temperature, band_index, frequency_points),
@@ -722,14 +725,13 @@ def write_spectral_function_to_hdf5(
 
     """
     full_filename = "spectral"
-    if all_band_exist:
-        _band_indices = None
-    else:
-        _band_indices = np.hstack(band_indices, dtype="int64")  # type: ignore[arg-type]
+    band_indices_flatten = np.hstack(band_indices, dtype="int64")
     suffix = _get_filename_suffix(
-        mesh, grid_point=grid_point, band_indices=_band_indices, sigma=sigma
+        mesh,
+        grid_point=grid_point,
+        band_indices=None if all_band_exist else band_indices_flatten,
+        sigma=sigma,
     )
-    _band_indices = np.array(band_indices, dtype="int64")
 
     full_filename += suffix
     if filename is not None:
@@ -744,7 +746,7 @@ def write_spectral_function_to_hdf5(
             w.create_dataset("grid_matrix", data=bz_grid.grid_matrix)
             w.create_dataset("P_matrix", data=bz_grid.P)
             w.create_dataset("Q_matrix", data=bz_grid.Q)
-        w.create_dataset("band_index", data=_band_indices)
+        w.create_dataset("band_index", data=band_indices_flatten)
         w.create_dataset("spectral_function", data=spectral_functions)
         w.create_dataset("shift", data=shifts)
         w.create_dataset("half_linewidth", data=half_linewidths)
@@ -1544,16 +1546,26 @@ def write_gamma_detail_to_hdf5(
     compression: Literal["gzip", "lzf"] | int | None = "gzip",
     filename: str | None = None,
     verbose: bool = True,
+    band_indices: NDArray[np.int64] | None = None,
 ) -> str | None:
-    """Write detailed gamma in its hdf5 file."""
-    if band_index is None:
-        band_indices = None
-    else:
-        band_indices = [band_index]
+    """Write detailed gamma in its hdf5 file.
+
+    The dataset "band_index" is written from either of band_index and
+    band_indices.
+
+    band_index : int, optional
+        Band index of gamma_detail that has only this band. It is written as
+        one number counted from 1, and is included in the file name.
+    band_indices : ndarray, optional
+        Band indices in the order of the band axis of gamma_detail. They are
+        written in one dimension and counted from 0, as in the hdf5 files of
+        the real part of self-energy and the spectral function.
+
+    """
     suffix = _get_filename_suffix(
         mesh,
         grid_point=grid_point,
-        band_indices=band_indices,
+        band_indices=None if band_index is None else [band_index],
         sigma=sigma,
         sigma_cutoff=sigma_cutoff,
         middle_filename=filename,
@@ -1582,6 +1594,8 @@ def write_gamma_detail_to_hdf5(
             w.create_dataset("grid_point", data=grid_point)
         if band_index is not None:
             w.create_dataset("band_index", data=(band_index + 1))
+        elif band_indices is not None:
+            w.create_dataset("band_index", data=band_indices)
         if sigma is not None:
             w.create_dataset("sigma", data=sigma)
         if sigma_cutoff is not None:
