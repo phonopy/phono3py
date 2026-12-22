@@ -191,12 +191,13 @@ The `frequency_factor_to_THz`, `frequency_scale_factor` and
 Pass them to `GridPhonons`. Passing them to `Interaction` together with
 `grid_phonons` raises a `ValueError`.
 
-## Changed behavior: changing force constants or `nac_params` after `init_phph_interaction`
+## Changed behavior: changing force constants, `nac_params` or `masses` after `init_phph_interaction`
 
-In v5.0, changing `Phono3py.fc2`, `Phono3py.fc3` or `Phono3py.nac_params` after
-`Phono3py.init_phph_interaction` will discard the prepared calculation, as setting
-`Phono3py.mesh_numbers` does now. Call `init_phph_interaction` again after the
-change. This works in the same way in v4.x and v5.0:
+In v5.0, changing `Phono3py.fc2`, `Phono3py.fc3`, `Phono3py.nac_params` or
+`Phono3py.masses` after `Phono3py.init_phph_interaction` will discard the prepared
+calculation, as setting `Phono3py.mesh_numbers` does now. Call
+`init_phph_interaction` again after the change. This works in the same way in v4.x
+and v5.0:
 
 ```python
 ph3.nac_params = None
@@ -204,9 +205,11 @@ ph3.init_phph_interaction()
 ```
 
 In v4.x, `init_phph_interaction` does not need to be called again after a change of
-`nac_params`. After a change of `fc2` or `fc3`, including one by a method such as
-`produce_fc3` or `symmetrize_fc2`, call it again to use the new force constants.
-Since v4.15, a warning is shown when they are changed.
+`nac_params`. This is also the case for `masses` since v4.15. In earlier versions,
+changing `masses` after `init_phph_interaction` gave wrong results or had no effect.
+After a change of `fc2` or `fc3`, including one by a method such as `produce_fc3` or
+`symmetrize_fc2`, call it again to use the new force constants. Since v4.15, a
+warning is shown when they are changed.
 
 ## Changed API: functions in `phono3py.phonon.solver`
 

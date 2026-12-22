@@ -534,12 +534,7 @@ class Phono3py:
     @nac_params.setter
     def nac_params(self, nac_params: NacParams | None) -> None:
         self._nac_params = nac_params
-        # Unlike fc2 and fc3, a change of nac_params is used without calling
-        # init_phph_interaction() again. This is kept from the versions before v4.15.
-        # CHANGE-AT-V5: set self._interaction to None instead, and do the same
-        # where _warn_new_fc_not_used is called.
-        if self._interaction is not None:
-            self.init_phph_interaction(**self._init_phph_interaction_args)
+        self._recreate_interaction()
 
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
@@ -837,7 +832,8 @@ class Phono3py:
         ``shape=(atoms in primitive,)``, ``dtype='double'``. Setting
         propagates the new masses to the unit cell, supercell, phonon
         primitive cell, and phonon supercell so that the cells stay
-        consistent.
+        consistent. The new masses are used without calling
+        :meth:`init_phph_interaction` again.
 
         """
         return self._primitive.masses
@@ -858,6 +854,7 @@ class Phono3py:
         p2p_map = self._phonon_primitive.p2p_map
         s_masses = p_masses[[p2p_map[x] for x in self._phonon_primitive.s2p_map]]
         self._phonon_supercell.masses = s_masses
+        self._recreate_interaction()
 
     @property
     def supercells_with_displacements(self) -> list[PhonopyAtoms | None]:
@@ -1278,7 +1275,7 @@ class Phono3py:
                 stacklevel=2,
             )
 
-        # REMOVE-AT-V5: used only by the nac_params setter.
+        # REMOVE-AT-V5: used only by _recreate_interaction.
         self._init_phph_interaction_args = {
             "nac_q_direction": nac_q_direction,
             "constant_averaged_interaction": constant_averaged_interaction,
@@ -3162,6 +3159,19 @@ class Phono3py:
                     "try automatic mesh generation using a scalar value."
                 )
                 raise RuntimeError(msg) from e
+
+    # CHANGE-AT-V5: Set self._interaction to None instead, and do the same where
+    # _warn_new_fc_not_used is called.
+    def _recreate_interaction(self) -> None:
+        """Recreate the Interaction instance, if any, after a change of its input.
+
+        This is for nac_params and masses. Unlike fc2 and fc3, the new values are
+        used without calling init_phph_interaction() again. For nac_params, this
+        is kept from the versions before v4.15.
+
+        """
+        if self._interaction is not None:
+            self.init_phph_interaction(**self._init_phph_interaction_args)
 
     def _warn_new_fc_not_used(self, name: Literal["fc2", "fc3"]) -> None:
         """Warn that new force constants are not used by the existing Interaction."""

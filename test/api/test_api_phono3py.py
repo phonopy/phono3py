@@ -862,6 +862,53 @@ def test_change_fc_after_init_phph_interaction(
     assert {message.split()[0] for message in messages} == changed
 
 
+@pytest.mark.parametrize("is_run", [False, True])
+def test_change_masses_after_init_phph_interaction(
+    si_pbesol_111: Phono3py, is_run: bool
+):
+    """New masses are used both in phonons and in interaction strength.
+
+    is_run=True means that phonons and interaction strength have been computed
+    with the original masses.
+
+    """
+
+    def get_phono3py() -> Phono3py:
+        ph3 = Phono3py(
+            si_pbesol_111.unitcell.copy(),
+            supercell_matrix=si_pbesol_111.supercell_matrix,
+            primitive_matrix=si_pbesol_111.primitive_matrix,
+            log_level=0,
+        )
+        ph3.fc2 = si_pbesol_111.fc2
+        ph3.fc3 = si_pbesol_111.fc3
+        ph3.mesh_numbers = [4, 4, 4]
+        return ph3
+
+    def run(ph3: Phono3py) -> tuple:
+        itr = ph3.phph_interaction
+        assert itr is not None
+        itr.set_grid_point(itr.bz_grid.grg2bzg[1])
+        itr.run()
+        assert ph3.phonons is not None
+        return ph3.phonons.frequencies[1], itr.interaction_strength
+
+    masses = [20.0, 25.0]
+    ph3_ref = get_phono3py()
+    ph3_ref.masses = masses
+    ph3_ref.init_phph_interaction()
+    freqs_ref, strength_ref = run(ph3_ref)
+
+    ph3 = get_phono3py()
+    ph3.init_phph_interaction()
+    if is_run:
+        run(ph3)
+    ph3.masses = masses
+    freqs, strength = run(ph3)
+    np.testing.assert_allclose(freqs, freqs_ref, atol=1e-10)
+    np.testing.assert_allclose(strength, strength_ref, rtol=1e-7, atol=1e-18)
+
+
 def test_new_fc2_after_second_init_phph_interaction(si_pbesol: Phono3py):
     """The new fc2 is used after init_phph_interaction is called again."""
     fc2 = si_pbesol.fc2
