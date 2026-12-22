@@ -909,6 +909,53 @@ def test_change_masses_after_init_phph_interaction(
     np.testing.assert_allclose(strength, strength_ref, rtol=1e-7, atol=1e-18)
 
 
+@pytest.mark.parametrize("phonon_supercell_matrix", [None, [2, 1, 1]])
+def test_change_masses_replaces_cells(
+    si_pbesol_111: Phono3py, phonon_supercell_matrix: list[int] | None
+):
+    """All cells have the new masses, and the previous cells are not changed."""
+    unitcell = si_pbesol_111.unitcell.copy()
+    ph3 = Phono3py(
+        unitcell,
+        supercell_matrix=[1, 1, 1],
+        primitive_matrix=si_pbesol_111.primitive_matrix,
+        phonon_supercell_matrix=phonon_supercell_matrix,
+        log_level=0,
+    )
+    ph3.generate_displacements()
+
+    def get_cells() -> list[PhonopyAtoms]:
+        cells = [ph3.unitcell, ph3.supercell, ph3.primitive]
+        cells += [ph3.phonon_supercell, ph3.phonon_primitive]
+        cells.append(ph3.supercells_with_displacements[0])
+        if phonon_supercell_matrix is not None:
+            cells.append(ph3.phonon_supercells_with_displacements[0])
+        return cells
+
+    old_cells = get_cells()
+    old_masses = [cell.masses for cell in old_cells]
+    assert old_cells[0] is unitcell
+
+    ph3.masses = [20.0, 25.0]
+    np.testing.assert_array_equal(ph3.masses, [20.0, 25.0])
+    for cell, old_cell, masses in zip(get_cells(), old_cells, old_masses, strict=True):
+        np.testing.assert_array_equal(old_cell.masses, masses)
+        np.testing.assert_array_equal(cell.scaled_positions, old_cell.scaled_positions)
+        assert (np.sort(cell.masses) == np.repeat([20.0, 25.0], len(cell) // 2)).all()
+    for cell in (ph3.primitive, ph3.phonon_primitive):
+        np.testing.assert_array_equal(cell.masses, [20.0, 25.0])
+    assert (ph3.phonon_supercell is ph3.supercell) == (phonon_supercell_matrix is None)
+
+
+@pytest.mark.parametrize("masses", [[20.0], [20.0, 20.0, 20.0]])
+def test_wrong_number_of_masses(si_pbesol_111: Phono3py, masses: list[float]):
+    """The original masses are kept when the number of masses is wrong."""
+    old_masses = si_pbesol_111.masses
+    with pytest.raises(RuntimeError, match="Number of masses"):
+        si_pbesol_111.masses = masses
+    np.testing.assert_array_equal(si_pbesol_111.masses, old_masses)
+
+
 def test_new_fc2_after_second_init_phph_interaction(si_pbesol: Phono3py):
     """The new fc2 is used after init_phph_interaction is called again."""
     fc2 = si_pbesol.fc2

@@ -291,16 +291,10 @@ class Phono3py:
             self._phonon_supercell_matrix = None  # type: ignore[assignment]
         self._fc3_system: SupercellSystem
         self._fc2_system: SupercellSystem
-        self._fc3_system = self._build_supercell_system(self._supercell_matrix)
-        if self._phonon_supercell_matrix is None:
-            self._fc2_system = self._fc3_system
-        else:
-            self._fc2_system = self._build_supercell_system(
-                self._phonon_supercell_matrix
-            )
-            if self._fc3_system.primitive.symbols != self._fc2_system.primitive.symbols:
-                print(" Primitive cells for fc2 and fc3 can be different.")
-                raise RuntimeError
+        self._set_supercell_systems()
+        if self._fc3_system.primitive.symbols != self._fc2_system.primitive.symbols:
+            print(" Primitive cells for fc2 and fc3 can be different.")
+            raise RuntimeError
         self._warn_different_point_groups()
 
         self._sigmas: list[float | None] = [None]
@@ -826,9 +820,10 @@ class Phono3py:
         """Setter and getter of atomic masses of the primitive cell.
 
         ``shape=(atoms in primitive,)``, ``dtype='double'``. Setting
-        propagates the new masses to the unit cell, supercell, phonon
-        primitive cell, and phonon supercell so that the cells stay
-        consistent. The new masses are used without calling
+        replaces the unit cell, supercell, primitive cell, phonon
+        supercell, and phonon primitive cell with new ones that have the
+        new masses. The unit cell given by the user and the cells obtained
+        before are not changed. The new masses are used without calling
         :meth:`init_phph_interaction` again.
 
         """
@@ -838,18 +833,10 @@ class Phono3py:
     def masses(self, masses: Sequence[float] | NDArray[np.double] | None) -> None:
         if masses is None:
             return
-        p_masses = np.array(masses)
-        self._fc3_system.primitive.masses = p_masses
-        p2p_map = self._fc3_system.primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._fc3_system.primitive.s2p_map]]
-        self._fc3_system.supercell.masses = s_masses
-        u2s_map = self._fc3_system.supercell.u2s_map
-        u_masses = s_masses[u2s_map]
-        self._unitcell.masses = u_masses
-        self._fc2_system.primitive.masses = p_masses
-        p2p_map = self._fc2_system.primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._fc2_system.primitive.s2p_map]]
-        self._fc2_system.supercell.masses = s_masses
+        self._unitcell = self._get_unitcell_with_masses(masses)
+        self._set_supercell_systems()
+        self._supercells_with_displacements = None
+        self._phonon_supercells_with_displacements = None
         self._recreate_interaction()
 
     @property
@@ -2924,6 +2911,32 @@ class Phono3py:
     ###################
     # private methods #
     ###################
+    def _get_unitcell_with_masses(
+        self, masses: Sequence[float] | NDArray[np.double]
+    ) -> PhonopyAtoms:
+        """Return a copy of the unit cell with masses given for the primitive cell."""
+        primitive = self._fc3_system.primitive
+        if len(masses) != len(primitive):
+            raise RuntimeError(
+                "Number of masses has to be that of atoms in the primitive cell."
+            )
+        unitcell = self._unitcell.copy()
+        unitcell.masses = [
+            masses[primitive.p2p_map[primitive.s2p_map[i]]]
+            for i in self._fc3_system.supercell.u2s_map
+        ]
+        return unitcell
+
+    def _set_supercell_systems(self) -> None:
+        """Set cells and symmetries for fc3 and fc2 from the unit cell."""
+        self._fc3_system = self._build_supercell_system(self._supercell_matrix)
+        if self._phonon_supercell_matrix is None:
+            self._fc2_system = self._fc3_system
+        else:
+            self._fc2_system = self._build_supercell_system(
+                self._phonon_supercell_matrix
+            )
+
     def _build_supercell_system(
         self, supercell_matrix: NDArray[np.int64]
     ) -> SupercellSystem:
