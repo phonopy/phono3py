@@ -15,10 +15,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 from numpy.typing import NDArray
-from phonopy.api_phonopy import set_data_to_phonopy_yaml
 from phonopy.structure.atoms import PhonopyAtoms
 
 from phono3py import Phono3py
+from phono3py.api_phono3py import set_data_to_phono3py_yaml
 from phono3py.phonon4.dataset import (
     count_supercells_fc4,
     get_displacements_and_forces_fc4,
@@ -272,7 +272,7 @@ def test_phono4py_disp_yaml_roundtrip(ph3: Phono3py, tmp_path: Path) -> None:
     """phono4py_disp.yaml round-trips the cell and the fc4 dataset."""
     ds = get_fourth_order_displacements(ph3.supercell, ph3.symmetry, 0.03)
     yaml = Phono4pyYaml(settings={"force_sets": False})
-    set_data_to_phonopy_yaml(yaml, ph3)  # type: ignore[arg-type]  # Phono3py, not Phonopy
+    set_data_to_phono3py_yaml(yaml, ph3)
     yaml.dataset_fc4 = ds
     fn = tmp_path / "phono4py_disp.yaml"
     with open(fn, "w") as w:
