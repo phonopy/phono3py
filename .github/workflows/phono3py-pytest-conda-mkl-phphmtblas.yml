@@ -32,7 +32,7 @@ jobs:
         run: |
           conda activate test
           conda install --yes python=${{ matrix.python-version }}
-          conda install --yes matplotlib-base pyyaml "libblas=*=*mkl" mkl-include h5py scipy pytest pytest-xdist spglib alm cmake "nanobind<2.10" c-compiler cxx-compiler "pypolymlp<0.9" maturin
+          conda install --yes matplotlib-base pyyaml "libblas=*=*mkl" mkl-include h5py scipy pytest pytest-xdist spglib alm cmake nanobind c-compiler cxx-compiler "pypolymlp<0.9" maturin
       - name: Install symfc develop branch
         run: |
           conda activate test
