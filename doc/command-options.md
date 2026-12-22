@@ -700,6 +700,34 @@ explicitly, for example `--cutoff-frequency 0.01`.
 The option is off by default, and `--no-exclude-gamma-acoustic` turns it off
 explicitly.
 
+(symmetry_adapted_option)=
+
+### `--symmetry-adapted` (`SYMMETRY_ADAPTED = .TRUE.`)
+
+At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. These modes are degenerate. Several quantities, such as the
+imaginary part of the self energy, are averaged over each set of degenerate
+modes, so phono3py has to find these sets.
+
+Without this option, two modes at a q-point are taken as degenerate when the
+difference of their frequencies is smaller than a threshold. The threshold is a
+small value chosen for convenience, such as 0.0001 THz, and it has no physical
+meaning. Two modes that are not degenerate by symmetry are also taken as
+degenerate when their frequencies happen to be close. With this option, no
+threshold of frequency is used. The degenerate modes are found from the symmetry
+of the q-point, and the modes of one degenerate set have the same frequency. The
+method is described in the
+[phonopy documentation](https://phonopy.github.io/phonopy/symmetry-adapted-modes.html).
+
+The option is used for the phonons on the sampling mesh of the ph-ph
+interaction, the joint density of states and the isotope scattering. It is not
+used with `--nac-method wang`, with {ref}`--read-phonon <read_phonon_option>`,
+or when the cell given by {ref}`--pa <pa_option>` is not primitive. These
+settings are normally not recommended.
+
+The option is off by default, and `--no-symmetry-adapted` turns it off
+explicitly. It will be on by default in v5.0, see {ref}`migration_v5`.
+
 (average_degenerate_weights_option)=
 
 ### `--average-degenerate-weights` (`AVERAGE_DEGENERATE_WEIGHTS = .TRUE.`)
@@ -789,6 +817,7 @@ Some options are off by default in v4.x and will be on by default in v5.0. The
 option `--v5` turns on all of them:
 
 - {ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`
+- {ref}`--symmetry-adapted <symmetry_adapted_option>`
 - {ref}`--average-degenerate-weights <average_degenerate_weights_option>`
 - {ref}`--isotope-two-sided-weights <isotope_two_sided_weights_option>`
 

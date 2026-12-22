@@ -13,10 +13,11 @@ import numpy as np
 import pytest
 
 import phono3py
-from phono3py.cui.phono3py_argparse import Phono3pyMockArgs
+from phono3py.cui.phono3py_argparse import Phono3pyMockArgs, get_run_parser
 from phono3py.cui.phono3py_script import main
 from phono3py.cui.settings import Phono3pySettings
 from phono3py.file_IO import write_FORCES_FC2, write_FORCES_FC3
+from phono3py.phonon.grid_phonons import GridPhonons
 
 cwd = pathlib.Path(__file__).parent
 
@@ -182,6 +183,37 @@ def test_phono3py_load_exclude_gamma_acoustic():
 
         finally:
             os.chdir(original_cwd)
+
+
+@pytest.mark.parametrize("mode", ["--br", "--jdos", "--isotope"])
+@pytest.mark.parametrize("option", [None, "--symmetry-adapted"])
+def test_phono3py_load_symmetry_adapted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, mode: str, option: str
+):
+    """--symmetry-adapted reaches GridPhonons in the three calculations."""
+    flags = []
+    init = GridPhonons.__init__
+
+    def _init(self, *args, **kwargs):
+        flags.append(kwargs["is_symmetry_adapted"])
+        init(self, *args, **kwargs)
+
+    monkeypatch.setattr(GridPhonons, "__init__", _init)
+    monkeypatch.chdir(tmp_path)
+    options = [str(cwd / ".." / "phono3py_params_Si-111-222.yaml"), mode]
+    options += ["--mesh", "3", "3", "3", "--gp", "1", "--ts", "300", "--loglevel", "1"]
+    if option is not None:
+        options.append(option)
+    parser, _ = get_run_parser()
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            fc_symmetry=True,
+            is_nac=True,
+            load_phono3py_yaml=True,
+            args=parser.parse_args(options),
+        )
+    assert excinfo.value.code == 0
+    assert flags == [option is not None]
 
 
 def test_phono3py_load_isotope_two_sided_weights(monkeypatch: pytest.MonkeyPatch):

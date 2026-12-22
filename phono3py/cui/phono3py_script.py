@@ -943,6 +943,7 @@ def _run_jdos_then_exit(
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         lang=phono3py.lang,
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
 
     if log_level > 0:
@@ -993,6 +994,7 @@ def _run_isotope_then_exit(
         supercell=phono3py.phonon_supercell,
         nac_params=phono3py.nac_params,
         frequency_scale_factor=updated_settings["frequency_scale_factor"],
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
     if log_level > 0:
         dm = iso.dynamical_matrix
@@ -1037,6 +1039,8 @@ def _init_phph_interaction(
             print("Tetrahedron weights averaged over point group: True")
         if settings.exclude_gamma_acoustic:
             print("Acoustic frequencies at Gamma set to zero: True")
+        if settings.is_symmetry_adapted:
+            print("Degenerate bands found from symmetry of q-points: True")
         if settings.average_degenerate_weights:
             print("Tetrahedron weights averaged over degenerate bands: True")
         if settings.use_isotope_two_sided_weights:
@@ -1067,6 +1071,7 @@ def _init_phph_interaction(
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         average_degenerate_weights=settings.average_degenerate_weights,
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
 
     if log_level:

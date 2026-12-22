@@ -56,6 +56,35 @@ From Python, pass `exclude_gamma_acoustic=True` to
 keep the v4.x result after v5.0, use `--no-exclude-gamma-acoustic`,
 `EXCLUDE_GAMMA_ACOUSTIC = .FALSE.` or `exclude_gamma_acoustic=False`.
 
+## Changed default: degenerate modes found from symmetry
+
+At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. In v4.x, two modes at a q-point are taken as degenerate when
+the difference of their frequencies is smaller than a threshold. The threshold
+is a small value chosen for convenience, such as 0.0001 THz, and it has no
+physical meaning. Two modes that are not degenerate by symmetry are also taken
+as degenerate when their frequencies happen to be close.
+
+The option `is_symmetry_adapted` finds the degenerate modes from the symmetry of
+the q-point. The modes of one degenerate set then have the same frequency. The
+calculated thermal conductivity can change slightly when the option is turned
+on, because the choice of the eigenvectors of degenerate modes changes. The
+option is described under
+{ref}`--symmetry-adapted <symmetry_adapted_option>`. It is off by default in
+v4.x and will be on by default in v5.0.
+
+To get the v5.0 result now, add `--symmetry-adapted` to the command, or
+`SYMMETRY_ADAPTED = .TRUE.` to the configuration file:
+
+```bash
+% phono3py --mesh 19 19 19 --br --symmetry-adapted
+```
+
+From Python, pass `is_symmetry_adapted=True` to
+`Phono3py.init_phph_interaction`, `Phono3pyJointDos` or `Phono3pyIsotope`. To
+keep the v4.x result after v5.0, use `--no-symmetry-adapted`,
+`SYMMETRY_ADAPTED = .FALSE.` or `is_symmetry_adapted=False`.
+
 ## Changed default: triplet tetrahedron weights averaged over degenerate modes
 
 At some q-points, two or three phonon modes have the same frequency. Any
@@ -452,8 +481,9 @@ An option given explicitly takes priority over `--v5`. For example,
 `--v5 --no-average-degenerate-weights` turns on the other options and turns off
 the averaging over degenerate modes. See {ref}`--v5 <v5_option>`.
 
-From Python, pass each option. Pass `exclude_gamma_acoustic=True` and
-`average_degenerate_weights=True` to `Phono3py.init_phph_interaction`, and
+From Python, pass each option. Pass `exclude_gamma_acoustic=True`,
+`is_symmetry_adapted=True` and `average_degenerate_weights=True` to
+`Phono3py.init_phph_interaction`, and
 `use_isotope_two_sided_weights=True` to `Phono3py.run_thermal_conductivity`.
 
 Tests that compare results with reference values made by v4.x will need new
