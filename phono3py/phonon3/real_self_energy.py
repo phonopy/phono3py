@@ -10,7 +10,6 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.phonon.degeneracy import degenerate_sets
 from phonopy.phonon.thermal_properties import bose_einstein_dist
 from phonopy.physical_units import get_physical_units
 
@@ -19,7 +18,10 @@ from phono3py.file_IO import (
     write_real_self_energy_at_grid_point,
     write_real_self_energy_to_hdf5,
 )
-from phono3py.phonon3.imag_self_energy import get_frequency_points
+from phono3py.phonon3.imag_self_energy import (
+    average_by_degeneracy,
+    get_frequency_points,
+)
 from phono3py.phonon3.interaction import Interaction
 
 
@@ -135,32 +137,20 @@ class RealSelfEnergy:
 
     @property
     def real_self_energy(self) -> NDArray[np.double]:
-        """Return calculated real-part of self-energies."""
+        """Return calculated real-part of self-energies.
+
+        The values are averaged over each set of degenerate bands, see
+        ``average_by_degeneracy``.
+
+        """
         assert self._real_self_energies is not None
-        assert self._frequencies is not None
-        assert self._band_indices is not None
-        if self._cutoff_frequency is None:
-            return self._real_self_energies
-        else:  # Averaging frequency shifts by degenerate bands
-            shifts = np.zeros_like(self._real_self_energies)
-            freqs = self._frequencies[self._grid_point]
-            deg_sets = degenerate_sets(freqs)  # like [[0,1], [2], [3,4,5]]
-            for dset in deg_sets:
-                bi_set = []
-                for i, bi in enumerate(self._band_indices):
-                    if bi in dset:
-                        bi_set.append(i)
-                if len(bi_set) > 0:
-                    for i in bi_set:
-                        if self._frequency_points is None:
-                            shifts[i] = self._real_self_energies[bi_set].sum() / len(
-                                bi_set
-                            )
-                        else:
-                            shifts[:, i] = self._real_self_energies[:, bi_set].sum(
-                                axis=1
-                            ) / len(bi_set)
-            return shifts
+        assert self._pp.phonons is not None
+        assert self._grid_point is not None
+        return average_by_degeneracy(
+            self._real_self_energies,
+            self._pp.band_indices,
+            self._pp.phonons.degenerate_ids[self._grid_point],
+        )
 
     @property
     def grid_point(self) -> int | None:
