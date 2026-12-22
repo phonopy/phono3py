@@ -7,6 +7,7 @@ import importlib.util
 import numpy as np
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.collision_matrix import CollisionMatrix
 from phono3py.phonon3.interaction import Interaction
 
@@ -23,11 +24,12 @@ def _get_interaction(ph3: Phono3py, mesh: list[int]) -> Interaction:
         ph3.primitive_symmetry,
         fc3=ph3.fc3,
         cutoff_frequency=1e-4,
-    )
-    itr.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+        ),
     )
     itr.run_phonon_solver()
     return itr

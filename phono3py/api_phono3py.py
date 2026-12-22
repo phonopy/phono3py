@@ -8,7 +8,7 @@ import dataclasses
 import os
 import warnings
 from collections.abc import Sequence
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -64,7 +64,7 @@ from phono3py.interface.fc_calculator import (
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.phonon.func import resolve_cutoff_frequency
-from phono3py.phonon.grid_phonons import Phonons
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
@@ -349,6 +349,7 @@ class Phono3py:
 
         # Setup interaction
         self._interaction: Interaction | None = None
+        self._init_phph_interaction_args: dict[str, Any] = {}  # REMOVE-AT-V5
         self._nac_q_direction: NDArray[np.double] | None = None
         self._band_indices: Sequence[NDArray[np.int64]]
         self._band_indices_flatten: NDArray[np.int64]
@@ -390,6 +391,7 @@ class Phono3py:
 
     @fc3.setter
     def fc3(self, fc3: NDArray[np.double] | None) -> None:
+        self._warn_new_fc_not_used("fc3")
         self._fc3 = fc3
 
     @property
@@ -432,6 +434,7 @@ class Phono3py:
 
     @fc2.setter
     def fc2(self, fc2: NDArray[np.double] | None) -> None:
+        self._warn_new_fc_not_used("fc2")
         self._fc2 = fc2
 
     @property
@@ -518,8 +521,12 @@ class Phono3py:
     @nac_params.setter
     def nac_params(self, nac_params: NacParams | None) -> None:
         self._nac_params = nac_params
+        # Unlike fc2 and fc3, a change of nac_params is used without calling
+        # init_phph_interaction() again. This is kept from the versions before v4.15.
+        # CHANGE-AT-V5: set self._interaction to None instead, and do the same
+        # where _warn_new_fc_not_used is called.
         if self._interaction is not None:
-            self._init_dynamical_matrix()
+            self.init_phph_interaction(**self._init_phph_interaction_args)
 
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
@@ -1258,6 +1265,29 @@ class Phono3py:
                 stacklevel=2,
             )
 
+        # REMOVE-AT-V5: used only by the nac_params setter.
+        self._init_phph_interaction_args = {
+            "nac_q_direction": nac_q_direction,
+            "constant_averaged_interaction": constant_averaged_interaction,
+            "frequency_scale_factor": frequency_scale_factor,
+            "symmetrize_fc3q": symmetrize_fc3q,
+            "openmp_per_triplets": openmp_per_triplets,
+            "symmetrize_tetrahedra": symmetrize_tetrahedra,
+            "exclude_gamma_acoustic": exclude_gamma_acoustic,
+            "average_degenerate_weights": average_degenerate_weights,
+        }
+
+        grid_phonons = GridPhonons(
+            self._fc2,
+            self._phonon_supercell,
+            self._phonon_primitive,
+            self._bz_grid,
+            nac_params=self._nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
+            frequency_scale_factor=frequency_scale_factor,
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+            lang=self._lang,
+        )
         self._interaction = Interaction(
             self._primitive,
             self._bz_grid,
@@ -1266,8 +1296,6 @@ class Phono3py:
             fc3_nonzero_indices=self._fc3_nonzero_indices,
             band_indices=self._band_indices_flatten,
             constant_averaged_interaction=constant_averaged_interaction,
-            frequency_factor_to_THz=self._frequency_factor_to_THz,
-            frequency_scale_factor=frequency_scale_factor,
             cutoff_frequency=resolve_cutoff_frequency(
                 self._cutoff_frequency,
                 exclude_gamma_acoustic,
@@ -1278,16 +1306,16 @@ class Phono3py:
             make_r0_average=self._make_r0_average,
             openmp_per_triplets=openmp_per_triplets,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
-            exclude_gamma_acoustic=exclude_gamma_acoustic,
             average_degenerate_weights=average_degenerate_weights,
             lang=self._lang,
+            grid_phonons=grid_phonons,
         )
+        self._interaction.warn_gamma_acoustic_above_cutoff()
         self._nac_q_direction = (
             np.array(nac_q_direction, dtype="double")
             if nac_q_direction is not None
             else None
         )
-        self._init_dynamical_matrix()
 
     def set_phonon_data(
         self,
@@ -1757,6 +1785,7 @@ class Phono3py:
         fc2 = fc_solver.force_constants[2]
         fc3 = fc_solver.force_constants[3]
 
+        self._warn_new_fc_not_used("fc3")
         self._fc3 = fc3  # type: ignore[assignment]
         self._fc3_nonzero_indices = None
 
@@ -1787,6 +1816,7 @@ class Phono3py:
                     )
 
         if self._phonon_supercell_matrix is None:
+            self._warn_new_fc_not_used("fc2")
             self._fc2 = fc2
             if fc_calculator == "traditional" or fc_calculator is None:
                 # REMOVE-AT-V5
@@ -1828,6 +1858,7 @@ class Phono3py:
         """
         if self._fc3 is None:
             raise RuntimeError("fc3 is not set. Call produce_fc3 first.")
+        self._warn_new_fc_not_used("fc3")
 
         if use_symfc_projector:
             if self._log_level:
@@ -1970,6 +2001,7 @@ class Phono3py:
             log_level=self._log_level,
             lang=self._lang,
         )
+        self._warn_new_fc_not_used("fc2")
         self._fc2 = fc_solver.force_constants[2]  # type: ignore[assignment]
 
         # REMOVE-AT-V5
@@ -2014,6 +2046,7 @@ class Phono3py:
             raise RuntimeError(
                 "fc2 is not set. Call produce_fc3 or produce_fc2 (phonon_fc2) first."
             )
+        self._warn_new_fc_not_used("fc2")
 
         if self._phonon_supercell_matrix is None:
             supercell = self._supercell
@@ -2086,6 +2119,8 @@ class Phono3py:
             _fc3 = fc3
         if _fc3 is None:
             raise RuntimeError("fc3 is not set.")
+        if fc3 is None:
+            self._warn_new_fc_not_used("fc3")
         cutoff_fc3_by_zero(
             _fc3,
             self._supercell,
@@ -2097,8 +2132,10 @@ class Phono3py:
     def set_permutation_symmetry(self) -> None:
         """Enforce permutation symmetry to fc2 and fc3."""
         if self._fc2 is not None:
+            self._warn_new_fc_not_used("fc2")
             set_permutation_symmetry(self._fc2)
         if self._fc3 is not None:
+            self._warn_new_fc_not_used("fc3")
             set_permutation_symmetry_fc3(self._fc3, lang=self._lang)
 
     def set_translational_invariance(self) -> None:
@@ -2109,8 +2146,10 @@ class Phono3py:
 
         """
         if self._fc2 is not None:
+            self._warn_new_fc_not_used("fc2")
             set_translational_invariance(self._fc2)
         if self._fc3 is not None:
+            self._warn_new_fc_not_used("fc3")
             set_translational_invariance_fc3(self._fc3)
 
     def run_imag_self_energy(
@@ -3185,22 +3224,15 @@ class Phono3py:
                 )
                 raise RuntimeError(msg) from e
 
-    def _init_dynamical_matrix(self) -> None:
-        if self._interaction is None:
-            msg = (
-                "Phono3py.init_phph_interaction has to be called "
-                "before running this method."
+    def _warn_new_fc_not_used(self, name: Literal["fc2", "fc3"]) -> None:
+        """Warn that new force constants are not used by the existing Interaction."""
+        if self._interaction is not None:
+            warnings.warn(
+                f"{name} was changed after init_phph_interaction(). Call "
+                f"init_phph_interaction() again to use the new {name}.",
+                UserWarning,
+                stacklevel=3,
             )
-            raise RuntimeError(msg)
-
-        assert self._fc2 is not None
-        self._interaction.init_dynamical_matrix(
-            self._fc2,
-            self._phonon_supercell,
-            self._phonon_primitive,
-            nac_params=self._nac_params,
-        )
-        self._interaction.warn_gamma_acoustic_above_cutoff()
 
     def _get_forces_energies(
         self, target: Literal["forces", "supercell_energies"]

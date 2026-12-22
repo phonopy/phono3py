@@ -9,7 +9,7 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, get_dynamical_matrix
+from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
 from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.phonon.grid import BZGrid
 from phonopy.phonon.tetrahedron_method import (
@@ -301,7 +301,6 @@ class Isotope:
         self._given_phonons: Phonons | None = None
         # Used only in run() at Gamma with the q-direction.
         self._phonons_with_nac: Phonons | None = None
-        self._dm: DynamicalMatrix | None = None
         self._gamma: NDArray[np.double] | None = None
         self._integration_weights: NDArray[np.double] | None = None
 
@@ -358,7 +357,9 @@ class Isotope:
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
         """Return DynamicalMatrix* class instance."""
-        return self._dm
+        if self._grid_phonons is None:
+            return None
+        return self._grid_phonons.dynamical_matrix
 
     @property
     def band_indices(self) -> NDArray[np.int64]:
@@ -529,22 +530,18 @@ class Isotope:
 
         """
         self._primitive = primitive
-        self._dm = get_dynamical_matrix(
+        self._given_phonons = None
+        self._grid_phonons = GridPhonons(
             fc2,
             supercell,
             primitive,
+            self._bz_grid,
             nac_params=nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
             decimals=decimals,
-            lang="Rust" if self._lang == "Rust" else "C",
-        )
-        self._given_phonons = None
-        self._grid_phonons = GridPhonons(
-            self._dm,
-            self._bz_grid,
-            frequency_factor_to_THz=self._frequency_factor_to_THz,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            lang="C" if self._lang == "C" else "Rust",
+            lang=self._lang,
         )
 
     def set_nac__qdirection(

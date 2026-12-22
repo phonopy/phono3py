@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import inspect
 import tempfile
+import warnings
+from collections.abc import Callable
 from pathlib import Path
 
 import h5py
@@ -729,4 +732,114 @@ def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
         diff = phonons_without_nac.frequencies - phonons.frequencies
         assert np.abs(diff).max() > 0.1
     finally:
+        nacl_pbe.nac_params = nac_params
+
+
+@pytest.mark.parametrize(
+    "change_fc,changed",
+    [
+        (lambda ph3: setattr(ph3, "fc2", ph3.fc2 * 4), {"fc2"}),
+        (lambda ph3: setattr(ph3, "fc3", ph3.fc3 * 2), {"fc3"}),
+        (lambda ph3: ph3.produce_fc2(), {"fc2"}),
+        (lambda ph3: ph3.produce_fc3(), {"fc2", "fc3"}),
+        (lambda ph3: ph3.symmetrize_fc2(), {"fc2"}),
+        (lambda ph3: ph3.symmetrize_fc3(), {"fc3"}),
+        (lambda ph3: ph3.cutoff_fc3_by_zero(3.0), {"fc3"}),
+        (lambda ph3: ph3.set_permutation_symmetry(), {"fc2", "fc3"}),
+        (lambda ph3: ph3.set_translational_invariance(), {"fc2", "fc3"}),
+    ],
+    ids=[
+        "fc2",
+        "fc3",
+        "produce_fc2",
+        "produce_fc3",
+        "symmetrize_fc2",
+        "symmetrize_fc3",
+        "cutoff",
+        "permutation",
+        "translation",
+    ],
+)
+def test_change_fc_after_init_phph_interaction(
+    si_pbesol_111: Phono3py, change_fc: Callable[[Phono3py], None], changed: set[str]
+):
+    """Changing fc2 or fc3 warns only when an Interaction instance exists."""
+    ph3 = Phono3py(
+        si_pbesol_111.unitcell,
+        supercell_matrix=si_pbesol_111.supercell_matrix,
+        primitive_matrix=si_pbesol_111.primitive_matrix,
+        log_level=0,
+    )
+    ph3.dataset = si_pbesol_111.dataset
+    ph3.produce_fc3(is_compact_fc=False)
+    match = "was changed after init_phph_interaction"
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message=f".*{match}")
+        change_fc(ph3)
+    ph3.mesh_numbers = [4, 4, 4]
+    ph3.init_phph_interaction()
+    with pytest.warns(UserWarning, match=match) as record:
+        change_fc(ph3)
+    messages = [str(w.message) for w in record if match in str(w.message)]
+    assert {message.split()[0] for message in messages} == changed
+
+
+def test_new_fc2_after_second_init_phph_interaction(si_pbesol: Phono3py):
+    """The new fc2 is used after init_phph_interaction is called again."""
+    fc2 = si_pbesol.fc2
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    freqs = si_pbesol.phonons.frequencies[1]
+    try:
+        with pytest.warns(UserWarning, match="fc2 was changed"):
+            si_pbesol.fc2 = fc2 * 4
+        np.testing.assert_array_equal(si_pbesol.phonons.frequencies[1], freqs)
+        si_pbesol.init_phph_interaction()
+        np.testing.assert_allclose(
+            si_pbesol.phonons.frequencies[1], freqs * 2, rtol=1e-10
+        )
+    finally:
+        si_pbesol.mesh_numbers = [4, 4, 4]
+        si_pbesol.fc2 = fc2
+
+
+# REMOVE-AT-V5
+def test_nac_params_after_init_phph_interaction(nacl_pbe: Phono3py):
+    """Interaction is recreated with the same arguments when nac_params is changed."""
+    nac_params = nacl_pbe.nac_params
+    nacl_pbe.mesh_numbers = [4, 4, 4]
+    kwargs = {
+        "nac_q_direction": [1, 0, 0],
+        "constant_averaged_interaction": 1e-8,
+        "frequency_scale_factor": 1.1,
+        "symmetrize_fc3q": True,
+        "openmp_per_triplets": True,
+        "symmetrize_tetrahedra": True,
+        "exclude_gamma_acoustic": True,
+        "average_degenerate_weights": True,
+    }
+    params = set(inspect.signature(Phono3py.init_phph_interaction).parameters)
+    assert set(kwargs) == params - {"self", "lapack_zheev_uplo"}
+
+    def scalars(itr):
+        return {
+            key: value
+            for key, value in vars(itr).items()
+            if isinstance(value, (bool, int, float, str))
+        }
+
+    nacl_pbe.init_phph_interaction(**kwargs)
+    itr = nacl_pbe.phph_interaction
+    freqs = itr.phonons.frequencies.copy()
+    try:
+        nacl_pbe.nac_params = None
+        new_itr = nacl_pbe.phph_interaction
+        assert new_itr is not itr
+        assert scalars(new_itr) == scalars(itr)
+        assert np.abs(new_itr.phonons.frequencies - freqs).max() > 0.1
+        np.testing.assert_array_equal(nacl_pbe._nac_q_direction, [1, 0, 0])
+        # The instance obtained before the change keeps its phonons.
+        np.testing.assert_array_equal(itr.phonons.frequencies, freqs)
+    finally:
+        nacl_pbe.mesh_numbers = [4, 4, 4]
         nacl_pbe.nac_params = nac_params

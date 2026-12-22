@@ -106,8 +106,11 @@ def test_run_phonon_solver_with_eigvec_rotation(
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     )
     ref = GridPhonons(
-        dm,
+        ph3.fc2,
+        ph3.phonon_supercell,
+        ph3.phonon_primitive,
         bz_grid,
+        nac_params=ph3.nac_params,
         frequency_factor_to_THz=factor,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     ).phonons

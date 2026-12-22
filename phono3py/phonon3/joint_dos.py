@@ -11,7 +11,7 @@ from typing import Any, Literal, NoReturn
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, get_dynamical_matrix
+from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
 from phonopy.phonon.grid import BZGrid
 from phonopy.phonon.thermal_properties import bose_einstein_dist
 from phonopy.physical_units import get_physical_units
@@ -114,9 +114,6 @@ class JointDos:
         self._primitive = primitive
         self._supercell = supercell
         self._bz_grid = bz_grid
-        self._fc2 = fc2
-        self._nac_params = nac_params
-        self._grid_phonons: GridPhonons | None = None
         # Set in the instance made by get_joint_dos_at_gamma().
         self._gamma_q_direction: NDArray[np.double] | None = None
         self._sigma: float | None = None
@@ -131,7 +128,6 @@ class JointDos:
             self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
         else:
             self._frequency_factor_to_THz = frequency_factor_to_THz
-        self._frequency_scale_factor = frequency_scale_factor
         self._is_mesh_symmetry = is_mesh_symmetry
         self._log_level = log_level
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
@@ -156,12 +152,22 @@ class JointDos:
         self._triplets_at_q: NDArray[np.int64] | None = None
         self._weights_at_q: NDArray[np.int64] | None = None
 
-        self._init_dynamical_matrix()
+        self._grid_phonons = GridPhonons(
+            fc2,
+            supercell,
+            primitive,
+            bz_grid,
+            nac_params=nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
+            frequency_scale_factor=frequency_scale_factor,
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+            lang=lang,
+        )
 
     @property
     def dynamical_matrix(self) -> DynamicalMatrix:
         """Return dynamical matrix class instance."""
-        return self._dm
+        return self._grid_phonons.dynamical_matrix
 
     @property
     def joint_dos(self) -> NDArray[np.double] | None:
@@ -195,24 +201,19 @@ class JointDos:
             DeprecationWarning,
             stacklevel=2,
         )
-        if self._grid_phonons is None:
-            return None, None, None
         phonons = self._grid_phonons.phonons
         phonon_done = np.ones(len(phonons.frequencies), dtype="byte")
         return phonons.frequencies, phonons.eigenvectors, phonon_done
 
     @property
-    def phonons(self) -> Phonons | None:
+    def phonons(self) -> Phonons:
         """Return phonons on all grid points, solving them first if needed.
 
-        None before the dynamical matrix is initialized. The arrays in the
-        returned Phonons are those used in this instance, not copies. The
-        phonons at Gamma are without NAC, except in the instance made by
-        get_joint_dos_at_gamma().
+        The arrays in the returned Phonons are those used in this instance, not
+        copies. The phonons at Gamma are without NAC, except in the instance
+        made by get_joint_dos_at_gamma().
 
         """
-        if self._grid_phonons is None:
-            return None
         return self._grid_phonons.phonons
 
     @property
@@ -305,7 +306,6 @@ class JointDos:
             q-direction in reduced coordinates for NAC at Gamma. shape=(3,)
 
         """
-        assert self._grid_phonons is not None
         joint_dos = copy.copy(self)
         # With this attribute, set_grid_point() accepts only Gamma.
         joint_dos._gamma_q_direction = np.array(nac_q_direction, dtype="double")
@@ -363,7 +363,6 @@ class JointDos:
                 stacklevel=2,
             )
 
-        assert self._grid_phonons is not None
         self._grid_phonons.solve()
 
     # REMOVE-AT-V5
@@ -540,23 +539,6 @@ class JointDos:
                 "This instance was made by get_joint_dos_at_gamma(), and only "
                 "Gamma can be set as the grid point."
             )
-
-    def _init_dynamical_matrix(self) -> None:
-        self._dm = get_dynamical_matrix(
-            self._fc2,
-            self._supercell,
-            self._primitive,
-            nac_params=self._nac_params,
-            frequency_scale_factor=self._frequency_scale_factor,
-            lang="Rust" if self._lang == "Rust" else "C",
-        )
-        self._grid_phonons = GridPhonons(
-            self._dm,
-            self._bz_grid,
-            frequency_factor_to_THz=self._frequency_factor_to_THz,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            lang=self._lang,
-        )
 
     def _set_triplets(self) -> None:
         assert self._grid_point is not None

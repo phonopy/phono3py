@@ -11,6 +11,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import (
     _get_BZ_triplets_at_q,
@@ -2111,12 +2112,13 @@ def _setup_interaction(
         cutoff_frequency=1e-4,
         is_mesh_symmetry=is_mesh_symmetry,
         symmetrize_tetrahedra=symmetrize_tetrahedra,
-    )
-    itr.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        nac_params=nac_params,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+            nac_params=nac_params,
+        ),
     )
     itr.set_grid_point(grid_point)
     itr.run_phonon_solver()

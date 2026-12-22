@@ -20,6 +20,7 @@ from phono3py import Phono3py
 from phono3py.conductivity.calculators import RTACalculator
 from phono3py.conductivity.factory import conductivity_calculator
 from phono3py.conductivity.scattering_solvers import RTAScatteringSolver
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction
 
 pytest.importorskip("phonors")
@@ -43,8 +44,14 @@ def _build_interaction(
         cutoff_frequency=1e-4,
         average_degenerate_weights=average_degenerate_weights,
         lang=lang,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+            lang=lang,
+        ),
     )
-    itr.init_dynamical_matrix(ph3.fc2, ph3.phonon_supercell, ph3.phonon_primitive)
     itr.run_phonon_solver()
     return itr
 

@@ -158,6 +158,56 @@ instance.
 necessary to check whether the phonons have been solved: the `phonons` property
 solves them first if needed.
 
+## Deprecated API: `Interaction.init_dynamical_matrix`
+
+This section is for scripts that create `Interaction` directly. Scripts that use
+`Phono3py.init_phph_interaction` do not need to be changed.
+
+`Interaction.init_dynamical_matrix()` is deprecated and will be removed in v5.0.
+Make a `GridPhonons` instance from the second-order force constants, and pass it
+to `Interaction` as `grid_phonons`. The phonons are solved when they are first
+needed.
+
+```python
+# v4.x
+interaction = Interaction(primitive, bz_grid, primitive_symmetry, fc3=fc3)
+interaction.init_dynamical_matrix(
+    fc2, phonon_supercell, phonon_primitive, nac_params=nac_params
+)
+
+# v5.0
+from phono3py.phonon.grid_phonons import GridPhonons
+
+grid_phonons = GridPhonons(
+    fc2, phonon_supercell, phonon_primitive, bz_grid, nac_params=nac_params
+)
+interaction = Interaction(
+    primitive, bz_grid, primitive_symmetry, fc3=fc3, grid_phonons=grid_phonons
+)
+```
+
+The `frequency_factor_to_THz`, `frequency_scale_factor` and
+`exclude_gamma_acoustic` parameters of `Interaction` will also be removed in v5.0.
+Pass them to `GridPhonons`. Passing them to `Interaction` together with
+`grid_phonons` raises a `ValueError`.
+
+## Changed behavior: changing force constants or `nac_params` after `init_phph_interaction`
+
+In v5.0, changing `Phono3py.fc2`, `Phono3py.fc3` or `Phono3py.nac_params` after
+`Phono3py.init_phph_interaction` will discard the prepared calculation, as setting
+`Phono3py.mesh_numbers` does now. Call `init_phph_interaction` again after the
+change. This works in the same way in v4.x and v5.0:
+
+```python
+ph3.nac_params = None
+ph3.init_phph_interaction()
+```
+
+In v4.x, `init_phph_interaction` does not need to be called again after a change of
+`nac_params`. After a change of `fc2` or `fc3`, including one by a method such as
+`produce_fc3` or `symmetrize_fc2`, call it again to use the new force constants.
+Since v4.15, a warning is shown when they are changed.
+
 ## Changed API: functions in `phono3py.phonon.solver`
 
 `run_phonon_solver_c`, `run_phonon_solver_rust` and `run_phonon_solver_py` were
