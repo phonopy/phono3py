@@ -306,6 +306,23 @@ def test_produce_fc3_symfc_options_with_pipe(fc_calculator_options: str):
     np.testing.assert_allclose(ph3.fc3, ph3_ref.fc3, atol=1e-8)
 
 
+# REMOVE-AT-V5
+def test_deprecated_force_constants(si_pbesol_111: Phono3py):
+    """Phono3py.force_constants returns fc2 with a warning."""
+    with pytest.warns(DeprecationWarning, match="Phono3py.force_constants"):
+        fc2 = si_pbesol_111.force_constants
+    assert fc2 is si_pbesol_111.fc2
+
+
+# REMOVE-AT-V5
+def test_no_deprecation_warning_from_yaml(si_pbesol_111: Phono3py):
+    """Phono3py.force_constants is not used to write fc2 in yaml."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("error", message="Phono3py.force_constants")
+        ph3py_yaml = si_pbesol_111.to_phono3py_yaml()
+    np.testing.assert_array_equal(ph3py_yaml.force_constants, si_pbesol_111.fc2)
+
+
 def test_set_fc3_resets_nonzero_indices_and_cutoff():
     """The mask and cutoff of the previous fc3 are not used for the new fc3."""
     pytest.importorskip("symfc")

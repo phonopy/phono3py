@@ -320,6 +320,11 @@ The deprecated methods do not support compact force constants. Since v4.15, they
 raise a `RuntimeError` for them. In earlier versions, `set_translational_invariance`
 gave wrong compact force constants without an error.
 
+## Deprecated API: `Phono3py.force_constants`
+
+`Phono3py.force_constants`, which returns fc2, is deprecated and will be removed in
+v5.0. Use `Phono3py.fc2`.
+
 ## Deprecated: the C extension
 
 The C extension, the legacy backend of phono3py, is deprecated and will be

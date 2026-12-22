@@ -12,8 +12,6 @@ from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy import Phonopy
-from phonopy.api_phonopy import set_data_to_phonopy_yaml
 from phonopy.harmonic.displacement import (
     DisplacementDataset,
     Type2DisplacementDataset,
@@ -30,7 +28,6 @@ from phonopy.harmonic.force_constants import (
 )
 from phonopy.interface.fc_calculator import get_fc_solver
 from phonopy.interface.mlp import PhonopyMLP
-from phonopy.interface.phonopy_yaml import PhonopyYaml
 from phonopy.interface.pypolymlp import (
     PypolymlpParams,
 )
@@ -457,10 +454,21 @@ class Phono3py:
         """
         return self._fc2_cutoff
 
+    # REMOVE-AT-V5
     @property
     def force_constants(self) -> NDArray[np.double] | None:
-        """Return fc2. Phonopy-compatible alias for :attr:`fc2`."""
-        return self.fc2
+        """Return fc2.
+
+        Deprecated. Use :attr:`fc2`.
+
+        """
+        warnings.warn(
+            "Phono3py.force_constants is deprecated and will be removed in v5.0. "
+            "Use Phono3py.fc2.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._fc2
 
     @property
     def sigmas(self) -> list[float | None]:
@@ -3031,7 +3039,7 @@ class Phono3py:
         ph3py_yaml = Phono3pyYaml(
             configuration=configuration, physical_units=units, settings=settings
         )
-        set_data_to_phonopy_yaml(cast(PhonopyYaml, ph3py_yaml), cast(Phonopy, self))
+        set_data_to_phono3py_yaml(ph3py_yaml, self)
         if self.phonon_supercell_matrix is not None:
             ph3py_yaml.phonon_supercell_matrix = self.phonon_supercell_matrix
             if self.phonon_dataset is not None:
@@ -3462,3 +3470,25 @@ class Phono3py:
             raise RuntimeError(
                 "Length of displacements and supercell_energies are different."
             )
+
+
+def set_data_to_phono3py_yaml(ph3py_yaml: Phono3pyYaml, ph3: Phono3py) -> None:
+    """Set data of Phono3py to Phono3pyYaml instance.
+
+    The data of the phonon supercell are not set.
+
+    """
+    ph3py_yaml.unitcell = ph3.unitcell
+    ph3py_yaml.primitive = ph3.primitive
+    ph3py_yaml.supercell = ph3.supercell
+    ph3py_yaml.version = ph3.version
+    ph3py_yaml.supercell_matrix = ph3.supercell_matrix
+    ph3py_yaml.symmetry = ph3.symmetry
+    ph3py_yaml.primitive_matrix = ph3.primitive_matrix
+    ph3py_yaml.nac_params = ph3.nac_params
+    ph3py_yaml.frequency_unit_conversion_factor = ph3.unit_conversion_factor
+    ph3py_yaml.calculator = ph3.calculator
+    if ph3.fc2 is not None:
+        ph3py_yaml.force_constants = ph3.fc2
+    if ph3.dataset is not None:
+        ph3py_yaml.dataset = ph3.dataset
