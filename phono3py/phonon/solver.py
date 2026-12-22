@@ -18,7 +18,9 @@ from phonopy.phonon.grid import (
     get_grid_points_by_rotations,
     get_ir_grid_points,
 )
+from phonopy.phonon.symmetry_adapted_modes import get_phonons_at_qpoints_by_symmetry
 from phonopy.physical_units import get_physical_units
+from phonopy.structure.symmetry import Symmetry
 
 
 # REMOVE-AT-V5
@@ -392,6 +394,61 @@ def run_phonon_solver_py(
         _zero_gamma_acoustic_at(frequencies, grid_address)
 
     return frequencies, eigenvectors
+
+
+def run_phonon_solver_by_symmetry(
+    dm: DynamicalMatrix,
+    grid_address: NDArray[np.int64],
+    QDinv: NDArray[np.double],
+    primitive_symmetry: Symmetry,
+    *,
+    frequency_conversion_factor: float | None = None,
+    nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
+    exclude_gamma_acoustic: bool = False,
+) -> tuple[NDArray[np.double], NDArray[np.cdouble], NDArray[np.int64]]:
+    """Solve phonons at grid addresses with degenerate bands found by symmetry.
+
+    Phonopy's get_phonons_at_qpoints_by_symmetry is used. It cannot be used
+    when phonopy's is_symmetry_adapted_available returns False.
+
+    See ``run_phonon_solver_c`` for the other parameters and the first two
+    returned values.
+
+    Parameters
+    ----------
+    primitive_symmetry : Symmetry
+        Symmetry of the primitive cell of dm.
+
+    Returns
+    -------
+    frequencies : ndarray
+    eigenvectors : ndarray
+    degenerate_ids : ndarray
+        Smallest band index in the degenerate set of each band.
+        shape=(grid_points, num_band), dtype='int64'
+
+    """
+    if frequency_conversion_factor is None:
+        _frequency_conversion_factor = get_physical_units().DefaultToTHz
+    else:
+        _frequency_conversion_factor = frequency_conversion_factor
+
+    frequencies, eigenvectors, degenerate_ids = get_phonons_at_qpoints_by_symmetry(
+        dm,
+        np.dot(grid_address, QDinv.T),
+        _frequency_conversion_factor,
+        primitive_symmetry,
+        nac_q_direction=(
+            np.array(nac_q_direction, dtype="double")
+            if nac_q_direction is not None
+            else None
+        ),
+    )
+
+    if exclude_gamma_acoustic:
+        _zero_gamma_acoustic_at(frequencies, grid_address)
+
+    return frequencies, eigenvectors, degenerate_ids
 
 
 def run_phonon_solver_with_eigvec_rotation(

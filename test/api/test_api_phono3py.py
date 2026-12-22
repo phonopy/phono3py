@@ -989,6 +989,7 @@ def test_nac_params_after_init_phph_interaction(nacl_pbe: Phono3py):
         "symmetrize_tetrahedra": True,
         "exclude_gamma_acoustic": True,
         "average_degenerate_weights": True,
+        "is_symmetry_adapted": True,
     }
     params = set(inspect.signature(Phono3py.init_phph_interaction).parameters)
     assert set(kwargs) == params - {"self", "lapack_zheev_uplo"}
