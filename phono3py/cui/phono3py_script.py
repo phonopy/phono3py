@@ -973,6 +973,7 @@ def _run_isotope_then_exit(
     else:
         band_indices = None
     assert settings.mesh_numbers is not None
+    assert phono3py.fc2 is not None
     iso = Phono3pyIsotope(
         settings.mesh_numbers,
         phono3py.phonon_primitive,
@@ -988,12 +989,8 @@ def _run_isotope_then_exit(
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         use_two_sided_weights=settings.use_isotope_two_sided_weights,
         lang=phono3py.lang,
-    )
-    assert phono3py.fc2 is not None
-    iso.init_dynamical_matrix(
-        phono3py.fc2,
-        phono3py.phonon_supercell,
-        phono3py.phonon_primitive,
+        fc2=phono3py.fc2,
+        supercell=phono3py.phonon_supercell,
         nac_params=phono3py.nac_params,
         frequency_scale_factor=updated_settings["frequency_scale_factor"],
     )

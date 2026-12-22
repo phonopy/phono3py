@@ -66,27 +66,15 @@ def _build_isotope_solver(
         pp.primitive,
         mass_variances=mass_variances,
         bz_grid=kappa_settings.bz_grid,
-        frequency_factor_to_THz=pp.frequency_factor_to_THz,
         symprec=pp.primitive_symmetry.tolerance,
         cutoff_frequency=kappa_settings.cutoff_frequency,
         symmetrize_tetrahedra=pp.symmetrize_tetrahedra,
         average_degenerate_weights=pp.average_degenerate_weights,
-        exclude_gamma_acoustic=pp.exclude_gamma_acoustic,
         use_two_sided_weights=use_two_sided_weights,
         lang=lang,
+        phonons=pp.phonons,
     )
     return IsotopeScatteringSolver(isotope, kappa_settings.sigmas, log_level=log_level)
-
-
-def _prepare_isotope_phonons(
-    pp: Interaction,
-    isotope_solver: IsotopeScatteringSolver | None,
-) -> None:
-    """Set phonon data on the isotope solver's Isotope instance."""
-    if isotope_solver is None:
-        return
-    assert pp.phonons is not None
-    isotope_solver.isotope.set_phonons(pp.phonons)
 
 
 def _show_log_header(
@@ -278,7 +266,6 @@ class ConductivityCalculatorBase(abc.ABC):
     def _run_before_main_loop(self) -> None:
         """Run the steps 1-5 of collect, before the main loop."""
         self._pre_run_check()
-        _prepare_isotope_phonons(self._pp, self._isotope_solver)
 
         if self._log_level:
             print("Running heat capacity calculations...")

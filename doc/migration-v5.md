@@ -117,7 +117,7 @@ From Python, pass `use_isotope_two_sided_weights=True` to
 `--no-isotope-two-sided-weights`, `ISOTOPE_TWO_SIDED_WEIGHTS = .FALSE.`,
 `use_isotope_two_sided_weights=False` or `use_two_sided_weights=False`.
 
-## Deprecated API: `get_phonons` and the old `set_phonons`
+## Deprecated API: `get_phonons`
 
 `Interaction.get_phonons()`, `JointDos.get_phonons()` and `Isotope.get_phonons()`
 return the tuple of frequencies, eigenvectors and `phonon_done`. They emit a
@@ -140,17 +140,55 @@ frequencies = phonons.frequencies
 eigenvectors = phonons.eigenvectors
 ```
 
-Passing frequencies, eigenvectors and `phonon_done` to
-`Isotope.set_phonons(frequencies, eigenvectors, phonon_done, dm=None)` is
-deprecated in the same way. Pass a `Phonons` instance,
-`Isotope.set_phonons(phonons)`. The phonons have to be solved at all grid
-points. The `dm` parameter is also deprecated. It has no effect because no
-phonons are solved after `set_phonons`.
-
 `phono3py.phonon.solver.PhononData` will be removed in v5.0. Before phono3py
 v4.15, the `phonons` property of `Interaction`, `JointDos` and `Isotope`
-returned it. Passing it to `Isotope.set_phonons` is deprecated. Pass a `Phonons`
-instance.
+returned it.
+
+## Deprecated API: setting phonons of `Phono3pyIsotope` and `Isotope` after creation
+
+This section is for scripts that create `Phono3pyIsotope` or `Isotope`. Scripts
+that use `Phono3py.run_thermal_conductivity` do not need to be changed.
+
+`Phono3pyIsotope.init_dynamical_matrix()` is deprecated and will be removed in
+v5.0. Pass the second-order force constants and their supercell to
+`Phono3pyIsotope`.
+
+```python
+# v4.x
+iso = Phono3pyIsotope(mesh, primitive)
+iso.init_dynamical_matrix(fc2, supercell, primitive, nac_params=nac_params)
+
+# v5.0
+iso = Phono3pyIsotope(
+    mesh, primitive, fc2=fc2, supercell=supercell, nac_params=nac_params
+)
+```
+
+`Isotope.init_dynamical_matrix()`, `Isotope.set_phonons()` and
+`Isotope.set_nac__qdirection()` are deprecated and will be removed in v5.0. Pass
+the phonons to `Isotope` as `phonons`, together with the grid as `bz_grid`.
+
+```python
+# v4.x
+isotope = Isotope(mesh, primitive, bz_grid=bz_grid)
+isotope.init_dynamical_matrix(fc2, supercell, primitive, nac_params=nac_params)
+
+# v5.0
+from phono3py.phonon.grid_phonons import GridPhonons
+
+grid_phonons = GridPhonons(fc2, supercell, primitive, bz_grid, nac_params=nac_params)
+isotope = Isotope(mesh, primitive, bz_grid=bz_grid, phonons=grid_phonons.phonons)
+```
+
+For the non-analytical term correction along a q-direction at $\Gamma$, pass
+`grid_phonons.copy_with_nac(nac_q_direction).phonons`.
+
+The `frequency_factor_to_THz` and `exclude_gamma_acoustic` parameters of `Isotope`
+will also be removed in v5.0. Pass them to `GridPhonons`. Passing them to `Isotope`
+together with `phonons` raises a `ValueError`.
+
+`Phono3pyIsotope.set_sigma()` is deprecated and will be removed in v5.0. It has no
+effect. Pass `sigmas` to `Phono3pyIsotope`.
 
 ## Deprecated API: `Interaction.phonon_all_done`
 

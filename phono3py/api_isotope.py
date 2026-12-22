@@ -9,18 +9,25 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
+from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, NacParams
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import Primitive
+from phonopy.structure.symmetry import Symmetry
 
-from phono3py._lang import warn_if_lang_c
-from phono3py.other.isotope import Isotope
+from phono3py._lang import resolve_lang, warn_if_lang_c
+from phono3py.other.isotope import Isotope, get_mass_variances
+from phono3py.phonon.grid_phonons import GridPhonons
 
 
 class Phono3pyIsotope:
-    """Class to calculate isotope scattering."""
+    """Class to calculate isotope scattering.
+
+    This class holds the grid and the phonons. The scattering rates are
+    calculated by Isotope, which is created in run().
+
+    """
 
     def __init__(
         self,
@@ -39,6 +46,10 @@ class Phono3pyIsotope:
         exclude_gamma_acoustic: bool = False,
         use_two_sided_weights: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
+        fc2: NDArray[np.double] | None = None,  # CHANGE-AT-V5: required
+        supercell: PhonopyAtoms | None = None,  # CHANGE-AT-V5: required
+        nac_params: NacParams | None = None,
+        frequency_scale_factor: float | None = None,
     ) -> None:
         """Init method.
 
@@ -97,6 +108,18 @@ class Phono3pyIsotope:
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'. 'C' is deprecated, will be
             removed in v5.0, and emits a ``DeprecationWarning``.
+        fc2 : ndarray, optional
+            Second-order force constants in full or compact form. It will be
+            required in v5.0.
+            shape=(atoms in supercell, atoms in supercell, 3, 3) or
+            (atoms in primitive, atoms in supercell, 3, 3), dtype='double'
+        supercell : PhonopyAtoms, optional
+            Supercell of fc2. It has to be given together with ``fc2``.
+        nac_params : dict, optional
+            Parameters of the non-analytical term correction, as in
+            ``Phono3py.nac_params``. If None, no correction.
+        frequency_scale_factor : float, optional
+            Factor multiplied to all phonon frequencies. If None, 1.
 
         """
         warn_if_lang_c(lang)  # REMOVE-AT-V5
@@ -108,7 +131,7 @@ class Phono3pyIsotope:
 
         # REMOVE-AT-V5
         if frequency_factor_to_THz is None:
-            _frequency_factor_to_THz = get_physical_units().DefaultToTHz
+            self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
         else:
             warnings.warn(
                 "frequency_factor_to_THz parameter is deprecated and will be "
@@ -116,7 +139,7 @@ class Phono3pyIsotope:
                 DeprecationWarning,
                 stacklevel=2,
             )
-            _frequency_factor_to_THz = frequency_factor_to_THz
+            self._frequency_factor_to_THz = frequency_factor_to_THz
 
         # REMOVE-AT-V5
         if lapack_zheev_uplo is not None:
@@ -127,31 +150,56 @@ class Phono3pyIsotope:
                 stacklevel=2,
             )
 
-        self._iso = Isotope(
+        if lang in ("C", "Rust"):
+            lang = resolve_lang(lang)
+        self._lang: Literal["C", "Python", "Rust"] = lang
+        self._mesh = mesh
+        self._primitive = primitive
+        if mass_variances is None:
+            self._mass_variances = get_mass_variances(primitive)
+        else:
+            self._mass_variances = np.array(mass_variances, dtype="double")
+        self._band_indices = band_indices
+        self._symprec = symprec
+        self._cutoff_frequency = cutoff_frequency
+        self._symmetrize_tetrahedra = symmetrize_tetrahedra
+        self._average_degenerate_weights = average_degenerate_weights
+        self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        self._use_two_sided_weights = use_two_sided_weights
+        self._bz_grid = BZGrid(
             mesh,
-            primitive,
-            mass_variances=mass_variances,
-            band_indices=band_indices,
-            frequency_factor_to_THz=_frequency_factor_to_THz,  # REMOVE-AT-V5
+            lattice=primitive.cell,
+            symmetry_dataset=Symmetry(primitive, symprec).dataset,
             use_grg=use_grg,
-            symprec=symprec,
-            cutoff_frequency=cutoff_frequency,
-            symmetrize_tetrahedra=symmetrize_tetrahedra,
-            average_degenerate_weights=average_degenerate_weights,
-            exclude_gamma_acoustic=exclude_gamma_acoustic,
-            use_two_sided_weights=use_two_sided_weights,
-            lang=lang,
+            lang="Rust" if lang == "Rust" else "C",
         )
+        self._grid_phonons: GridPhonons | None = None
+        if (fc2 is None) != (supercell is None):
+            raise ValueError("fc2 and supercell have to be given together.")
+        if fc2 is not None and supercell is not None:
+            self._grid_phonons = GridPhonons(
+                fc2,
+                supercell,
+                primitive,
+                self._bz_grid,
+                nac_params=nac_params,
+                frequency_factor_to_THz=self._frequency_factor_to_THz,
+                frequency_scale_factor=frequency_scale_factor,
+                exclude_gamma_acoustic=exclude_gamma_acoustic,
+                lang=self._lang,
+            )
 
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
         """Return dynamical matrix class instance."""
-        return self._iso.dynamical_matrix
+        if self._grid_phonons is None:
+            return None
+        return self._grid_phonons.dynamical_matrix
 
     @property
     def grid(self) -> BZGrid:
         """Return BZGrid class instance."""
-        return self._iso.bz_grid
+        return self._bz_grid
 
     @property
     def gamma(self) -> NDArray[np.double]:
@@ -161,8 +209,8 @@ class Phono3pyIsotope:
     @property
     def frequencies(self) -> NDArray[np.double]:
         """Return phonon frequencies at grid points."""
-        assert self._iso.phonons is not None
-        return self._iso.phonons.frequencies[self._grid_points]  # type: ignore[index]
+        assert self._grid_phonons is not None
+        return self._grid_phonons.frequencies[self._grid_points]
 
     @property
     def grid_points(self) -> NDArray[np.int64]:
@@ -173,24 +221,23 @@ class Phono3pyIsotope:
         self,
         grid_points: Sequence[int] | NDArray[np.int64],
     ) -> None:
-        """Calculate isotope scattering.
-
-        The backend is selected by ``self._iso._lang`` set at construction.
-
-        """
+        """Calculate isotope scattering."""
+        iso = self._create_isotope()
+        assert iso.phonons is not None
+        frequencies = iso.phonons.frequencies
+        bz_grid = self._bz_grid
         gamma = np.zeros(
-            (len(self._sigmas), len(grid_points), len(self._iso.band_indices)),
+            (len(self._sigmas), len(grid_points), len(iso.band_indices)),
             dtype="double",
         )
         self._grid_points = np.array(grid_points, dtype="int64")
 
         for j, gp in enumerate(grid_points):
-            self._iso.set_grid_point(gp)
+            iso.set_grid_point(gp)
 
             print("--------------- Isotope scattering ---------------")
             print("Grid point: %d" % gp)
-            adrs = self._iso.bz_grid.addresses[gp]
-            bz_grid = self._iso.bz_grid
+            adrs = bz_grid.addresses[gp]
             print(bz_grid.D_diag)
             q = np.dot(adrs.astype("double") / bz_grid.D_diag, bz_grid.Q.T)
             print("q-point: %s" % q)
@@ -201,40 +248,84 @@ class Phono3pyIsotope:
                         print("Tetrahedron method")
                     else:
                         print("Sigma: %s" % sigma)
-                    self._iso.sigma = sigma
-                    self._iso.run()
-                    gamma[i, j] = self._iso.gamma
-                    assert self._iso.phonons is not None
-                    frequencies = self._iso.phonons.frequencies
+                    iso.sigma = sigma
+                    iso.run()
+                    gamma[i, j] = iso.gamma
                     print("")
                     print("Phonon-isotope scattering rate in THz (1/4pi-tau)")
                     print(" Frequency     Rate")
-                    for g, f in zip(self._iso.gamma, frequencies[gp], strict=True):  # type: ignore[index, arg-type]
+                    for g, f in zip(iso.gamma, frequencies[gp], strict=True):  # type: ignore[arg-type]
                         print("%8.3f     %5.3e" % (f, g))
             else:
                 print("sigma or tetrahedron method has to be set.")
         self._gamma = gamma
 
+    # REMOVE-AT-V5
     def init_dynamical_matrix(
         self,
         fc2: NDArray[np.double],
         supercell: PhonopyAtoms,
         primitive: Primitive,
-        nac_params: dict | None = None,
+        nac_params: NacParams | None = None,
         frequency_scale_factor: float | None = None,
         decimals: int | None = None,
     ) -> None:
-        """Initialize dynamical matrix."""
-        self._primitive = primitive
-        self._iso.init_dynamical_matrix(
+        """Initialize dynamical matrix.
+
+        Deprecated. Give fc2, supercell and nac_params to Phono3pyIsotope when it
+        is created.
+
+        """
+        warnings.warn(
+            "Phono3pyIsotope.init_dynamical_matrix() is deprecated and will be "
+            "removed in v5.0. Give fc2, supercell and nac_params to Phono3pyIsotope "
+            "when it is created.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._grid_phonons = GridPhonons(
             fc2,
             supercell,
             primitive,
+            self._bz_grid,
             nac_params=nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
             decimals=decimals,
+            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            lang=self._lang,
         )
 
+    # REMOVE-AT-V5
     def set_sigma(self, sigma: float | None) -> None:
-        """Set sigma. None means tetrahedron method."""
-        self._iso.sigma = sigma
+        """Do nothing.
+
+        Deprecated. run() has always used ``sigmas`` given when this instance
+        is created.
+
+        """
+        warnings.warn(
+            "Phono3pyIsotope.set_sigma() is deprecated and will be removed in v5.0. "
+            "It has no effect. Give sigmas to Phono3pyIsotope when it is created.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
+    def _create_isotope(self) -> Isotope:
+        """Return Isotope with the phonons on the grid."""
+        if self._grid_phonons is None:
+            raise RuntimeError("fc2 was not given to Phono3pyIsotope.")
+        return Isotope(
+            self._mesh,
+            self._primitive,
+            mass_variances=self._mass_variances,
+            band_indices=self._band_indices,
+            bz_grid=self._bz_grid,
+            symprec=self._symprec,
+            cutoff_frequency=self._cutoff_frequency,
+            symmetrize_tetrahedra=self._symmetrize_tetrahedra,
+            average_degenerate_weights=self._average_degenerate_weights,
+            use_two_sided_weights=self._use_two_sided_weights,
+            lang=self._lang,
+            phonons=self._grid_phonons.phonons,
+        )
