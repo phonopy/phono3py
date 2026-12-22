@@ -560,6 +560,16 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
     )
     add_option(parser, "--exclude-gamma-acoustic", prog="phono3py")
     parser.add_argument(
+        "--symmetry-adapted",
+        dest="is_symmetry_adapted",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Find degenerate bands from the symmetry of each q-point, not from "
+            "how close the frequencies are (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--symmetrize-tetrahedra",
         dest="symmetrize_tetrahedra",
         action=argparse.BooleanOptionalAction,
@@ -845,6 +855,7 @@ class Phono3pyMockArgs:
     use_isotope_two_sided_weights: bool | None = None
     is_N_U: bool | None = None
     is_lbte: bool | None = None
+    is_symmetry_adapted: bool | None = None
     mesh_numbers: Sequence[str] | None = None
     mlp_params: str | None = None
     nac_q_direction: Sequence[str] | None = None

@@ -14,11 +14,13 @@ from phono3py.cui.settings import Phono3pyConfParser
 BOOLEAN_OPTIONS = {
     "symmetrize_tetrahedra": "symmetrize_tetrahedra",
     "exclude_gamma_acoustic": "exclude_gamma_acoustic",
+    "symmetry_adapted": "is_symmetry_adapted",
     "average_degenerate_weights": "average_degenerate_weights",
     "isotope_two_sided_weights": "use_isotope_two_sided_weights",
 }
 V5_OPTIONS = [
     "exclude_gamma_acoustic",
+    "symmetry_adapted",
     "average_degenerate_weights",
     "isotope_two_sided_weights",
 ]

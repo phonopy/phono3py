@@ -14,6 +14,7 @@ from phonopy.cui.settings import ConfParser, Settings, fracval
 # Conf keys turned on by V5 = .TRUE. (--v5) unless given explicitly.
 V5_DEFAULT_KEYS = (
     "exclude_gamma_acoustic",
+    "symmetry_adapted",
     "average_degenerate_weights",
     "isotope_two_sided_weights",
 )
