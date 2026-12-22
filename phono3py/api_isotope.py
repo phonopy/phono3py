@@ -50,6 +50,7 @@ class Phono3pyIsotope:
         supercell: PhonopyAtoms | None = None,  # CHANGE-AT-V5: required
         nac_params: NacParams | None = None,
         frequency_scale_factor: float | None = None,
+        is_symmetry_adapted: bool = False,
     ) -> None:
         """Init method.
 
@@ -120,6 +121,12 @@ class Phono3pyIsotope:
             ``Phono3py.nac_params``. If None, no correction.
         frequency_scale_factor : float, optional
             Factor multiplied to all phonon frequencies. If None, 1.
+        is_symmetry_adapted : bool, optional, default=False
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. It is not used, with
+            a warning, with the NAC method of Wang or when the primitive cell is
+            not primitive.
 
         """
         warn_if_lang_c(lang)  # REMOVE-AT-V5
@@ -165,11 +172,13 @@ class Phono3pyIsotope:
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._average_degenerate_weights = average_degenerate_weights
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        self._is_symmetry_adapted = is_symmetry_adapted
         self._use_two_sided_weights = use_two_sided_weights
+        self._primitive_symmetry = Symmetry(primitive, symprec)
         self._bz_grid = BZGrid(
             mesh,
             lattice=primitive.cell,
-            symmetry_dataset=Symmetry(primitive, symprec).dataset,
+            symmetry_dataset=self._primitive_symmetry.dataset,
             use_grg=use_grg,
             lang="Rust" if lang == "Rust" else "C",
         )
@@ -186,6 +195,8 @@ class Phono3pyIsotope:
                 frequency_factor_to_THz=self._frequency_factor_to_THz,
                 frequency_scale_factor=frequency_scale_factor,
                 exclude_gamma_acoustic=exclude_gamma_acoustic,
+                primitive_symmetry=self._primitive_symmetry,
+                is_symmetry_adapted=is_symmetry_adapted,
                 lang=self._lang,
             )
 
@@ -294,6 +305,8 @@ class Phono3pyIsotope:
             frequency_scale_factor=frequency_scale_factor,
             decimals=decimals,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            primitive_symmetry=self._primitive_symmetry,
+            is_symmetry_adapted=self._is_symmetry_adapted,
             lang=self._lang,
         )
 

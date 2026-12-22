@@ -16,6 +16,7 @@ from phonopy.phonon.grid import BZGrid
 from phonopy.phonon.thermal_properties import bose_einstein_dist
 from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
+from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
@@ -47,6 +48,8 @@ class JointDos:
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
+        primitive_symmetry: Symmetry | None = None,
+        is_symmetry_adapted: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
     ) -> None:
         """Init method.
@@ -97,6 +100,13 @@ class JointDos:
             smallest absolute values are set to zero after the phonons are
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
+        primitive_symmetry : Symmetry, optional
+            Symmetry of the primitive cell. It is needed when is_symmetry_adapted
+            is True, and is not used otherwise.
+        is_symmetry_adapted : bool, optional, default=False
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. See ``GridPhonons``.
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'.
 
@@ -161,6 +171,8 @@ class JointDos:
             frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
             exclude_gamma_acoustic=exclude_gamma_acoustic,
+            primitive_symmetry=primitive_symmetry,
+            is_symmetry_adapted=is_symmetry_adapted,
             lang=lang,
         )
 

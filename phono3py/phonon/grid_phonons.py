@@ -16,12 +16,18 @@ from phonopy.harmonic.dynamical_matrix import (
 )
 from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.phonon.grid import BZGrid
+from phonopy.phonon.symmetry_adapted_modes import is_symmetry_adapted_available
 from phonopy.physical_units import get_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import Primitive
+from phonopy.structure.symmetry import Symmetry
 
 from phono3py._lang import resolve_lang
-from phono3py.phonon.solver import run_phonon_solver_c, run_phonon_solver_rust
+from phono3py.phonon.solver import (
+    run_phonon_solver_by_symmetry,
+    run_phonon_solver_c,
+    run_phonon_solver_rust,
+)
 
 
 @dataclass(frozen=True)
@@ -84,6 +90,15 @@ class GridPhonons:
         smallest absolute values are set to zero after the phonons are solved.
         The acoustic modes at Gamma are then zero on every platform, instead of
         small nonzero values from rounding. Default is False.
+    primitive_symmetry : Symmetry, optional
+        Symmetry of the primitive cell. It is needed when is_symmetry_adapted is
+        True, and is not used otherwise.
+    is_symmetry_adapted : bool, optional
+        When True, the degenerate bands at each q-point are found from the
+        symmetry of the q-point, not from how close the frequencies are, and
+        they have the same frequency. It is not used, with a warning, when
+        phonopy's ``is_symmetry_adapted_available`` returns False. Default is
+        False.
     lang : str, optional
         Backend, 'C', 'Python' or 'Rust'. 'Python' uses the Rust solver.
         Default is 'Rust'.
@@ -102,6 +117,8 @@ class GridPhonons:
         frequency_scale_factor: float | None = None,
         decimals: int | None = None,
         exclude_gamma_acoustic: bool = False,
+        primitive_symmetry: Symmetry | None = None,
+        is_symmetry_adapted: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
     ):
         """Init method."""
@@ -124,6 +141,14 @@ class GridPhonons:
             self._frequency_factor_to_THz = frequency_factor_to_THz
         self._frequency_scale_factor = frequency_scale_factor
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        if is_symmetry_adapted and primitive_symmetry is None:
+            raise ValueError("is_symmetry_adapted needs primitive_symmetry.")
+        self._primitive_symmetry = primitive_symmetry
+        self._is_symmetry_adapted = (
+            is_symmetry_adapted
+            and primitive_symmetry is not None
+            and is_symmetry_adapted_available(self._dm, primitive_symmetry)
+        )
         self._phonons: Phonons | None = None
 
     @property
@@ -203,6 +228,9 @@ class GridPhonons:
 
         The phonons at Gamma are recalculated here without NAC, because the
         given ones may have been calculated with NAC along a q-direction.
+
+        The degenerate bands of the given phonons are found from how close the
+        frequencies are, also when is_symmetry_adapted is True.
 
         Parameters
         ----------
@@ -311,17 +339,32 @@ class GridPhonons:
         nac_q_direction: Sequence[float] | NDArray[np.double] | None,
     ) -> Phonons:
         """Solve and return the phonons at the grid addresses."""
-        solver = run_phonon_solver_c if self._lang == "C" else run_phonon_solver_rust
-        frequencies, eigenvectors = solver(
-            self._dm,
-            addresses,
-            self._bz_grid.QDinv,
-            frequency_conversion_factor=self._frequency_factor_to_THz,
-            nac_q_direction=nac_q_direction,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-        )
+        if self._is_symmetry_adapted:
+            assert self._primitive_symmetry is not None
+            frequencies, eigenvectors, degenerate_ids = run_phonon_solver_by_symmetry(
+                self._dm,
+                addresses,
+                self._bz_grid.QDinv,
+                self._primitive_symmetry,
+                frequency_conversion_factor=self._frequency_factor_to_THz,
+                nac_q_direction=nac_q_direction,
+                exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            )
+        else:
+            solver = (
+                run_phonon_solver_c if self._lang == "C" else run_phonon_solver_rust
+            )
+            frequencies, eigenvectors = solver(
+                self._dm,
+                addresses,
+                self._bz_grid.QDinv,
+                frequency_conversion_factor=self._frequency_factor_to_THz,
+                nac_q_direction=nac_q_direction,
+                exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            )
+            degenerate_ids = get_degenerate_ids(frequencies)
         return Phonons(
             frequencies=frequencies,
             eigenvectors=eigenvectors,
-            degenerate_ids=get_degenerate_ids(frequencies),
+            degenerate_ids=degenerate_ids,
         )

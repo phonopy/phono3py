@@ -1179,6 +1179,7 @@ class Phono3py:
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         average_degenerate_weights: bool = False,
+        is_symmetry_adapted: bool = False,
     ) -> None:
         """Initialize ph-ph interaction calculation.
 
@@ -1239,6 +1240,13 @@ class Phono3py:
             triplet. Without the average, the imaginary part of the
             self-energy and the collision matrix depend on the choice of
             eigenvectors in the degenerate subspaces. Default is False.
+        is_symmetry_adapted : bool, optional
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. Isotope scattering in the
+            thermal conductivity follows this choice. It is not used, with a
+            warning, with the NAC method of Wang or when the primitive cell is
+            not primitive. Default is False.
 
         """
         if self._bz_grid is None:
@@ -1268,6 +1276,7 @@ class Phono3py:
             "symmetrize_tetrahedra": symmetrize_tetrahedra,
             "exclude_gamma_acoustic": exclude_gamma_acoustic,
             "average_degenerate_weights": average_degenerate_weights,
+            "is_symmetry_adapted": is_symmetry_adapted,
         }
 
         grid_phonons = GridPhonons(
@@ -1279,6 +1288,8 @@ class Phono3py:
             frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
             exclude_gamma_acoustic=exclude_gamma_acoustic,
+            primitive_symmetry=self._fc2_system.primitive_symmetry,
+            is_symmetry_adapted=is_symmetry_adapted,
             lang=self._lang,
         )
         self._interaction = Interaction(
