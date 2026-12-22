@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: BSD-3-Clause
 """Functions to compute and symmetrize fc2 and fc3.
 
-These functions return ForceConstants. The supercell, primitive cell and
-symmetry have to be those of the force constants. For fc2, they can be different
-from those for fc3.
+These functions return ForceConstants. The parameter ``system`` has to be that of
+the force constants to be computed or symmetrized. The one for fc2 can be
+different from that for fc3.
 
 """
 
@@ -24,9 +24,6 @@ from phonopy.interface.symfc import (
     parse_symfc_options,
     symmetrize_by_projector,
 )
-from phonopy.structure.atoms import PhonopyAtoms
-from phonopy.structure.cells import Primitive
-from phonopy.structure.symmetry import Symmetry
 
 from phono3py.interface.fc_calculator import FC3Solver
 from phono3py.phonon3.displacement_fc3 import Fc3DisplacementDataset
@@ -37,13 +34,12 @@ from phono3py.phonon3.fc3 import (
     set_translational_invariance_fc3,
 )
 from phono3py.phonon3.force_constants import ForceConstants
+from phono3py.phonon3.supercell_system import SupercellSystem
 
 
 def produce_fc3(
     dataset: Fc3DisplacementDataset,
-    supercell: PhonopyAtoms,
-    primitive: Primitive,
-    symmetry: Symmetry,
+    system: SupercellSystem,
     is_compact_fc: bool = True,
     fc_calculator: Literal["traditional", "symfc", "alm"] | None = None,
     fc_calculator_options: str | None = None,
@@ -56,12 +52,8 @@ def produce_fc3(
     ----------
     dataset : Fc3DisplacementDataset
         Displacements and forces of supercells.
-    supercell : PhonopyAtoms
-        Supercell.
-    primitive : Primitive
-        Primitive cell.
-    symmetry : Symmetry
-        Symmetry of supercell.
+    system : SupercellSystem
+        Supercell, primitive cell and their symmetries for fc3.
     is_compact_fc : bool, optional
         Compute force constants in the compact form if True, or in the full form
         if False. Default is True.
@@ -84,11 +76,11 @@ def produce_fc3(
     """
     fc_solver = FC3Solver(
         "traditional" if fc_calculator is None else fc_calculator,
-        supercell,
-        symmetry=symmetry,
+        system.supercell,
+        symmetry=system.symmetry,
         dataset=dataset,  # type: ignore[arg-type]
         is_compact_fc=is_compact_fc,
-        primitive=primitive,
+        primitive=system.primitive,
         orders=[2, 3],
         options=fc_calculator_options,
         log_level=log_level,
@@ -101,7 +93,7 @@ def produce_fc3(
         nonzero_indices = fc_solver.fc_solver.get_nonzero_atomic_indices_fc3()
         if nonzero_indices is not None:
             if is_compact_fc:
-                nonzero_indices = nonzero_indices[primitive.p2s_map]
+                nonzero_indices = nonzero_indices[system.primitive.p2s_map]
             fc3_nonzero_indices = np.array(nonzero_indices, dtype="byte", order="C")
 
     return ForceConstants(
@@ -115,9 +107,7 @@ def produce_fc3(
 
 def produce_fc2(
     dataset: DisplacementDataset,
-    supercell: PhonopyAtoms,
-    primitive: Primitive,
-    symmetry: Symmetry,
+    system: SupercellSystem,
     is_compact_fc: bool = True,
     fc_calculator: Literal["traditional", "symfc", "alm"] | None = None,
     fc_calculator_options: str | None = None,
@@ -135,14 +125,14 @@ def produce_fc2(
 
     """
     fc_solver = get_fc_solver(
-        supercell,
+        system.supercell,
         dataset,
-        primitive=primitive,
+        primitive=system.primitive,
         fc_calculator=fc_calculator,
         fc_calculator_options=fc_calculator_options,
         orders=[2],
         is_compact_fc=is_compact_fc,
-        symmetry=symmetry,
+        symmetry=system.symmetry,
         log_level=log_level,
         lang=lang,
     )
@@ -155,9 +145,7 @@ def produce_fc2(
 
 def symmetrize_fc3(
     fcs: ForceConstants,
-    supercell: PhonopyAtoms,
-    primitive: Primitive,
-    symmetry: Symmetry,
+    system: SupercellSystem,
     use_symfc_projector: bool = False,
     options: str | None = None,
     log_level: int = 0,
@@ -174,12 +162,9 @@ def symmetrize_fc3(
     ----------
     fcs : ForceConstants
         Force constants in which fc3 is set.
-    supercell : PhonopyAtoms
-        Supercell.
-    primitive : Primitive
-        Primitive cell.
-    symmetry : Symmetry
-        Symmetry of supercell. This is used only by the symfc projector.
+    system : SupercellSystem
+        Supercell, primitive cell and their symmetries for fc3. The symmetry of
+        the supercell is used only by the symfc projector.
     use_symfc_projector : bool, optional
         Use the symfc projector if True, or the traditional approach if False.
         Default is False.
@@ -201,14 +186,14 @@ def symmetrize_fc3(
         if log_level:
             print("Symmetrizing fc3 by symfc projector.", flush=True)
         fc3 = symmetrize_by_projector(
-            supercell,
+            system.supercell,
             fc3,
             3,
-            primitive=primitive,
+            primitive=system.primitive,
             options=None if options is None else parse_symfc_options(options, 3),
             log_level=log_level,
             show_credit=True,
-            symmetry=symmetry,
+            symmetry=system.symmetry,
         )
     else:  # CHANGE-AT-V5: Do not overwrite the given array.
         level = _parse_level(options)
@@ -219,8 +204,10 @@ def symmetrize_fc3(
                 set_translational_invariance_fc3(fc3)
                 set_permutation_symmetry_fc3(fc3, lang=lang)
             else:
-                set_translational_invariance_compact_fc3(fc3, primitive, lang=lang)
-                set_permutation_symmetry_compact_fc3(fc3, primitive, lang=lang)
+                set_translational_invariance_compact_fc3(
+                    fc3, system.primitive, lang=lang
+                )
+                set_permutation_symmetry_compact_fc3(fc3, system.primitive, lang=lang)
 
     return fcs.with_fc3(
         fc3, nonzero_indices=fcs.fc3_nonzero_indices, cutoff=fcs.fc3_cutoff
@@ -229,9 +216,7 @@ def symmetrize_fc3(
 
 def symmetrize_fc2(
     fcs: ForceConstants,
-    supercell: PhonopyAtoms,
-    primitive: Primitive,
-    symmetry: Symmetry,
+    system: SupercellSystem,
     use_symfc_projector: bool = False,
     options: str | None = None,
     log_level: int = 0,
@@ -252,20 +237,20 @@ def symmetrize_fc2(
         raise RuntimeError(
             "fc2 is not set. Call produce_fc3 or produce_fc2 (phonon_fc2) first."
         )
-    assert fc2.shape[1] == len(supercell)
+    assert fc2.shape[1] == len(system.supercell)
 
     if use_symfc_projector:
         if log_level:
             print("Symmetrizing fc2 by symfc projector.", flush=True)
         fc2 = symmetrize_by_projector(
-            supercell,
+            system.supercell,
             fc2,
             2,
-            primitive=primitive,
+            primitive=system.primitive,
             options=None if options is None else parse_symfc_options(options, 2),
             log_level=log_level,
             show_credit=True,
-            symmetry=symmetry,
+            symmetry=system.symmetry,
         )
     else:  # CHANGE-AT-V5: Do not overwrite the given array.
         level = _parse_level(options)
@@ -275,7 +260,7 @@ def symmetrize_fc2(
             if fc2.shape[0] == fc2.shape[1]:
                 symmetrize_force_constants(fc2, lang=lang)
             else:
-                symmetrize_compact_force_constants(fc2, primitive, lang=lang)
+                symmetrize_compact_force_constants(fc2, system.primitive, lang=lang)
 
     return fcs.with_fc2(fc2, cutoff=fcs.fc2_cutoff)
 

@@ -15,10 +15,16 @@ from phono3py.phonon3.fc_production import (
     symmetrize_fc3,
 )
 from phono3py.phonon3.force_constants import ForceConstants
+from phono3py.phonon3.supercell_system import (
+    SupercellSystem,
+    build_supercell_system,
+)
 
 
-def _get_cells(ph3: Phono3py) -> tuple:
-    return ph3.supercell, ph3.primitive, ph3.symmetry
+def _get_system(ph3: Phono3py) -> SupercellSystem:
+    return SupercellSystem(
+        ph3.supercell, ph3.primitive, ph3.symmetry, ph3.primitive_symmetry
+    )
 
 
 @pytest.mark.parametrize("is_compact_fc", [True, False])
@@ -27,7 +33,7 @@ def test_produce_with_symfc_cutoff(si_pbesol_111: Phono3py, is_compact_fc: bool)
     pytest.importorskip("symfc")
     fcs = produce_fc3(
         si_pbesol_111.dataset,
-        *_get_cells(si_pbesol_111),
+        _get_system(si_pbesol_111),
         is_compact_fc=is_compact_fc,
         fc_calculator="symfc",
         fc_calculator_options="cutoff=3",
@@ -45,7 +51,7 @@ def test_produce_with_symfc_cutoff(si_pbesol_111: Phono3py, is_compact_fc: bool)
 
 def test_produce_fc3_traditional(si_pbesol_111: Phono3py):
     """Neither cutoffs nor nonzero indices are set."""
-    fcs = produce_fc3(si_pbesol_111.dataset, *_get_cells(si_pbesol_111))
+    fcs = produce_fc3(si_pbesol_111.dataset, _get_system(si_pbesol_111))
     assert fcs.fc2 is not None
     assert fcs.fc3 is not None
     assert fcs.fc2_cutoff is None
@@ -58,9 +64,9 @@ def test_produce_fc2(si_pbesol_111_222_symfc: Phono3py):
     ph3 = si_pbesol_111_222_symfc
     fcs = produce_fc2(
         ph3.phonon_dataset,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        ph3.phonon_supercell_symmetry,
+        build_supercell_system(
+            ph3.unitcell, ph3.phonon_supercell_matrix, ph3.primitive_matrix
+        ),
         fc_calculator="symfc",
         fc_calculator_options="cutoff=5",
     )
@@ -85,7 +91,7 @@ def test_symmetrize(
     if use_symfc_projector:
         pytest.importorskip("symfc")
     fcs = produce_fc3(
-        si_pbesol_111.dataset, *_get_cells(si_pbesol_111), is_compact_fc=False
+        si_pbesol_111.dataset, _get_system(si_pbesol_111), is_compact_fc=False
     )
     assert fcs.fc2 is not None
     assert fcs.fc3 is not None
@@ -98,7 +104,7 @@ def test_symmetrize(
     )
     original = getattr(fcs, name).copy()
     new_fcs = symmetrize(
-        fcs, *_get_cells(si_pbesol_111), use_symfc_projector=use_symfc_projector
+        fcs, _get_system(si_pbesol_111), use_symfc_projector=use_symfc_projector
     )
 
     assert np.abs(original.sum(axis=1)).max() > 0.05
@@ -114,6 +120,6 @@ def test_symmetrize(
 def test_symmetrize_without_force_constants(si_pbesol_111: Phono3py):
     """Force constants to be symmetrized have to be set."""
     with pytest.raises(RuntimeError, match="fc2 is not set"):
-        symmetrize_fc2(ForceConstants(), *_get_cells(si_pbesol_111))
+        symmetrize_fc2(ForceConstants(), _get_system(si_pbesol_111))
     with pytest.raises(RuntimeError, match="fc3 is not set"):
-        symmetrize_fc3(ForceConstants(), *_get_cells(si_pbesol_111))
+        symmetrize_fc3(ForceConstants(), _get_system(si_pbesol_111))
