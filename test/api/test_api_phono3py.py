@@ -306,6 +306,65 @@ def test_produce_fc3_symfc_options_with_pipe(fc_calculator_options: str):
     np.testing.assert_allclose(ph3.fc3, ph3_ref.fc3, atol=1e-8)
 
 
+def test_set_fc3_resets_nonzero_indices_and_cutoff():
+    """The mask and cutoff of the previous fc3 are not used for the new fc3."""
+    pytest.importorskip("symfc")
+    ph3 = _produce_fc3_si_111_symfc("cutoff=3")
+    nonzero_indices = ph3.fc3_nonzero_indices
+    assert nonzero_indices is not None
+    assert not nonzero_indices.all()
+    assert ph3.fc3_cutoff == pytest.approx(3)
+
+    ph3.fc3 = _produce_fc3_si_111_symfc(None).fc3
+    assert ph3.fc3_nonzero_indices is None
+    assert ph3.fc3_cutoff is None
+    ph3.produce_fc2()
+    ph3.mesh_numbers = [4, 4, 4]
+    ph3.init_phph_interaction()
+    assert ph3.phph_interaction is not None
+    assert ph3.phph_interaction.fc3_nonzero_indices.all()
+
+
+@pytest.mark.parametrize("fc_calculator", [None, "symfc"])
+def test_produce_fc3_resets_nonzero_indices_and_cutoff(fc_calculator: str | None):
+    """The mask and cutoff do not remain when fc3 is produced without cutoff."""
+    pytest.importorskip("symfc")
+    ph3 = _produce_fc3_si_111_symfc("cutoff=3")
+    assert ph3.fc3_nonzero_indices is not None
+    assert ph3.fc3_cutoff == pytest.approx(3)
+    ph3.produce_fc3(fc_calculator=fc_calculator)  # type: ignore[arg-type]
+    assert ph3.fc3_nonzero_indices is None
+    assert ph3.fc3_cutoff is None
+
+
+def test_fc2_cutoff_follows_fc2():
+    """fc2_cutoff is kept as long as fc2 is, and reset when fc2 is changed.
+
+    The phonon supercell is different from the supercell, so that produce_fc3
+    does not change fc2.
+
+    """
+    pytest.importorskip("symfc")
+    ph3 = _produce_fc3_si_111_symfc(None)
+
+    def produce_fc2_with_cutoff():
+        ph3.produce_fc2(fc_calculator="symfc", fc_calculator_options="cutoff=5")
+        assert ph3.fc2_cutoff == pytest.approx(5)
+
+    produce_fc2_with_cutoff()
+    fc2 = ph3.fc2
+    ph3.produce_fc3(fc_calculator="symfc", fc_calculator_options="cutoff=3")
+    assert ph3.fc2 is fc2
+    assert ph3.fc2_cutoff == pytest.approx(5)
+
+    ph3.produce_fc2()
+    assert ph3.fc2_cutoff is None
+
+    produce_fc2_with_cutoff()
+    ph3.fc2 = fc2
+    assert ph3.fc2_cutoff is None
+
+
 def test_produce_fc3_symfc_penalty():
     """Test that penalty in fc_calculator_options reaches symfc.
 
