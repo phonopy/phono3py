@@ -386,6 +386,10 @@ class Phono3py:
         numbers of atoms in the supercell and the primitive cell.
         ``dtype='double'``, ``order='C'``.
 
+        Setting fc3 resets :attr:`fc3_nonzero_indices` and
+        :attr:`fc3_cutoff` to ``None`` because they describe the previous
+        fc3. Set :attr:`fc3_nonzero_indices` after fc3 if it is needed.
+
         """
         return self._fc3
 
@@ -393,6 +397,8 @@ class Phono3py:
     def fc3(self, fc3: NDArray[np.double] | None) -> None:
         self._warn_new_fc_not_used("fc3")
         self._fc3 = fc3
+        self._fc3_nonzero_indices = None
+        self._fc3_cutoff = None
 
     @property
     def fc3_nonzero_indices(self) -> NDArray[np.byte] | None:
@@ -429,6 +435,9 @@ class Phono3py:
         where ``s`` and ``p`` are the numbers of atoms in the supercell
         and the primitive cell. ``dtype='double'``, ``order='C'``.
 
+        Setting fc2 resets :attr:`fc2_cutoff` to ``None`` because it
+        describes the previous fc2.
+
         """
         return self._fc2
 
@@ -436,6 +445,7 @@ class Phono3py:
     def fc2(self, fc2: NDArray[np.double] | None) -> None:
         self._warn_new_fc_not_used("fc2")
         self._fc2 = fc2
+        self._fc2_cutoff = None
 
     @property
     def fc2_cutoff(self) -> float | None:
@@ -1788,6 +1798,8 @@ class Phono3py:
         self._warn_new_fc_not_used("fc3")
         self._fc3 = fc3  # type: ignore[assignment]
         self._fc3_nonzero_indices = None
+        self._fc3_cutoff = None
+        fc2_cutoff = None
 
         if fc_calculator == "traditional" or fc_calculator is None:
             # REMOVE-AT-V5
@@ -1802,7 +1814,7 @@ class Phono3py:
             options = symfc_solver.options
             if options is not None and "cutoff" in options:
                 self._fc3_cutoff = options["cutoff"].get(3, None)
-                self._fc2_cutoff = options["cutoff"].get(2, None)
+                fc2_cutoff = options["cutoff"].get(2, None)
             if fc3_nonzero_elems is not None:
                 if is_compact_fc:
                     self._fc3_nonzero_indices = np.array(  # type: ignore[assignment]
@@ -1818,6 +1830,7 @@ class Phono3py:
         if self._phonon_supercell_matrix is None:
             self._warn_new_fc_not_used("fc2")
             self._fc2 = fc2
+            self._fc2_cutoff = fc2_cutoff
             if fc_calculator == "traditional" or fc_calculator is None:
                 # REMOVE-AT-V5
                 if symmetrize_fc3r:
@@ -2003,6 +2016,7 @@ class Phono3py:
         )
         self._warn_new_fc_not_used("fc2")
         self._fc2 = fc_solver.force_constants[2]  # type: ignore[assignment]
+        self._fc2_cutoff = None
 
         # REMOVE-AT-V5
         if symmetrize_fc2 and (fc_calculator is None or fc_calculator == "traditional"):
