@@ -309,6 +309,17 @@ no effect: the phonons on all grid points are solved. Remove it from the call.
 `Interaction.delete_interaction_strength()` is deprecated and will be removed in
 v5.0. There is no replacement.
 
+## Deprecated API: `set_permutation_symmetry` and `set_translational_invariance`
+
+`Phono3py.set_permutation_symmetry()` and `Phono3py.set_translational_invariance()`
+are deprecated and will be removed in v5.0. Use `Phono3py.symmetrize_fc2()` and
+`Phono3py.symmetrize_fc3()`. The resulting force constants are not the same,
+because the new methods apply both symmetries, three times alternately by default.
+
+The deprecated methods do not support compact force constants. Since v4.15, they
+raise a `RuntimeError` for them. In earlier versions, `set_translational_invariance`
+gave wrong compact force constants without an error.
+
 ## Deprecated: the C extension
 
 The C extension, the legacy backend of phono3py, is deprecated and will be
