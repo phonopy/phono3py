@@ -325,7 +325,8 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
     isotope_class = calculators.Isotope
 
     def _isotope(*args, **kwargs):
-        flags.append(kwargs["exclude_gamma_acoustic"])
+        gp_Gamma = kwargs["bz_grid"].gp_Gamma
+        flags.append((kwargs["phonons"].frequencies[gp_Gamma, :3] == 0).all())
         return isotope_class(*args, **kwargs)
 
     monkeypatch.setattr(calculators, "Isotope", _isotope)
