@@ -217,6 +217,23 @@ def test_Phono3pyIsotope_exclude_gamma_acoustic(nacl_pbe):
     assert (iso.frequencies[0, 3:] > 1).all()
 
 
+def test_Phono3pyIsotope_band_indices(si_pbesol):
+    """Phono3pyIsotope runs with selected bands."""
+    gammas = []
+    for band_indices in (None, [1, 4]):
+        iso = Phono3pyIsotope(
+            [7, 7, 7],
+            si_pbesol.phonon_primitive,
+            band_indices=band_indices,
+            symprec=si_pbesol.symmetry.tolerance,
+            fc2=si_pbesol.fc2,
+            supercell=si_pbesol.phonon_supercell,
+        )
+        iso.run([1, 10])
+        gammas.append(iso.gamma)
+    np.testing.assert_allclose(gammas[1], gammas[0][:, :, [1, 4]], rtol=1e-10)
+
+
 def test_Phono3pyIsotope_symmetrize_tetrahedra(aln_lda):
     """Phono3pyIsotope passes symmetrize_tetrahedra to Isotope."""
     gammas = []

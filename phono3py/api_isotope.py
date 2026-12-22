@@ -254,7 +254,8 @@ class Phono3pyIsotope:
                     print("")
                     print("Phonon-isotope scattering rate in THz (1/4pi-tau)")
                     print(" Frequency     Rate")
-                    for g, f in zip(iso.gamma, frequencies[gp], strict=True):  # type: ignore[arg-type]
+                    freqs = frequencies[gp, iso.band_indices]
+                    for g, f in zip(iso.gamma, freqs, strict=True):  # type: ignore[arg-type]
                         print("%8.3f     %5.3e" % (f, g))
             else:
                 print("sigma or tetrahedron method has to be set.")
