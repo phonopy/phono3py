@@ -37,9 +37,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import (
     Primitive,
     Supercell,
-    get_primitive,
     get_primitive_matrix_with_auto,
-    get_supercell,
     shape_supercell_matrix,
     warn_if_primitive_matrix_auto_changed_cell,
 )
@@ -83,6 +81,7 @@ from phono3py.phonon3.real_self_energy import (
     write_real_self_energy,
 )
 from phono3py.phonon3.spectral_function import run_spectral_function
+from phono3py.phonon3.supercell_system import SupercellSystem, build_supercell_system
 
 
 @dataclasses.dataclass
@@ -290,28 +289,25 @@ class Phono3py:
             )
         else:
             self._phonon_supercell_matrix = None  # type: ignore[assignment]
-        self._supercell: Supercell
-        self._primitive: Primitive
-        self._phonon_supercell: Supercell
-        self._phonon_primitive: Primitive
-        self._build_supercell()
-        self._build_primitive_cell()
-        self._build_phonon_supercell()
-        self._build_phonon_primitive_cell()
+        self._fc3_system: SupercellSystem
+        self._fc2_system: SupercellSystem
+        self._fc3_system = self._build_supercell_system(self._supercell_matrix)
+        if self._phonon_supercell_matrix is None:
+            self._fc2_system = self._fc3_system
+        else:
+            self._fc2_system = self._build_supercell_system(
+                self._phonon_supercell_matrix
+            )
+            if self._fc3_system.primitive.symbols != self._fc2_system.primitive.symbols:
+                print(" Primitive cells for fc2 and fc3 can be different.")
+                raise RuntimeError
+        self._warn_different_point_groups()
 
         self._sigmas: list[float | None] = [None]
         self._sigma_cutoff: float | None = None
 
         # Grid
         self._bz_grid = None
-
-        # Set supercell, primitive, and phonon supercell symmetries
-        self._symmetry: Symmetry
-        self._primitive_symmetry: Symmetry
-        self._phonon_supercell_symmetry: Symmetry
-        self._search_symmetry()
-        self._search_primitive_symmetry()
-        self._search_phonon_supercell_symmetry()
 
         # Displacements and supercells
         self._dataset: Fc3DisplacementDataset | None = None
@@ -547,7 +543,7 @@ class Phono3py:
     @property
     def primitive(self) -> Primitive:
         """Return primitive cell."""
-        return self._primitive
+        return self._fc3_system.primitive
 
     @property
     def unitcell(self) -> PhonopyAtoms:
@@ -557,12 +553,12 @@ class Phono3py:
     @property
     def supercell(self) -> Supercell:
         """Return supercell for fc3."""
-        return self._supercell
+        return self._fc3_system.supercell
 
     @property
     def phonon_supercell(self) -> Supercell:
         """Return supercell for fc2."""
-        return self._phonon_supercell
+        return self._fc2_system.supercell
 
     @property
     def phonon_primitive(self) -> Primitive:
@@ -573,22 +569,22 @@ class Phono3py:
         be numerically identical bit-for-bit.
 
         """
-        return self._phonon_primitive
+        return self._fc2_system.primitive
 
     @property
     def symmetry(self) -> Symmetry:
         """Return symmetry of the supercell."""
-        return self._symmetry
+        return self._fc3_system.symmetry
 
     @property
     def primitive_symmetry(self) -> Symmetry:
         """Return symmetry of the primitive cell."""
-        return self._primitive_symmetry
+        return self._fc3_system.primitive_symmetry
 
     @property
     def phonon_supercell_symmetry(self) -> Symmetry:
         """Return symmetry of the fc2 supercell (``phonon_supercell``)."""
-        return self._phonon_supercell_symmetry
+        return self._fc2_system.symmetry
 
     @property
     def supercell_matrix(self) -> NDArray[np.int64]:
@@ -819,7 +815,7 @@ class Phono3py:
         self, band_indices: Sequence[Sequence[int]] | NDArray[np.int64] | None = None
     ) -> None:
         if band_indices is None:
-            num_band = len(self._primitive) * 3
+            num_band = len(self._fc3_system.primitive) * 3
             self._band_indices = [np.arange(num_band, dtype="int64")]
         else:
             self._band_indices = [np.array(bi, dtype="int64") for bi in band_indices]
@@ -836,24 +832,24 @@ class Phono3py:
         :meth:`init_phph_interaction` again.
 
         """
-        return self._primitive.masses
+        return self._fc3_system.primitive.masses
 
     @masses.setter
     def masses(self, masses: Sequence[float] | NDArray[np.double] | None) -> None:
         if masses is None:
             return
         p_masses = np.array(masses)
-        self._primitive.masses = p_masses
-        p2p_map = self._primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._primitive.s2p_map]]
-        self._supercell.masses = s_masses
-        u2s_map = self._supercell.u2s_map
+        self._fc3_system.primitive.masses = p_masses
+        p2p_map = self._fc3_system.primitive.p2p_map
+        s_masses = p_masses[[p2p_map[x] for x in self._fc3_system.primitive.s2p_map]]
+        self._fc3_system.supercell.masses = s_masses
+        u2s_map = self._fc3_system.supercell.u2s_map
         u_masses = s_masses[u2s_map]
         self._unitcell.masses = u_masses
-        self._phonon_primitive.masses = p_masses
-        p2p_map = self._phonon_primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._phonon_primitive.s2p_map]]
-        self._phonon_supercell.masses = s_masses
+        self._fc2_system.primitive.masses = p_masses
+        p2p_map = self._fc2_system.primitive.p2p_map
+        s_masses = p_masses[[p2p_map[x] for x in self._fc2_system.primitive.s2p_map]]
+        self._fc2_system.supercell.masses = s_masses
         self._recreate_interaction()
 
     @property
@@ -889,7 +885,7 @@ class Phono3py:
                 raise RuntimeError("Phonon displacement dataset is not set.")
             self._phonon_supercells_with_displacements = (
                 self._build_phonon_supercells_with_displacements(
-                    self._phonon_supercell, self._phonon_dataset
+                    self._fc2_system.supercell, self._phonon_dataset
                 )
             )
         return self._phonon_supercells_with_displacements
@@ -960,7 +956,7 @@ class Phono3py:
             for disp1 in dataset["first_atoms"]:  # type: ignore[typeddict-item]
                 num_scells += len(disp1["second_atoms"])
             displacements = np.zeros(
-                (num_scells, len(self._supercell), 3),
+                (num_scells, len(self._fc3_system.supercell), 3),
                 dtype="double",
                 order="C",
             )
@@ -987,7 +983,7 @@ class Phono3py:
         | NDArray[np.double],
     ) -> None:
         disps = np.array(displacements, dtype="double", order="C")
-        natom = len(self._supercell)
+        natom = len(self._fc3_system.supercell)
         if disps.ndim != 3 or disps.shape[1:] != (natom, 3):
             raise RuntimeError("Array shape of displacements is incorrect.")
         if self._dataset is None:
@@ -1058,7 +1054,7 @@ class Phono3py:
             raise RuntimeError("phonon_dataset is not set.")
         if "first_atoms" in self._phonon_dataset:
             num_scells = len(self._phonon_dataset["first_atoms"])
-            natom = len(self._phonon_supercell)
+            natom = len(self._fc2_system.supercell)
             displacements = np.zeros((num_scells, natom, 3), dtype="double", order="C")
             for i, disp1 in enumerate(self._phonon_dataset["first_atoms"]):
                 displacements[i, disp1["number"]] = disp1["displacement"]
@@ -1082,7 +1078,7 @@ class Phono3py:
             raise RuntimeError("phonon_supercell_matrix is not set.")
 
         disps = np.asarray(displacements, dtype="double", order="C")
-        natom = len(self._phonon_supercell)
+        natom = len(self._fc2_system.supercell)
         if disps.ndim != 3 or disps.shape[1:] != (natom, 3):
             raise RuntimeError("Array shape of displacements is incorrect.")
         if self._phonon_dataset is not None and "first_atoms" in self._phonon_dataset:
@@ -1289,8 +1285,8 @@ class Phono3py:
 
         grid_phonons = GridPhonons(
             self._fcs.fc2,
-            self._phonon_supercell,
-            self._phonon_primitive,
+            self._fc2_system.supercell,
+            self._fc2_system.primitive,
             self._bz_grid,
             nac_params=self._nac_params,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
@@ -1299,9 +1295,9 @@ class Phono3py:
             lang=self._lang,
         )
         self._interaction = Interaction(
-            self._primitive,
+            self._fc3_system.primitive,
             self._bz_grid,
-            self._primitive_symmetry,
+            self._fc3_system.primitive_symmetry,
             fc3=self._fcs.fc3,
             fc3_nonzero_indices=self._fcs.fc3_nonzero_indices,
             band_indices=self._band_indices_flatten,
@@ -1555,8 +1551,8 @@ class Phono3py:
                 else:
                     options = {"cutoff": {3: cutoff_pair_distance}}
                 _number_of_snapshots = SymfcFCSolver(
-                    self._supercell,
-                    symmetry=self._symmetry,
+                    self._fc3_system.supercell,
+                    symmetry=self._fc3_system.symmetry,
                     options=options,
                 ).estimate_numbers_of_supercells(orders=[3])[3]
                 if number_estimation_factor is None:
@@ -1571,7 +1567,7 @@ class Phono3py:
                 _number_of_snapshots = number_of_snapshots
             self._dataset = self._generate_random_displacements(  # type: ignore[assignment]
                 _number_of_snapshots,
-                len(self._supercell),
+                len(self._fc3_system.supercell),
                 distance=_distance,
                 is_plusminus=is_plusminus is True,
                 random_seed=random_seed,
@@ -1581,8 +1577,8 @@ class Phono3py:
                 self._dataset["cutoff_distance"] = cutoff_pair_distance  # type: ignore[typeddict-unknown-key, index]
         else:
             self._dataset = get_third_order_displacements(
-                self._supercell,
-                self._symmetry,
+                self._fc3_system.supercell,
+                self._fc3_system.symmetry,
                 _distance,
                 is_plusminus=is_plusminus,
                 is_diagonal=is_diagonal,
@@ -1664,7 +1660,7 @@ class Phono3py:
             if number_of_snapshots == "auto":
                 _number_of_snapshots = (
                     SymfcFCSolver(
-                        self._supercell, symmetry=self._symmetry
+                        self._fc3_system.supercell, symmetry=self._fc3_system.symmetry
                     ).estimate_numbers_of_supercells(orders=[2])[2]
                     * 2
                 )
@@ -1673,7 +1669,7 @@ class Phono3py:
 
             self._phonon_dataset = self._generate_random_displacements(
                 _number_of_snapshots,
-                len(self._phonon_supercell),
+                len(self._fc2_system.supercell),
                 distance=_distance,
                 is_plusminus=is_plusminus is True,
                 random_seed=random_seed,
@@ -1681,12 +1677,12 @@ class Phono3py:
             )
         else:
             phonon_displacement_directions = get_least_displacements(
-                self._phonon_supercell_symmetry,
+                self._fc2_system.symmetry,
                 is_plusminus=is_plusminus,
                 is_diagonal=is_diagonal,
             )
             self._phonon_dataset = directions_to_displacement_dataset(  # type: ignore[assignment]
-                phonon_displacement_directions, _distance, self._phonon_supercell
+                phonon_displacement_directions, _distance, self._fc2_system.supercell
             )
         self._phonon_supercells_with_displacements = None
 
@@ -1781,9 +1777,7 @@ class Phono3py:
         fc3_calc_opts = extract_fc2_fc3_calculators_options(fc_calculator_options, 3)
         fcs = produce_fc3(
             self._dataset,  # type: ignore[arg-type]
-            self._supercell,
-            self._primitive,
-            self._symmetry,
+            self._fc3_system,
             is_compact_fc=is_compact_fc,
             fc_calculator=fc_calculator,
             fc_calculator_options=fc3_calc_opts,
@@ -1846,9 +1840,7 @@ class Phono3py:
         """
         fcs = symmetrize_fc3(
             self._fcs,
-            self._supercell,
-            self._primitive,
-            self._symmetry,
+            self._fc3_system,
             use_symfc_projector=use_symfc_projector,
             options=options,
             log_level=self._log_level,
@@ -1945,9 +1937,7 @@ class Phono3py:
 
         fcs = produce_fc2(
             disp_dataset,  # type: ignore[arg-type]
-            self._phonon_supercell,
-            self._phonon_primitive,
-            self._phonon_supercell_symmetry,
+            self._fc2_system,
             is_compact_fc=is_compact_fc,
             fc_calculator=fc_calculator,
             fc_calculator_options=fc_calculator_options,
@@ -1991,9 +1981,7 @@ class Phono3py:
         """
         fcs = symmetrize_fc2(
             self._fcs,
-            self._phonon_supercell,
-            self._phonon_primitive,
-            self._phonon_supercell_symmetry,
+            self._fc2_system,
             use_symfc_projector=use_symfc_projector,
             options=options,
             log_level=self._log_level,
@@ -2030,9 +2018,9 @@ class Phono3py:
             self._warn_new_fc_not_used("fc3")
         cutoff_fc3_by_zero(
             _fc3,
-            self._supercell,
+            self._fc3_system.supercell,
             cutoff_distance,
-            p2s_map=self._primitive.p2s_map,
+            p2s_map=self._fc3_system.primitive.p2s_map,
             symprec=self._symprec,
         )
 
@@ -2802,7 +2790,7 @@ class Phono3py:
         self._mlp = PhonopyMLP(log_level=self._log_level)
         self._mlp.develop(
             self._mlp_dataset,  # type: ignore[arg-type]
-            self._supercell,
+            self._fc3_system.supercell,
             params=params,
             test_size=test_size,
         )
@@ -2868,7 +2856,7 @@ class Phono3py:
         self._phonon_mlp = PhonopyMLP(log_level=self._log_level)
         self._phonon_mlp.develop(
             self._phonon_mlp_dataset,  # type: ignore[arg-type]
-            self._phonon_supercell,
+            self._fc2_system.supercell,
             params=params,
             test_size=test_size,
         )
@@ -2936,92 +2924,28 @@ class Phono3py:
     ###################
     # private methods #
     ###################
-    def _search_symmetry(self) -> None:
-        self._symmetry = Symmetry(
-            self._supercell,
+    def _build_supercell_system(
+        self, supercell_matrix: NDArray[np.int64]
+    ) -> SupercellSystem:
+        """Return supercell, its primitive cell, and their symmetries."""
+        return build_supercell_system(
+            self._unitcell,
+            supercell_matrix,
+            self._primitive_matrix,
             symprec=self._symprec,
             is_symmetry=self._is_symmetry,
             lang=self._lang,
         )
 
-    def _search_primitive_symmetry(self) -> None:
-        self._primitive_symmetry = Symmetry(
-            self._primitive,
-            self._symprec,
-            self._is_symmetry,
-            lang=self._lang,
-        )
-        if len(self._symmetry.pointgroup_operations) != len(
-            self._primitive_symmetry.pointgroup_operations
+    def _warn_different_point_groups(self) -> None:
+        """Warn if point groups of supercell and primitive cell are different."""
+        if len(self._fc3_system.symmetry.pointgroup_operations) != len(
+            self._fc3_system.primitive_symmetry.pointgroup_operations
         ):
             print(
                 "Warning: point group symmetries of supercell and primitive"
                 "cell are different."
             )
-
-    def _search_phonon_supercell_symmetry(self) -> None:
-        if self._phonon_supercell_matrix is None:
-            self._phonon_supercell_symmetry = self._symmetry
-        else:
-            self._phonon_supercell_symmetry = Symmetry(
-                self._phonon_supercell,
-                symprec=self._symprec,
-                is_symmetry=self._is_symmetry,
-                lang=self._lang,
-            )
-
-    def _build_supercell(self) -> None:
-        self._supercell = get_supercell(
-            self._unitcell, self._supercell_matrix, symprec=self._symprec
-        )
-
-    def _build_primitive_cell(self) -> None:
-        """Create primitive cell.
-
-        primitive_matrix:
-          Relative axes of primitive cell to the input unit cell.
-          Relative axes to the supercell is calculated by:
-             supercell_matrix^-1 * primitive_matrix
-          Therefore primitive cell lattice is finally calculated by:
-             (supercell_lattice * (supercell_matrix)^-1 * primitive_matrix)^T
-
-        """
-        self._primitive = self._get_primitive_cell(
-            self._supercell, self._supercell_matrix, self._primitive_matrix
-        )
-
-    def _build_phonon_supercell(self) -> None:
-        """Create phonon supercell for fc2.
-
-        phonon_supercell:
-          This supercell is used for harmonic phonons (frequencies,
-          eigenvectors, group velocities, ...)
-        phonon_supercell_matrix:
-          Different supercell size can be specified.
-
-        """
-        if self._phonon_supercell_matrix is None:
-            self._phonon_supercell = self._supercell
-        else:
-            self._phonon_supercell = get_supercell(
-                self._unitcell, self._phonon_supercell_matrix, symprec=self._symprec
-            )
-
-    def _build_phonon_primitive_cell(self) -> None:
-        if self._phonon_supercell_matrix is None:
-            self._phonon_primitive = self._primitive
-        else:
-            self._phonon_primitive = self._get_primitive_cell(
-                self._phonon_supercell,
-                self._phonon_supercell_matrix,
-                self._primitive_matrix,
-            )
-            if (
-                self._primitive is not None
-                and self._primitive.symbols != self._phonon_primitive.symbols
-            ):
-                print(" Primitive cells for fc2 and fc3 can be different.")
-                raise RuntimeError
 
     def _build_phonon_supercells_with_displacements(
         self, supercell: PhonopyAtoms, dataset: DisplacementDataset
@@ -3065,15 +2989,15 @@ class Phono3py:
     def _build_supercells_with_displacements(self) -> None:
         assert self._dataset is not None
 
-        magmoms = self._supercell.magnetic_moments
-        masses = self._supercell.masses
-        lattice = self._supercell.cell
+        magmoms = self._fc3_system.supercell.magnetic_moments
+        masses = self._fc3_system.supercell.masses
+        lattice = self._fc3_system.supercell.cell
 
         # One displacement supercells
         supercells = cast(
             list[PhonopyAtoms | None],
             self._build_phonon_supercells_with_displacements(
-                self._supercell,
+                self._fc3_system.supercell,
                 self._dataset,  # type: ignore[arg-type]
             ),
         )
@@ -3088,13 +3012,13 @@ class Phono3py:
                     else:
                         included = True
                     if included:
-                        positions = self._supercell.positions
+                        positions = self._fc3_system.supercell.positions
                         positions[disp1["number"]] += disp_cart1
                         positions[disp2["number"]] += disp2["displacement"]
                         supercells.append(
                             PhonopyAtoms(
-                                species_table=self._supercell.species_table,
-                                species_ids=self._supercell.species_ids,
+                                species_table=self._fc3_system.supercell.species_table,
+                                species_ids=self._fc3_system.supercell.species_ids,
                                 masses=masses,
                                 magnetic_moments=magmoms,
                                 positions=positions,
@@ -3106,22 +3030,6 @@ class Phono3py:
 
         self._supercells_with_displacements = supercells
 
-    def _get_primitive_cell(
-        self,
-        supercell: Supercell,
-        supercell_matrix: NDArray[np.int64],
-        primitive_matrix: NDArray[np.double] | None,
-    ) -> Primitive:
-        inv_supercell_matrix = np.linalg.inv(supercell_matrix)
-        if primitive_matrix is None:
-            t_mat = inv_supercell_matrix
-        else:
-            t_mat = np.dot(inv_supercell_matrix, primitive_matrix)
-
-        return get_primitive(
-            supercell, t_mat, self._symprec, store_dense_svecs=True, lang=self._lang
-        )
-
     def _set_mesh_numbers(
         self,
         mesh: float | NDArray[np.int64] | Sequence[int] | Sequence[Sequence[int]],
@@ -3131,8 +3039,8 @@ class Phono3py:
         try:
             self._bz_grid = BZGrid(
                 mesh,
-                lattice=self._primitive.cell,
-                symmetry_dataset=self._primitive_symmetry.dataset,
+                lattice=self._fc3_system.primitive.cell,
+                symmetry_dataset=self._fc3_system.primitive_symmetry.dataset,
                 is_time_reversal=self._is_symmetry,
                 use_grg=self._use_grg,
                 force_SNF=False,
@@ -3144,8 +3052,8 @@ class Phono3py:
             if "Grid symmetry is broken." in str(e) and isinstance(mesh, (float, int)):
                 self._bz_grid = BZGrid(
                     mesh,
-                    lattice=self._primitive.cell,
-                    symmetry_dataset=self._primitive_symmetry.dataset,
+                    lattice=self._fc3_system.primitive.cell,
+                    symmetry_dataset=self._fc3_system.primitive_symmetry.dataset,
                     is_time_reversal=self._is_symmetry,
                     use_grg=True,
                     force_SNF=False,
@@ -3204,7 +3112,7 @@ class Phono3py:
                 num_scells += len(disp1["second_atoms"])
             if target == "forces":
                 values = np.zeros(
-                    (num_scells, len(self._supercell), 3),
+                    (num_scells, len(self._fc3_system.supercell), 3),
                     dtype="double",
                     order="C",
                 )
@@ -3310,7 +3218,7 @@ class Phono3py:
                     disp["supercell_energy"] = float(v)
         elif "displacements" in self._phonon_dataset:
             _values = np.array(values, dtype="double", order="C")
-            natom = len(self._phonon_supercell)
+            natom = len(self._fc2_system.supercell)
             ndisps = len(self._phonon_dataset["displacements"])
             if target == "forces" and (
                 _values.ndim != 3 or _values.shape != (ndisps, natom, 3)
