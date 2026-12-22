@@ -11,8 +11,8 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy.harmonic.dynamical_matrix import (
     DynamicalMatrix,
+    DynamicalMatrixNAC,
     NacParams,
-    get_dynamical_matrix,
 )
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_physical_units
@@ -90,15 +90,15 @@ def run_interaction_rust(
 
 
 class Interaction:
-    """Calculate ph-ph interaction and phonons on grid.
+    """Calculate ph-ph interaction on grid.
 
     This class instance is the heart of phono3py calculation.
     Many data are stored.
 
-    The following three steps have to be done manually.
-    1) init_dynamical_matrix
-    2) set_grid_point
-    3) run
+    The phonons are given by ``grid_phonons``. The following two steps have to be
+    done manually.
+    1) set_grid_point
+    2) run
 
     Attributes
     ----------
@@ -129,8 +129,8 @@ class Interaction:
         fc3_nonzero_indices: NDArray[np.byte] | None = None,
         band_indices: NDArray[np.int64] | Sequence | None = None,
         constant_averaged_interaction: float | None = None,
-        frequency_factor_to_THz: float | None = None,
-        frequency_scale_factor: float | None = None,
+        frequency_factor_to_THz: float | None = None,  # REMOVE-AT-V5
+        frequency_scale_factor: float | None = None,  # REMOVE-AT-V5
         unit_conversion: float | None = None,
         is_mesh_symmetry: bool = True,
         symmetrize_fc3q: bool = False,
@@ -139,9 +139,10 @@ class Interaction:
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         openmp_per_triplets: bool | None = None,
         symmetrize_tetrahedra: bool = False,
-        exclude_gamma_acoustic: bool = False,
+        exclude_gamma_acoustic: bool = False,  # REMOVE-AT-V5
         average_degenerate_weights: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
+        grid_phonons: GridPhonons | None = None,  # CHANGE-AT-V5: required
     ):
         """Init method.
 
@@ -171,11 +172,11 @@ class Interaction:
             If given, the interaction strength is not calculated but set to
             this value divided by the number of grid points.
         frequency_factor_to_THz : float, optional
-            Factor that converts the phonon frequencies to THz. If None,
-            ``get_physical_units().DefaultToTHz``.
+            Used only with ``init_dynamical_matrix``, and will be removed in
+            v5.0. Give it to ``GridPhonons`` instead.
         frequency_scale_factor : float, optional
-            Factor multiplied to all phonon frequencies; fc3 is multiplied by
-            its square. If None, not scaled.
+            Used only with ``init_dynamical_matrix``, and will be removed in
+            v5.0. Give it to ``GridPhonons`` instead.
         unit_conversion : float, optional
             Factor multiplied to the interaction strength. If None, the one
             that gives it in eV^2 per grid point.
@@ -203,10 +204,8 @@ class Interaction:
             Averaging removes the difference. Not available with
             ``lang='C'``.
         exclude_gamma_acoustic : bool, optional, default=False
-            When True, the frequencies of the three modes at Gamma with the
-            smallest absolute values are set to zero after the phonons are
-            solved. The acoustic modes at Gamma are then zero on every
-            platform, instead of small nonzero values from rounding.
+            Used only with ``init_dynamical_matrix``, and will be removed in
+            v5.0. Give it to ``GridPhonons`` instead.
         average_degenerate_weights : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the degenerate bands at q' and at q'' of each
@@ -214,9 +213,12 @@ class Interaction:
             self-energy depends on the choice of eigenvectors in the
             degenerate subspaces. See get_triplets_integration_weights.
         lang : str, optional, default='Rust'
-            Backend, 'C', 'Python' or 'Rust', used to solve phonons and by
-            ``run``. 'Python' uses the Rust phonon solver, since there is no
-            pure-Python phonon solver over the grid.
+            Backend, 'C', 'Python' or 'Rust', used by ``run``.
+        grid_phonons : GridPhonons, optional
+            Phonons on ``bz_grid``. They are solved when they are first needed.
+            fc3 is multiplied by the square of its ``frequency_scale_factor``.
+            If None, ``init_dynamical_matrix`` has to be called. It will be
+            required in v5.0.
 
         """
         # REMOVE-AT-V5
@@ -228,6 +230,20 @@ class Interaction:
                 stacklevel=2,
             )
 
+        if grid_phonons is not None:
+            # REMOVE-AT-V5
+            if (
+                frequency_factor_to_THz is not None
+                or frequency_scale_factor is not None
+                or exclude_gamma_acoustic
+            ):
+                raise ValueError(
+                    "Give frequency_factor_to_THz, frequency_scale_factor and "
+                    "exclude_gamma_acoustic to GridPhonons, not to Interaction."
+                )
+            if grid_phonons.bz_grid is not bz_grid:
+                raise ValueError("grid_phonons has to be made with the same bz_grid.")
+
         self._primitive = primitive
         self._bz_grid = bz_grid
         self._primitive_symmetry = primitive_symmetry
@@ -237,11 +253,18 @@ class Interaction:
         else:
             self._band_indices = np.array(band_indices, dtype="int64")
         self._constant_averaged_interaction = constant_averaged_interaction
-        if frequency_factor_to_THz is None:
-            self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
-        else:
-            self._frequency_factor_to_THz = frequency_factor_to_THz
-        self._frequency_scale_factor = frequency_scale_factor
+        self._grid_phonons = grid_phonons
+        if grid_phonons is not None:
+            self._frequency_factor_to_THz = grid_phonons.frequency_factor_to_THz
+            self._frequency_scale_factor = grid_phonons.frequency_scale_factor
+            self._exclude_gamma_acoustic = grid_phonons.exclude_gamma_acoustic
+        else:  # REMOVE-AT-V5
+            if frequency_factor_to_THz is None:
+                self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
+            else:
+                self._frequency_factor_to_THz = frequency_factor_to_THz
+            self._frequency_scale_factor = frequency_scale_factor
+            self._exclude_gamma_acoustic = exclude_gamma_acoustic
 
         if fc3 is not None:
             self._set_fc3(fc3, fc3_nonzero_indices=fc3_nonzero_indices)
@@ -271,7 +294,6 @@ class Interaction:
         self._make_r0_average = make_r0_average
         self._openmp_per_triplets = openmp_per_triplets
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
-        self._exclude_gamma_acoustic = exclude_gamma_acoustic
         self._average_degenerate_weights = average_degenerate_weights
         if lang in ("C", "Rust"):
             lang = resolve_lang(lang)
@@ -287,11 +309,8 @@ class Interaction:
         self._interaction_strength: NDArray[np.double] | None = None
         self._g_zero: NDArray[np.byte] | None = None
 
-        self._grid_phonons: GridPhonons | None = None
         # Set in the instance made by get_interaction_at_gamma().
         self._gamma_q_direction: NDArray[np.double] | None = None
-        self._dm: DynamicalMatrix | None = None
-        self._nac_params: NacParams | None = None
 
         self._band_index_count = 0
 
@@ -384,7 +403,9 @@ class Interaction:
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
         """Return DynamicalMatrix class instance."""
-        return self._dm
+        if self._grid_phonons is None:
+            return None
+        return self._grid_phonons.dynamical_matrix
 
     @property
     def primitive(self) -> Primitive:
@@ -455,8 +476,13 @@ class Interaction:
 
     @property
     def nac_params(self) -> NacParams | None:
-        """Return NAC params."""
-        return self._nac_params
+        """Return NAC params, or None without NAC."""
+        dm = self.dynamical_matrix
+        if isinstance(dm, DynamicalMatrixNAC):
+            nac_params = dm.nac_params
+            nac_params["method"] = dm.nac_method  # type: ignore[typeddict-item]
+            return nac_params
+        return None
 
     # REMOVE-AT-V5
     @property
@@ -508,9 +534,9 @@ class Interaction:
     def phonons(self) -> Phonons | None:
         """Return phonons on all grid points, solving them first if needed.
 
-        None before init_dynamical_matrix() is called. The arrays in the
-        returned Phonons are those used in this instance, not copies. The
-        phonons at Gamma are without NAC, except in the instance made by
+        None when grid_phonons was not given. The arrays in the returned
+        Phonons are those used in this instance, not copies. The phonons at
+        Gamma are without NAC, except in the instance made by
         get_interaction_at_gamma().
 
         """
@@ -752,6 +778,7 @@ class Interaction:
             self._triplets_map_at_q = triplets_map_at_q
             self._ir_map_at_q = ir_map_at_q
 
+    # REMOVE-AT-V5
     def init_dynamical_matrix(
         self,
         fc2: NDArray[np.double],
@@ -762,24 +789,24 @@ class Interaction:
     ) -> None:
         """Prepare for phonon calculation on grid.
 
-        Phonons are not solved here. They are solved when they are needed.
+        Deprecated. Give a GridPhonons instance to Interaction as grid_phonons.
 
         """
-        self._nac_params = nac_params
-        _dm_lang: Literal["C", "Rust"] = "Rust" if self._lang == "Rust" else "C"
-        self._dm = get_dynamical_matrix(
+        warnings.warn(
+            "Interaction.init_dynamical_matrix() is deprecated and will be removed "
+            "in v5.0. Give a GridPhonons instance to Interaction as grid_phonons.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        self._grid_phonons = GridPhonons(
             fc2,
             supercell,
             primitive,
+            self._bz_grid,
             nac_params=nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=self._frequency_scale_factor,
             decimals=decimals,
-            lang=_dm_lang,
-        )
-        self._grid_phonons = GridPhonons(
-            self._dm,
-            self._bz_grid,
-            frequency_factor_to_THz=self._frequency_factor_to_THz,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
             lang=self._lang,
         )
@@ -920,9 +947,8 @@ class Interaction:
     # REMOVE-AT-V5
     def _set_phonons_by_rotation(self) -> None:
         grid_phonons = self._get_initialized_grid_phonons()
-        assert self._dm is not None
         frequencies, eigenvectors = run_phonon_solver_with_eigvec_rotation(
-            self._dm,
+            grid_phonons.dynamical_matrix,
             self._bz_grid,
             self._primitive_symmetry.atomic_permutations,
             frequency_conversion_factor=self._frequency_factor_to_THz,
@@ -1076,9 +1102,7 @@ class Interaction:
     def _get_initialized_grid_phonons(self) -> GridPhonons:
         """Return the GridPhonons instance, or raise if it does not exist yet."""
         if self._grid_phonons is None:
-            raise RuntimeError(
-                "Phonons are not initialized. Call init_dynamical_matrix() first."
-            )
+            raise RuntimeError("grid_phonons was not given to Interaction.")
         return self._grid_phonons
 
     def _check_grid_point(self, grid_point: int) -> None:

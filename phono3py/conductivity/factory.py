@@ -364,7 +364,7 @@ def conductivity_calculator(
     Parameters
     ----------
     interaction : Interaction
-        Interaction instance.  init_dynamical_matrix must have been called.
+        Interaction instance made with grid_phonons.
     temperatures : ndarray of double
         Temperatures in Kelvin, shape (num_temp,).
     sigmas : sequence of (float or None)

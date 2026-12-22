@@ -9,10 +9,18 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
+from phonopy.harmonic.dynamical_matrix import (
+    DynamicalMatrix,
+    NacParams,
+    get_dynamical_matrix,
+)
 from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.phonon.grid import BZGrid
+from phonopy.physical_units import get_physical_units
+from phonopy.structure.atoms import PhonopyAtoms
+from phonopy.structure.cells import Primitive
 
+from phono3py._lang import resolve_lang
 from phono3py.phonon.solver import run_phonon_solver_c, run_phonon_solver_rust
 
 
@@ -50,15 +58,32 @@ class GridPhonons:
 
     Parameters
     ----------
-    dynamical_matrix : DynamicalMatrix
-        Dynamical matrix of the primitive cell.
+    fc2 : ndarray
+        Second-order force constants.
+        shape=(atoms in supercell, atoms in supercell, 3, 3) or
+        (atoms in primitive, atoms in supercell, 3, 3), dtype='double'
+    supercell : PhonopyAtoms
+        Supercell of fc2.
+    primitive : Primitive
+        Primitive cell of the supercell of fc2.
     bz_grid : BZGrid
         BZ grid on which the phonons are solved.
-    frequency_factor_to_THz : float
-        Factor to convert frequencies to THz.
+    nac_params : dict, optional
+        Parameters of the non-analytical term correction. If None, it is not
+        applied.
+    frequency_factor_to_THz : float, optional
+        Factor to convert frequencies to THz. If None,
+        ``get_physical_units().DefaultToTHz``.
+    frequency_scale_factor : float, optional
+        Factor multiplied to all phonon frequencies. If None, not scaled.
+    decimals : int, optional
+        Number of decimals to which the dynamical matrices are rounded. If
+        None, not rounded.
     exclude_gamma_acoustic : bool, optional
-        When True, the frequencies of the three acoustic modes at Gamma are
-        set to zero. Default is False.
+        When True, the frequencies of the three modes at Gamma with the
+        smallest absolute values are set to zero after the phonons are solved.
+        The acoustic modes at Gamma are then zero on every platform, instead of
+        small nonzero values from rounding. Default is False.
     lang : str, optional
         Backend, 'C', 'Python' or 'Rust'. 'Python' uses the Rust solver.
         Default is 'Rust'.
@@ -67,25 +92,64 @@ class GridPhonons:
 
     def __init__(
         self,
-        dynamical_matrix: DynamicalMatrix,
+        fc2: NDArray[np.double],
+        supercell: PhonopyAtoms,
+        primitive: Primitive,
         bz_grid: BZGrid,
         *,
-        frequency_factor_to_THz: float,
+        nac_params: NacParams | None = None,
+        frequency_factor_to_THz: float | None = None,
+        frequency_scale_factor: float | None = None,
+        decimals: int | None = None,
         exclude_gamma_acoustic: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
     ):
         """Init method."""
-        self._dm = dynamical_matrix
+        if lang in ("C", "Rust"):
+            lang = resolve_lang(lang)
+        self._lang: Literal["C", "Python", "Rust"] = lang
+        self._dm = get_dynamical_matrix(
+            fc2,
+            supercell,
+            primitive,
+            nac_params=nac_params,
+            frequency_scale_factor=frequency_scale_factor,
+            decimals=decimals,
+            lang="Rust" if lang == "Rust" else "C",
+        )
         self._bz_grid = bz_grid
-        self._frequency_factor_to_THz = frequency_factor_to_THz
+        if frequency_factor_to_THz is None:
+            self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
+        else:
+            self._frequency_factor_to_THz = frequency_factor_to_THz
+        self._frequency_scale_factor = frequency_scale_factor
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
-        self._lang = lang
         self._phonons: Phonons | None = None
+
+    @property
+    def dynamical_matrix(self) -> DynamicalMatrix:
+        """Return the DynamicalMatrix instance."""
+        return self._dm
 
     @property
     def bz_grid(self) -> BZGrid:
         """Return BZ grid."""
         return self._bz_grid
+
+    @property
+    def frequency_factor_to_THz(self) -> float:
+        """Return the factor to convert frequencies to THz."""
+        return self._frequency_factor_to_THz
+
+    @property
+    def frequency_scale_factor(self) -> float | None:
+        """Return the factor multiplied to all phonon frequencies."""
+        return self._frequency_scale_factor
+
+    @property
+    def exclude_gamma_acoustic(self) -> bool:
+        """Return whether acoustic frequencies at Gamma are set to zero."""
+        return self._exclude_gamma_acoustic
 
     @property
     def solved(self) -> bool:

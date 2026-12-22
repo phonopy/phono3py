@@ -13,6 +13,7 @@ from phonopy.physical_units import get_physical_units
 from phono3py import Phono3py
 from phono3py._lang import have_c_ext
 from phono3py.phonon.grid_phonons import GridPhonons
+from phono3py.phonon.solver import run_phonon_solver_rust
 
 nacl_gamma_without_nac = [0, 0, 0, 4.59488262, 4.59488262, 4.59488262]
 nacl_gamma_with_nac = [0, 0, 0, 4.59488262, 4.59488262, 7.41183870]
@@ -25,12 +26,6 @@ def _get_grid_phonons(
     lang: Literal["C", "Rust"] = "Rust",
 ) -> GridPhonons:
     assert ph3.fc2 is not None
-    dm = get_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        nac_params=ph3.nac_params,
-    )
     bz_grid = BZGrid(
         mesh,
         lattice=ph3.primitive.cell,
@@ -38,11 +33,50 @@ def _get_grid_phonons(
         store_dense_gp_map=True,
     )
     return GridPhonons(
-        dm,
+        ph3.fc2,
+        ph3.phonon_supercell,
+        ph3.phonon_primitive,
         bz_grid,
-        frequency_factor_to_THz=get_physical_units().DefaultToTHz,
+        nac_params=ph3.nac_params,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
         lang=lang,
+    )
+
+
+def test_phonons_of_solver(nacl_pbe: Phono3py):
+    """The phonons are those given by the solver function."""
+    gph = _get_grid_phonons(nacl_pbe, [4, 4, 4])
+    assert nacl_pbe.fc2 is not None
+    dm = get_dynamical_matrix(
+        nacl_pbe.fc2,
+        nacl_pbe.phonon_supercell,
+        nacl_pbe.phonon_primitive,
+        nac_params=nacl_pbe.nac_params,
+    )
+    frequencies, eigenvectors = run_phonon_solver_rust(
+        dm,
+        gph.bz_grid.addresses,
+        gph.bz_grid.QDinv,
+        frequency_conversion_factor=get_physical_units().DefaultToTHz,
+    )
+    np.testing.assert_array_equal(gph.frequencies, frequencies)
+    np.testing.assert_array_equal(gph.eigenvectors, eigenvectors)
+
+
+def test_scale_factors(si_pbesol: Phono3py):
+    """Frequencies are multiplied by both factors."""
+    ref = _get_grid_phonons(si_pbesol, [4, 4, 4])
+    assert si_pbesol.fc2 is not None
+    gph = GridPhonons(
+        si_pbesol.fc2,
+        si_pbesol.phonon_supercell,
+        si_pbesol.phonon_primitive,
+        ref.bz_grid,
+        frequency_factor_to_THz=ref.frequency_factor_to_THz * 3,
+        frequency_scale_factor=2,
+    )
+    np.testing.assert_allclose(
+        gph.frequencies[1], ref.frequencies[1] * 6, rtol=1e-10, atol=0
     )
 
 
