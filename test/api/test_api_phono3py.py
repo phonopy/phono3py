@@ -624,7 +624,7 @@ def test_symmetrize_fc_symfc_symmetry_of_each_supercell(
         return fc
 
     monkeypatch.setattr(
-        "phono3py.api_phono3py.symmetrize_by_projector", _record_symmetry
+        "phono3py.phonon3.fc_production.symmetrize_by_projector", _record_symmetry
     )
     ph3.symmetrize_fc3(use_symfc_projector=True)
     ph3.symmetrize_fc2(use_symfc_projector=True)

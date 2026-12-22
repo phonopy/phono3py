@@ -14,7 +14,9 @@ class ForceConstants:
     """Force constants fc2 and fc3, and the data that describe them.
 
     This class only holds force constants already computed. It does not know
-    how they were computed. The attributes cannot be set. Use ``with_fc2`` or
+    how they were computed, nor the crystal structure. The array indices are
+    those of the atoms in the supercell and primitive cell used to compute them,
+    e.g., those of Phono3py. The attributes cannot be set. Use ``with_fc2`` or
     ``with_fc3`` to obtain an instance with other force constants.
 
     ``s`` and ``p`` below are the numbers of atoms in the supercell and the

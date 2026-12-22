@@ -23,18 +23,13 @@ from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, NacParams
 from phonopy.harmonic.force_constants import (
     set_permutation_symmetry,
     set_translational_invariance,
-    symmetrize_compact_force_constants,
-    symmetrize_force_constants,
 )
-from phonopy.interface.fc_calculator import get_fc_solver
 from phonopy.interface.mlp import PhonopyMLP
 from phonopy.interface.pypolymlp import (
     PypolymlpParams,
 )
 from phonopy.interface.symfc import (
     SymfcFCSolver,
-    parse_symfc_options,
-    symmetrize_by_projector,
 )
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_calculator_physical_units, get_physical_units
@@ -56,7 +51,6 @@ from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.lbte_init import get_thermal_conductivity_LBTE
 from phono3py.conductivity.rta_init import get_thermal_conductivity_RTA
 from phono3py.interface.fc_calculator import (
-    FC3Solver,
     extract_fc2_fc3_calculators_options,
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
@@ -69,10 +63,14 @@ from phono3py.phonon3.displacement_fc3 import (
 )
 from phono3py.phonon3.fc3 import (
     cutoff_fc3_by_zero,
-    set_permutation_symmetry_compact_fc3,
     set_permutation_symmetry_fc3,
-    set_translational_invariance_compact_fc3,
     set_translational_invariance_fc3,
+)
+from phono3py.phonon3.fc_production import (
+    produce_fc2,
+    produce_fc3,
+    symmetrize_fc2,
+    symmetrize_fc3,
 )
 from phono3py.phonon3.force_constants import ForceConstants
 from phono3py.phonon3.imag_self_energy import (
@@ -1783,42 +1781,22 @@ class Phono3py:
                 DeprecationWarning,
                 stacklevel=2,
             )
-        fc_solver_name = fc_calculator if fc_calculator is not None else "traditional"
         fc3_calc_opts = extract_fc2_fc3_calculators_options(fc_calculator_options, 3)
-        fc_solver = FC3Solver(
-            fc_solver_name,
+        fcs = produce_fc3(
+            self._dataset,  # type: ignore[arg-type]
             self._supercell,
-            symmetry=self._symmetry,
-            dataset=self._dataset,  # type: ignore[arg-type]
+            self._primitive,
+            self._symmetry,
             is_compact_fc=is_compact_fc,
-            primitive=self._primitive,
-            orders=[2, 3],
-            options=fc3_calc_opts,
+            fc_calculator=fc_calculator,
+            fc_calculator_options=fc3_calc_opts,
             log_level=self._log_level,
             lang=self._lang,
         )
-        fc2 = fc_solver.force_constants[2]
-        fc3 = fc_solver.force_constants[3]
-        fc2_cutoff = None
-        fc3_cutoff = None
-        fc3_nonzero_indices = None
-        if fc_calculator == "symfc":
-            symfc_solver = cast(SymfcFCSolver, fc_solver.fc_solver)
-            fc3_nonzero_elems = symfc_solver.get_nonzero_atomic_indices_fc3()
-            options = symfc_solver.options
-            if options is not None and "cutoff" in options:
-                fc3_cutoff = options["cutoff"].get(3, None)
-                fc2_cutoff = options["cutoff"].get(2, None)
-            if fc3_nonzero_elems is not None:
-                if is_compact_fc:
-                    fc3_nonzero_elems = fc3_nonzero_elems[self._primitive.p2s_map]
-                fc3_nonzero_indices = np.array(
-                    fc3_nonzero_elems, dtype="byte", order="C"
-                )
 
         self._warn_new_fc_not_used("fc3")
         self._fcs = self._fcs.with_fc3(
-            fc3, nonzero_indices=fc3_nonzero_indices, cutoff=fc3_cutoff
+            fcs.fc3, nonzero_indices=fcs.fc3_nonzero_indices, cutoff=fcs.fc3_cutoff
         )
         if fc_calculator == "traditional" or fc_calculator is None:
             # REMOVE-AT-V5
@@ -1830,7 +1808,7 @@ class Phono3py:
 
         if self._phonon_supercell_matrix is None:
             self._warn_new_fc_not_used("fc2")
-            self._fcs = self._fcs.with_fc2(fc2, cutoff=fc2_cutoff)
+            self._fcs = self._fcs.with_fc2(fcs.fc2, cutoff=fcs.fc2_cutoff)
             if fc_calculator == "traditional" or fc_calculator is None:
                 # REMOVE-AT-V5
                 if symmetrize_fc3r:
@@ -1869,58 +1847,18 @@ class Phono3py:
                                     Default level is 3.
 
         """
-        fc3 = self._fcs.fc3
-        if fc3 is None:
-            raise RuntimeError("fc3 is not set. Call produce_fc3 first.")
+        fcs = symmetrize_fc3(
+            self._fcs,
+            self._supercell,
+            self._primitive,
+            self._symmetry,
+            use_symfc_projector=use_symfc_projector,
+            options=options,
+            log_level=self._log_level,
+            lang=self._lang,
+        )
         self._warn_new_fc_not_used("fc3")
-
-        if use_symfc_projector:
-            if self._log_level:
-                print("Symmetrizing fc3 by symfc projector.", flush=True)
-            if options is None:
-                _options = None
-            else:
-                _options = parse_symfc_options(options, 3)
-            fc3 = symmetrize_by_projector(
-                self._supercell,
-                fc3,
-                3,
-                primitive=self._primitive,
-                options=_options,
-                log_level=self._log_level,
-                show_credit=True,
-                symmetry=self._symmetry,
-            )
-            self._fcs = self._fcs.with_fc3(
-                fc3,
-                nonzero_indices=self._fcs.fc3_nonzero_indices,
-                cutoff=self._fcs.fc3_cutoff,
-            )
-        else:
-            level = 3
-            if options is not None:
-                for option in options.split(","):
-                    if "level" in option.lower():
-                        try:
-                            level = int(option.split("=")[1].split()[0])
-                        except ValueError:
-                            pass
-                        break
-            if self._log_level:
-                print(
-                    f"Symmetrizing fc3 by traditional approach (N={level}).", flush=True
-                )
-            for _ in range(level):
-                if fc3.shape[0] == fc3.shape[1]:
-                    set_translational_invariance_fc3(fc3)
-                    set_permutation_symmetry_fc3(fc3, lang=self._lang)
-                else:
-                    set_translational_invariance_compact_fc3(
-                        fc3, self._primitive, lang=self._lang
-                    )
-                    set_permutation_symmetry_compact_fc3(
-                        fc3, self._primitive, lang=self._lang
-                    )
+        self._fcs = fcs
 
     def produce_fc2(
         self,
@@ -2008,27 +1946,19 @@ class Phono3py:
         if self._log_level:
             print("Computing phonon fc2.", flush=True)
 
-        fc_solver = get_fc_solver(
-            self._phonon_supercell,
+        fcs = produce_fc2(
             disp_dataset,  # type: ignore[arg-type]
-            primitive=self._phonon_primitive,
+            self._phonon_supercell,
+            self._phonon_primitive,
+            self._phonon_supercell_symmetry,
+            is_compact_fc=is_compact_fc,
             fc_calculator=fc_calculator,
             fc_calculator_options=fc_calculator_options,
-            orders=[2],
-            is_compact_fc=is_compact_fc,
-            symmetry=self._phonon_supercell_symmetry,
             log_level=self._log_level,
             lang=self._lang,
         )
-        fc2_cutoff = None
-        if fc_calculator == "symfc":
-            symfc_solver = cast(SymfcFCSolver, fc_solver.fc_solver)
-            options = symfc_solver.options
-            if options is not None and "cutoff" in options:
-                fc2_cutoff = options["cutoff"].get(2, None)
-
         self._warn_new_fc_not_used("fc2")
-        self._fcs = self._fcs.with_fc2(fc_solver.force_constants[2], cutoff=fc2_cutoff)
+        self._fcs = self._fcs.with_fc2(fcs.fc2, cutoff=fcs.fc2_cutoff)
 
         # REMOVE-AT-V5
         if symmetrize_fc2 and (fc_calculator is None or fc_calculator == "traditional"):
@@ -2062,58 +1992,18 @@ class Phono3py:
                                     Default level is 3.
 
         """
-        fc2 = self._fcs.fc2
-        if fc2 is None:
-            raise RuntimeError(
-                "fc2 is not set. Call produce_fc3 or produce_fc2 (phonon_fc2) first."
-            )
+        fcs = symmetrize_fc2(
+            self._fcs,
+            self._phonon_supercell,
+            self._phonon_primitive,
+            self._phonon_supercell_symmetry,
+            use_symfc_projector=use_symfc_projector,
+            options=options,
+            log_level=self._log_level,
+            lang=self._lang,
+        )
         self._warn_new_fc_not_used("fc2")
-
-        if self._phonon_supercell_matrix is None:
-            supercell = self._supercell
-            primitive = self._primitive
-        else:
-            supercell = self._phonon_supercell
-            primitive = self._phonon_primitive
-        assert fc2.shape[1] == len(supercell)
-
-        if use_symfc_projector:
-            if self._log_level:
-                print("Symmetrizing fc2 by symfc projector.", flush=True)
-            if options is None:
-                _options = None
-            else:
-                _options = parse_symfc_options(options, 2)
-            fc2 = symmetrize_by_projector(
-                supercell,
-                fc2,
-                2,
-                primitive=primitive,
-                options=_options,
-                log_level=self._log_level,
-                show_credit=True,
-                symmetry=self._phonon_supercell_symmetry,
-            )
-            self._fcs = self._fcs.with_fc2(fc2, cutoff=self._fcs.fc2_cutoff)
-        else:
-            level = 3
-            if options is not None:
-                for option in options.split(","):
-                    if "level" in option.lower():
-                        try:
-                            level = int(option.split("=")[1].split()[0])
-                        except ValueError:
-                            pass
-                        break
-            if self._log_level:
-                print(
-                    f"Symmetrizing fc2 by traditional approach (N={level}).", flush=True
-                )
-            for _ in range(level):
-                if fc2.shape[0] == fc2.shape[1]:
-                    symmetrize_force_constants(fc2, lang=self._lang)
-                else:
-                    symmetrize_compact_force_constants(fc2, primitive, lang=self._lang)
+        self._fcs = fcs
 
     def cutoff_fc3_by_zero(
         self,
