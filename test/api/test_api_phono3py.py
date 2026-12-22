@@ -745,7 +745,9 @@ def test_phonons(nacl_pbe: Phono3py, aln_cell: PhonopyAtoms):
         (lambda ph3: ph3.symmetrize_fc2(), {"fc2"}),
         (lambda ph3: ph3.symmetrize_fc3(), {"fc3"}),
         (lambda ph3: ph3.cutoff_fc3_by_zero(3.0), {"fc3"}),
+        # REMOVE-AT-V5
         (lambda ph3: ph3.set_permutation_symmetry(), {"fc2", "fc3"}),
+        # REMOVE-AT-V5
         (lambda ph3: ph3.set_translational_invariance(), {"fc2", "fc3"}),
     ],
     ids=[
@@ -843,3 +845,52 @@ def test_nac_params_after_init_phph_interaction(nacl_pbe: Phono3py):
     finally:
         nacl_pbe.mesh_numbers = [4, 4, 4]
         nacl_pbe.nac_params = nac_params
+
+
+# REMOVE-AT-V5
+@pytest.mark.parametrize(
+    "method_name", ["set_permutation_symmetry", "set_translational_invariance"]
+)
+@pytest.mark.parametrize("compact", [(), ("fc2",), ("fc3",), ("fc2", "fc3")])
+def test_deprecated_fc_symmetry_methods(
+    si_pbesol_111: Phono3py, method_name: str, compact: tuple[str, ...]
+):
+    """Compact force constants are rejected before fc2 and fc3 are changed."""
+    ph3 = Phono3py(
+        si_pbesol_111.unitcell,
+        supercell_matrix=si_pbesol_111.supercell_matrix,
+        primitive_matrix=si_pbesol_111.primitive_matrix,
+        log_level=0,
+    )
+    num_satom = len(ph3.supercell)
+    num_patom = len(ph3.primitive)
+    rng = np.random.default_rng(0)
+    n_fc2 = num_patom if "fc2" in compact else num_satom
+    n_fc3 = num_patom if "fc3" in compact else num_satom
+    fc2 = rng.standard_normal((n_fc2, num_satom, 3, 3))
+    fc3 = rng.standard_normal((n_fc3, num_satom, num_satom, 3, 3, 3))
+    ph3.fc2 = fc2.copy()
+    ph3.fc3 = fc3.copy()
+
+    with pytest.warns(DeprecationWarning, match=method_name):
+        if compact:
+            with pytest.raises(RuntimeError, match="compact"):
+                getattr(ph3, method_name)()
+        else:
+            getattr(ph3, method_name)()
+
+    if compact:
+        np.testing.assert_array_equal(ph3.fc2, fc2)
+        np.testing.assert_array_equal(ph3.fc3, fc3)
+    elif method_name == "set_permutation_symmetry":
+        assert ph3.fc2 is not None and ph3.fc3 is not None
+        np.testing.assert_allclose(ph3.fc2, ph3.fc2.transpose(1, 0, 3, 2), atol=1e-12)
+        np.testing.assert_allclose(
+            ph3.fc3, ph3.fc3.transpose(1, 0, 2, 4, 3, 5), atol=1e-12
+        )
+    else:
+        assert ph3.fc2 is not None and ph3.fc3 is not None
+        for axis in (0, 1):
+            np.testing.assert_allclose(ph3.fc2.sum(axis=axis), 0, atol=1e-12)
+        for axis in (0, 1, 2):
+            np.testing.assert_allclose(ph3.fc3.sum(axis=axis), 0, atol=1e-12)

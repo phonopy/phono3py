@@ -2129,8 +2129,15 @@ class Phono3py:
             symprec=self._symprec,
         )
 
+    # REMOVE-AT-V5
     def set_permutation_symmetry(self) -> None:
-        """Enforce permutation symmetry to fc2 and fc3."""
+        """Enforce permutation symmetry to fc2 and fc3.
+
+        Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+        constants are not supported.
+
+        """
+        self._warn_deprecated_and_check_full_fc("set_permutation_symmetry")
         if self._fc2 is not None:
             self._warn_new_fc_not_used("fc2")
             set_permutation_symmetry(self._fc2)
@@ -2138,19 +2145,41 @@ class Phono3py:
             self._warn_new_fc_not_used("fc3")
             set_permutation_symmetry_fc3(self._fc3, lang=self._lang)
 
+    # REMOVE-AT-V5
     def set_translational_invariance(self) -> None:
         """Enforce translation invariance.
 
         This subtracts drift divided by number of elements in each row and
         column.
 
+        Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+        constants are not supported.
+
         """
+        self._warn_deprecated_and_check_full_fc("set_translational_invariance")
         if self._fc2 is not None:
             self._warn_new_fc_not_used("fc2")
             set_translational_invariance(self._fc2)
         if self._fc3 is not None:
             self._warn_new_fc_not_used("fc3")
             set_translational_invariance_fc3(self._fc3)
+
+    # REMOVE-AT-V5
+    def _warn_deprecated_and_check_full_fc(self, method_name: str) -> None:
+        """Warn of the deprecated method, and raise if fc2 or fc3 is compact."""
+        warnings.warn(
+            f"Phono3py.{method_name}() is deprecated and will be removed in v5.0. "
+            "Use Phono3py.symmetrize_fc2() and Phono3py.symmetrize_fc3().",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        for fc in (self._fc2, self._fc3):
+            if fc is not None and fc.shape[0] != fc.shape[1]:
+                raise RuntimeError(
+                    f"Phono3py.{method_name}() does not support compact force "
+                    "constants. Use Phono3py.symmetrize_fc2() and "
+                    "Phono3py.symmetrize_fc3()."
+                )
 
     def run_imag_self_energy(
         self,
