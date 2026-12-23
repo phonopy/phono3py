@@ -389,9 +389,9 @@ class RTAScatteringSolver:
         self._collision.set_grid_point(grid_point)
 
         if self._log_level:
-            triplets_at_q = self._pp.get_triplets_at_q()[0]
-            assert triplets_at_q is not None
-            print("Number of triplets: %d" % len(triplets_at_q), flush=True)
+            assert self._pp.triplets_at_q is not None
+            num_triplets = len(self._pp.triplets_at_q.triplets)
+            print("Number of triplets: %d" % num_triplets, flush=True)
 
         if self._requires_full_gamma_path():
             self._run_sigmas(grid_point, gamma)
@@ -523,9 +523,9 @@ class RTAScatteringSolver:
             )
 
         if self._pp.openmp_per_triplets is None:
-            triplets_at_q, _, _, _ = self._pp.get_triplets_at_q()
+            assert self._pp.triplets_at_q is not None
             num_band = len(self._pp.primitive) * 3
-            openmp_per_triplets = len(triplets_at_q) > num_band
+            openmp_per_triplets = len(self._pp.triplets_at_q.triplets) > num_band
         else:
             openmp_per_triplets = self._pp.openmp_per_triplets
 
@@ -556,9 +556,9 @@ class RTAScatteringSolver:
         p2s = self._pp.primitive.p2s_map
         s2p = self._pp.primitive.s2p_map
         masses = self._pp.primitive.masses
-        triplets_at_q, weights_at_q, _, _ = self._pp.get_triplets_at_q()
-        assert triplets_at_q is not None
-        assert weights_at_q is not None
+        assert self._pp.triplets_at_q is not None
+        triplets_at_q = self._pp.triplets_at_q.triplets
+        weights_at_q = self._pp.triplets_at_q.weights
 
         assert self._pp.phonons is not None
         frequencies = self._pp.phonons.frequencies

@@ -20,7 +20,7 @@ from phono3py.file_IO import (
 )
 from phono3py.phonon.degeneracy import average_over_degenerate_sets
 from phono3py.phonon3.interaction import Interaction
-from phono3py.phonon3.triplets import get_triplets_integration_weights
+from phono3py.phonon3.triplets import TripletsAtQ, get_triplets_integration_weights
 
 
 def run_imag_self_energy_with_g_rust(
@@ -150,8 +150,7 @@ class ImagSelfEnergy:
         self._detailed_imag_self_energy: NDArray[np.double] | None = None
         self._pp_strength: NDArray[np.double] | None = None
         self._frequencies: NDArray[np.double] | None = None
-        self._triplets_at_q: NDArray[np.int64] | None = None
-        self._weights_at_q: NDArray[np.int64] | None = None
+        self._triplets_at_q: TripletsAtQ | None = None
         self._with_detail: bool = with_detail
         self._cutoff_frequency: float = interaction.cutoff_frequency
 
@@ -339,7 +338,7 @@ class ImagSelfEnergy:
         else:
             self._pp.set_grid_point(grid_point)
             self._pp_strength = None
-            self._triplets_at_q, self._weights_at_q = self._pp.get_triplets_at_q()[:2]
+            self._triplets_at_q = self._pp.triplets_at_q
             self._grid_point = grid_point
             assert self._pp.phonons is not None
             self._frequencies = self._pp.phonons.frequencies
@@ -424,7 +423,7 @@ class ImagSelfEnergy:
 
         """
         assert self._triplets_at_q is not None
-        num_triplets = len(self._triplets_at_q)
+        num_triplets = len(self._triplets_at_q.triplets)
         num_band = len(self._pp.primitive) * 3
         num_grid = np.prod(self._pp.mesh_numbers)
         bi = self._pp.band_indices
@@ -514,7 +513,6 @@ class ImagSelfEnergy:
         assert self._g is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         if self._g_zero is None:
             _g_zero = np.zeros(self._pp_strength.shape, dtype="byte", order="C")
@@ -524,8 +522,8 @@ class ImagSelfEnergy:
         phono3c.imag_self_energy_with_g(
             self._imag_self_energy,
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
             self._g,
@@ -546,7 +544,6 @@ class ImagSelfEnergy:
         assert self._ise_U is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         if self._g_zero is None:
             _g_zero = np.zeros(self._pp_strength.shape, dtype="byte", order="C")
@@ -558,8 +555,8 @@ class ImagSelfEnergy:
             self._ise_N,  # Normal
             self._ise_U,  # Umklapp
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._pp.bz_grid.addresses,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
@@ -581,7 +578,6 @@ class ImagSelfEnergy:
         assert self._frequency_points is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._g is not None
         num_band0 = self._pp_strength.shape[1]
@@ -591,8 +587,8 @@ class ImagSelfEnergy:
             phono3c.imag_self_energy_with_g(
                 ise_at_f,
                 self._pp_strength,
-                self._triplets_at_q,
-                self._weights_at_q,
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
                 self._frequencies,
                 self._temperature
                 * get_physical_units().KB
@@ -616,7 +612,6 @@ class ImagSelfEnergy:
         assert self._ise_U is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._g is not None
         num_band0 = self._pp_strength.shape[1]
@@ -638,8 +633,8 @@ class ImagSelfEnergy:
                     ise_at_f_N,
                     ise_at_f_U,
                     self._pp_strength,
-                    self._triplets_at_q,
-                    self._weights_at_q,
+                    self._triplets_at_q.triplets,
+                    self._triplets_at_q.weights,
                     self._pp.bz_grid.addresses,
                     self._frequencies,
                     self._temperature
@@ -662,7 +657,6 @@ class ImagSelfEnergy:
         assert self._g is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         if self._g_zero is None:
             _g_zero = np.zeros(self._pp_strength.shape, dtype="byte", order="C")
@@ -672,8 +666,8 @@ class ImagSelfEnergy:
         run_imag_self_energy_with_g_rust(
             self._imag_self_energy,
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
             self._g,
@@ -692,7 +686,6 @@ class ImagSelfEnergy:
         assert self._ise_U is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         if self._g_zero is None:
             _g_zero = np.zeros(self._pp_strength.shape, dtype="byte", order="C")
@@ -704,8 +697,8 @@ class ImagSelfEnergy:
             self._ise_N,  # Normal
             self._ise_U,  # Umklapp
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._pp.bz_grid.addresses,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
@@ -725,7 +718,6 @@ class ImagSelfEnergy:
         assert self._frequency_points is not None
         assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._g is not None
         num_band0 = self._pp_strength.shape[1]
@@ -739,8 +731,8 @@ class ImagSelfEnergy:
             run_imag_self_energy_with_g_rust(
                 ise_at_f,
                 self._pp_strength,
-                self._triplets_at_q,
-                self._weights_at_q,
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
                 self._frequencies,
                 self._temperature
                 * get_physical_units().KB
@@ -768,7 +760,6 @@ class ImagSelfEnergy:
         assert self._ise_N is not None
         assert self._ise_U is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         pp_shape = self._pp_strength.shape
         if self._g_zero is None:
@@ -782,8 +773,8 @@ class ImagSelfEnergy:
                 self._ise_N[i],
                 self._ise_U[i],
                 self._pp_strength,
-                self._triplets_at_q,
-                self._weights_at_q,
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
                 self._pp.bz_grid.addresses,
                 self._frequencies,
                 self._temperature
@@ -810,15 +801,19 @@ class ImagSelfEnergy:
         assert self._frequencies is not None
         assert self._triplets_at_q is not None
         assert self._temperature is not None
-        assert self._weights_at_q is not None
         assert self._pp_strength is not None
         assert self._g is not None
         assert self._imag_self_energy is not None
-        freqs = self._frequencies[self._triplets_at_q[:, [1, 2]]]
+        freqs = self._frequencies[self._triplets_at_q.triplets[:, [1, 2]]]
         freqs = np.where(freqs > self._cutoff_frequency, freqs, 1)
         n = np.asarray(bose_einstein_dist(freqs, self._temperature))
         for i, (tp, w, interaction) in enumerate(
-            zip(self._triplets_at_q, self._weights_at_q, self._pp_strength, strict=True)
+            zip(
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
+                self._pp_strength,
+                strict=True,
+            )
         ):
             for j, k in list(np.ndindex(interaction.shape[1:])):
                 f1 = self._frequencies[tp[1]][j]
@@ -837,12 +832,12 @@ class ImagSelfEnergy:
         self._imag_self_energy *= self._unit_conversion
 
     def _ise_thm_with_band_indices_0K(self) -> None:
-        assert self._weights_at_q is not None
+        assert self._triplets_at_q is not None
         assert self._pp_strength is not None
         assert self._g is not None
         assert self._imag_self_energy is not None
         for i, (w, interaction) in enumerate(
-            zip(self._weights_at_q, self._pp_strength, strict=True)
+            zip(self._triplets_at_q.weights, self._pp_strength, strict=True)
         ):
             for j, k in list(np.ndindex(interaction.shape[1:])):
                 g1 = self._g[0, i, :, j, k]
@@ -859,14 +854,18 @@ class ImagSelfEnergy:
 
     def _ise_thm_with_frequency_points(self) -> None:
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._pp_strength is not None
         assert self._frequencies is not None
         assert self._temperature is not None
         assert self._g is not None
         assert self._imag_self_energy is not None
         for i, (tp, w, interaction) in enumerate(
-            zip(self._triplets_at_q, self._weights_at_q, self._pp_strength, strict=True)
+            zip(
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
+                self._pp_strength,
+                strict=True,
+            )
         ):
             for j, k in list(np.ndindex(interaction.shape[1:])):
                 f1 = self._frequencies[tp[1]][j]
@@ -886,12 +885,12 @@ class ImagSelfEnergy:
         self._imag_self_energy *= self._unit_conversion
 
     def _ise_thm_with_frequency_points_0K(self) -> None:
-        assert self._weights_at_q is not None
+        assert self._triplets_at_q is not None
         assert self._pp_strength is not None
         assert self._g is not None
         assert self._imag_self_energy is not None
         for i, (w, interaction) in enumerate(
-            zip(self._weights_at_q, self._pp_strength, strict=True)
+            zip(self._triplets_at_q.weights, self._pp_strength, strict=True)
         ):
             for j, k in list(np.ndindex(interaction.shape[1:])):
                 g1 = self._g[0, i, :, j, k]
@@ -1070,8 +1069,8 @@ def get_imag_self_energy(
 
         if log_level:
             bz_grid = interaction.bz_grid
-            weights = pp.get_triplets_at_q()[1]
-            assert weights is not None
+            assert pp.triplets_at_q is not None
+            weights = pp.triplets_at_q.weights
             if len(grid_points) > 1:
                 print(
                     "---------------- Imaginary part of self energy -o- (%d/%d) "
@@ -1144,8 +1143,9 @@ def _get_imag_self_energy_at_gp(
     bz_grid = interaction.bz_grid
 
     if write_gamma_detail or return_gamma_detail:
-        triplets, weights, _, _ = interaction.get_triplets_at_q()
-        assert weights is not None
+        assert interaction.triplets_at_q is not None
+        triplets = interaction.triplets_at_q.triplets
+        weights = interaction.triplets_at_q.weights
         num_band = frequencies.shape[1]
         if frequency_points is None:
             detailed_gamma_at_gp = np.zeros(

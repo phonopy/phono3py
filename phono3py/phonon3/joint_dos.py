@@ -21,6 +21,7 @@ from phonopy.structure.symmetry import Symmetry
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.triplets import (
+    TripletsAtQ,
     get_nosym_triplets_at_q,
     get_triplets_at_q,
     get_triplets_integration_weights,
@@ -159,8 +160,7 @@ class JointDos:
         self._g_zero: NDArray[np.byte] | None = None
         self._ones_pp_strength: NDArray[np.double] | None = None
         self._temperature: float | None = None
-        self._triplets_at_q: NDArray[np.int64] | None = None
-        self._weights_at_q: NDArray[np.int64] | None = None
+        self._triplets_at_q: TripletsAtQ | None = None
 
         self._grid_phonons = GridPhonons(
             fc2,
@@ -293,11 +293,30 @@ class JointDos:
         else:
             self._temperature = float(temperature)
 
+    @property
+    def triplets_at_q(self) -> TripletsAtQ | None:
+        """Return triplets of the grid point. None until set_grid_point() is called."""
+        return self._triplets_at_q
+
+    # REMOVE-AT-V5
     def get_triplets_at_q(
         self,
     ) -> tuple[NDArray[np.int64] | None, NDArray[np.int64] | None]:
-        """Return triplets information."""
-        return self._triplets_at_q, self._weights_at_q
+        """Return the arrays of ``triplets_at_q``.
+
+        This method is deprecated and will be removed in v5.0. Use the
+        ``triplets_at_q`` attribute.
+
+        """
+        warnings.warn(
+            "JointDos.get_triplets_at_q() is deprecated and will be removed in "
+            "v5.0. Use the triplets_at_q attribute.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        if self._triplets_at_q is None:
+            return None, None
+        return self._triplets_at_q.triplets, self._triplets_at_q.weights
 
     def get_joint_dos_at_gamma(
         self, nac_q_direction: Sequence[float] | NDArray[np.double]
@@ -326,7 +345,6 @@ class JointDos:
         )
         joint_dos._grid_point = None
         joint_dos._triplets_at_q = None
-        joint_dos._weights_at_q = None
         joint_dos._joint_dos = None
         return joint_dos
 
@@ -431,7 +449,7 @@ class JointDos:
         """
         assert self._frequency_points is not None
         assert self._g is not None
-        assert self._weights_at_q is not None
+        assert self._triplets_at_q is not None
         jdos = np.zeros(  # type: ignore[call-overload]
             (len(self._frequency_points), 2), dtype="double", order="C"
         )
@@ -439,18 +457,17 @@ class JointDos:
             for i, _ in enumerate(self._frequency_points):
                 g = self._g
                 jdos[i, 1] = np.sum(
-                    np.tensordot(g[0, :, i], self._weights_at_q, axes=(0, 0))
+                    np.tensordot(g[0, :, i], self._triplets_at_q.weights, axes=(0, 0))
                 )
                 gx = g[2] - g[0]
                 jdos[i, 0] = np.sum(
-                    np.tensordot(gx[:, i], self._weights_at_q, axes=(0, 0))
+                    np.tensordot(gx[:, i], self._triplets_at_q.weights, axes=(0, 0))
                 )
         else:
             if lang in ("C", "Rust"):
-                assert self._triplets_at_q is not None
                 num_band = len(self._primitive) * 3
                 self._ones_pp_strength = np.ones(  # type: ignore[call-overload]
-                    (len(self._triplets_at_q), 1, num_band, num_band),
+                    (len(self._triplets_at_q.triplets), 1, num_band, num_band),
                     dtype="double",
                     order="C",
                 )
@@ -474,6 +491,7 @@ class JointDos:
     ) -> None:
         assert self._temperature is not None
         assert self._frequency_points is not None
+        assert self._triplets_at_q is not None
         temperature_thz = (
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv
         )
@@ -489,8 +507,8 @@ class JointDos:
                 run_imag_self_energy_with_g_rust(
                     jdos_elem,
                     self._ones_pp_strength,
-                    self._triplets_at_q,
-                    self._weights_at_q,
+                    self._triplets_at_q.triplets,
+                    self._triplets_at_q.weights,
                     frequencies,
                     temperature_thz,
                     g,
@@ -506,8 +524,8 @@ class JointDos:
                 phono3c.imag_self_energy_with_g(
                     jdos_elem,
                     self._ones_pp_strength,
-                    self._triplets_at_q,
-                    self._weights_at_q,
+                    self._triplets_at_q.triplets,
+                    self._triplets_at_q.weights,
                     frequencies,
                     temperature_thz,
                     g,
@@ -522,7 +540,7 @@ class JointDos:
         assert self._triplets_at_q is not None
         t = self._temperature
         assert self.phonons is not None
-        freqs = self.phonons.frequencies[self._triplets_at_q[:, 1:]]
+        freqs = self.phonons.frequencies[self._triplets_at_q.triplets[:, 1:]]
         self._occupations = np.where(
             freqs > self._cutoff_frequency, bose_einstein_dist(freqs, t), -1
         )
@@ -530,12 +548,14 @@ class JointDos:
     def _run_py_with_g_at_temperature(self, jdos: NDArray[np.double], i: int) -> None:
         assert self._g is not None
         assert self._occupations is not None
-        assert self._weights_at_q is not None
+        assert self._triplets_at_q is not None
         g = self._g
         n = self._occupations
         for k, ll in list(np.ndindex(g.shape[3:])):
             weights = np.where(
-                np.logical_or(n[:, 0, k] < 0, n[:, 1, ll] < 0), 0, self._weights_at_q
+                np.logical_or(n[:, 0, k] < 0, n[:, 1, ll] < 0),
+                0,
+                self._triplets_at_q.weights,
             )
             jdos[i, 1] += np.dot(
                 (n[:, 0, k] + n[:, 1, ll] + 1) * g[0, :, i, k, ll], weights
@@ -559,10 +579,13 @@ class JointDos:
                 print("Triplets at q without considering symmetry")
                 sys.stdout.flush()
 
-            (self._triplets_at_q, self._weights_at_q, _, _) = get_nosym_triplets_at_q(
-                self._grid_point, self._bz_grid
-            )
+            found = get_nosym_triplets_at_q(self._grid_point, self._bz_grid)
         else:
-            (self._triplets_at_q, self._weights_at_q, _, _) = get_triplets_at_q(
-                self._grid_point, self._bz_grid
-            )
+            found = get_triplets_at_q(self._grid_point, self._bz_grid)
+        triplets, weights, triplets_map, q_map = found
+        self._triplets_at_q = TripletsAtQ(
+            triplets=triplets,
+            weights=weights,
+            triplets_map=triplets_map,
+            q_map=q_map,
+        )

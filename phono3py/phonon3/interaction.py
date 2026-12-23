@@ -25,42 +25,11 @@ from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon.solver import run_phonon_solver_with_eigvec_rotation
 from phono3py.phonon3.real_to_reciprocal import RealToReciprocal
 from phono3py.phonon3.reciprocal_to_normal import ReciprocalToNormal
-from phono3py.phonon3.triplets import get_nosym_triplets_at_q, get_triplets_at_q
-
-
-@dataclass(frozen=True)
-class TripletsAtQ:
-    """Triplets (q0, q1, q2) of one grid point q0.
-
-    The q-points are given by grid point indices, either in BZ-grid or in
-    GR-grid. See the details of the two grid systems at ``BZGrid`` of phonopy.
-
-    Attributes
-    ----------
-    triplets : ndarray
-        Symmetrically independent triplets in BZ-grid. The number is that of
-        the unique elements of triplets_map.
-        shape=(num_triplets, 3), dtype='int64'
-    weights : ndarray
-        Numbers of equivalent triplets. The sum is prod(D_diag).
-        shape=(num_triplets,), dtype='int64'
-    triplets_map : ndarray or None
-        Map from all triplets to the independent triplets. Each triplet is
-        represented by q1 in GR-grid. Triplets are equivalent by the stabilizer
-        of q0 and by the exchange of q1 and q2. None when it is not stored.
-        shape=(prod(D_diag),), dtype='int64'
-    q_map : ndarray or None
-        Map from all q-points to the irreducible q-points in GR-grid by the
-        stabilizer of q0. It differs from ir_grid_map of phonopy's
-        get_ir_grid_points, for which all symmetry operations are used. None
-        when it is not stored. shape=(prod(D_diag),), dtype='int64'
-
-    """
-
-    triplets: NDArray[np.int64]
-    weights: NDArray[np.int64]
-    triplets_map: NDArray[np.int64] | None = None
-    q_map: NDArray[np.int64] | None = None
+from phono3py.phonon3.triplets import (
+    TripletsAtQ,
+    get_nosym_triplets_at_q,
+    get_triplets_at_q,
+)
 
 
 @dataclass(frozen=True)
@@ -177,6 +146,8 @@ class Interaction:
         g_zero of ``InteractionStrength``.
     averaged_interaction : ndarray
         Averaged ph-ph interaction P_qj of each band at the grid point.
+    triplets_at_q : TripletsAtQ or None
+        Triplets of the grid point.
     phonons : Phonons or None
         Phonons on all grid points.
     bz_grid : BZGrid
@@ -516,6 +487,12 @@ class Interaction:
         )
         return self._grid_phonons is not None and self._grid_phonons.solved
 
+    @property
+    def triplets_at_q(self) -> TripletsAtQ | None:
+        """Return triplets of the grid point. None until set_grid_point() is called."""
+        return self._triplets_at_q
+
+    # REMOVE-AT-V5
     def get_triplets_at_q(
         self,
     ) -> tuple[
@@ -524,14 +501,18 @@ class Interaction:
         NDArray[np.int64] | None,
         NDArray[np.int64] | None,
     ]:
-        """Return grid point triplets information.
+        """Return the arrays of ``triplets_at_q``.
 
-        triplets_at_q is in BZ-grid.
-        triplets_map_at_q is in GR-grid.
-        ir_map_at_q is in GR-grid.
-        See details at ``get_triplets_at_q``.
+        This method is deprecated and will be removed in v5.0. Use the
+        ``triplets_at_q`` attribute.
 
         """
+        warnings.warn(
+            "Interaction.get_triplets_at_q() is deprecated and will be removed in "
+            "v5.0. Use the triplets_at_q attribute.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._triplets_at_q is None:
             return None, None, None, None
         return (
@@ -802,7 +783,11 @@ class Interaction:
         interaction._pp_strength = None
         return interaction
 
-    def set_grid_point(self, grid_point: int, store_triplets_map: bool = False) -> None:
+    def set_grid_point(
+        self,
+        grid_point: int,
+        store_triplets_map: bool | None = None,  # REMOVE-AT-V5
+    ) -> None:
         """Set grid point and prepare grid point triplets.
 
         The phonons on all grid points are solved first if needed. The
@@ -814,9 +799,19 @@ class Interaction:
             Grid point index in the BZ grid. It has to be Gamma in the instance
             made by get_interaction_at_gamma().
         store_triplets_map : bool, optional
-            Store triplets_map and q_map of ``TripletsAtQ``. Default is False.
+            Deprecated. It has no effect and will be removed in v5.0. The maps
+            are always stored.
 
         """
+        # REMOVE-AT-V5
+        if store_triplets_map is not None:
+            warnings.warn(
+                "store_triplets_map parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self._check_grid_point(grid_point)
         self.run_phonon_solver()
         if not self._is_mesh_symmetry:
@@ -832,10 +827,10 @@ class Interaction:
             found = get_triplets_at_q(grid_point, self._bz_grid)
         triplets, weights, triplets_map, q_map = found
         self._triplets_at_q = TripletsAtQ(
-            triplets,
-            weights,
-            triplets_map=triplets_map if store_triplets_map else None,
-            q_map=q_map if store_triplets_map else None,
+            triplets=triplets,
+            weights=weights,
+            triplets_map=triplets_map,
+            q_map=q_map,
         )
         self._pp_strength = None
 

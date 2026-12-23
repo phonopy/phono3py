@@ -22,7 +22,7 @@ def _make_pp(interaction_strength, zero_value_positions, triplets, weights, bz_g
         interaction_strength=interaction_strength,
         zero_value_positions=zero_value_positions,
         bz_grid=bz_grid,
-        get_triplets_at_q=lambda: (triplets, weights, None, None),
+        triplets_at_q=SimpleNamespace(triplets=triplets, weights=weights),
     )
 
 

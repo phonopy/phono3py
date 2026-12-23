@@ -91,7 +91,7 @@ def test_real_to_reciprocal_rust_vs_python_si(si_pbesol_no_r0avg: Phono3py):
     """Rust fc3_reciprocal matches a C-semantics Python reference."""
     itr = _make_itr(si_pbesol_no_r0avg, mesh=(4, 4, 4))
     itr.set_grid_point(1)
-    triplets, _, _, _ = itr.get_triplets_at_q()
+    triplets = itr.triplets_at_q.triplets
     triplet = itr.bz_grid.addresses[triplets[1]]  # pick a non-trivial triplet
 
     mesh = np.asarray(itr.mesh_numbers, dtype="int64")

@@ -662,7 +662,7 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     total = results[0].imag_self_energy
     assert abs(total).max() > 1e-3
     np.testing.assert_allclose(results[1].imag_self_energy, total, rtol=1e-10)
-    weights = interaction.get_triplets_at_q()[1]
+    weights = interaction.triplets_at_q.weights
     detailed_sum = np.einsum(
         "t,ftbij->fb", weights, results[1].detailed_imag_self_energy
     )

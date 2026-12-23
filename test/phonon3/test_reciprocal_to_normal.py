@@ -41,7 +41,7 @@ def _run_r2n(
     cutoff_frequency: float,
 ) -> tuple[ReciprocalToNormal, np.ndarray]:
     """Return (r2n instance, first grid_triplet) after calling r2n.run()."""
-    triplets_at_q, *_ = itr.get_triplets_at_q()
+    triplets_at_q = itr.triplets_at_q.triplets
     assert triplets_at_q is not None
 
     frequencies = itr.phonons.frequencies

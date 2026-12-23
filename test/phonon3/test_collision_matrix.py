@@ -104,6 +104,6 @@ def test_get_gp2tp_map_shapes(si_pbesol: Phono3py):
     assert gp2tp.dtype == np.int64
     assert tp2s.dtype == np.int64
     # All entries must point to valid triplet indices
-    num_triplets = len(cm._triplets_at_q)
+    num_triplets = len(cm._triplets_at_q.triplets)
     assert (gp2tp >= 0).all()
     assert (gp2tp < num_triplets).all()
