@@ -21,6 +21,7 @@ from phonopy.structure.symmetry import Symmetry
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.triplets import (
+    IntegrationWeights,
     TripletsAtQ,
     get_nosym_triplets_at_q,
     get_triplets_at_q,
@@ -156,8 +157,7 @@ class JointDos:
         self._joint_dos: NDArray[np.double] | None = None
         self._frequency_points: NDArray[np.double] | None = None
         self._occupations: NDArray[np.double] | None = None
-        self._g: NDArray[np.double] | None = None
-        self._g_zero: NDArray[np.byte] | None = None
+        self._integration_weights: IntegrationWeights | None = None
         self._ones_pp_strength: NDArray[np.double] | None = None
         self._temperature: float | None = None
         self._triplets_at_q: TripletsAtQ | None = None
@@ -425,7 +425,7 @@ class JointDos:
     ) -> None:
         """Compute triplets integration weights."""
         assert self._frequency_points is not None
-        self._g, self._g_zero = get_triplets_integration_weights(
+        g, g_zero = get_triplets_integration_weights(
             self,
             self._frequency_points,
             self._sigma,
@@ -433,6 +433,7 @@ class JointDos:
             is_collision_matrix=(self._temperature is None),
             lang=lang,
         )
+        self._integration_weights = IntegrationWeights(g=g, g_zero=g_zero)
 
     def run_jdos(self, lang: Literal["C", "Python", "Rust"] = "Rust") -> None:
         """Run JDOS calculation with having integration weights.
@@ -448,14 +449,14 @@ class JointDos:
 
         """
         assert self._frequency_points is not None
-        assert self._g is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         jdos = np.zeros(  # type: ignore[call-overload]
             (len(self._frequency_points), 2), dtype="double", order="C"
         )
         if self._temperature is None:
             for i, _ in enumerate(self._frequency_points):
-                g = self._g
+                g = self._integration_weights.g
                 jdos[i, 1] = np.sum(
                     np.tensordot(g[0, :, i], self._triplets_at_q.weights, axes=(0, 0))
                 )
@@ -472,7 +473,7 @@ class JointDos:
                     order="C",
                 )
                 for k in range(2):
-                    g = self._g.copy()
+                    g = self._integration_weights.g.copy()
                     g[k] = 0
                     self._run_kernel_with_g_at_temperature(jdos, g, k, lang)
             else:
@@ -491,6 +492,7 @@ class JointDos:
     ) -> None:
         assert self._temperature is not None
         assert self._frequency_points is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         temperature_thz = (
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv
@@ -512,7 +514,7 @@ class JointDos:
                     frequencies,
                     temperature_thz,
                     g,
-                    self._g_zero,
+                    self._integration_weights.g_zero,
                     self._cutoff_frequency,
                     i,
                 )
@@ -529,7 +531,7 @@ class JointDos:
                     frequencies,
                     temperature_thz,
                     g,
-                    self._g_zero,
+                    self._integration_weights.g_zero,
                     self._cutoff_frequency,
                     i,
                 )
@@ -546,10 +548,10 @@ class JointDos:
         )
 
     def _run_py_with_g_at_temperature(self, jdos: NDArray[np.double], i: int) -> None:
-        assert self._g is not None
+        assert self._integration_weights is not None
         assert self._occupations is not None
         assert self._triplets_at_q is not None
-        g = self._g
+        g = self._integration_weights.g
         n = self._occupations
         for k, ll in list(np.ndindex(g.shape[3:])):
             weights = np.where(

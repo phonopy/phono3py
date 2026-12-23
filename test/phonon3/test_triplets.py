@@ -1922,12 +1922,9 @@ def test_get_triplets_integration_weights_sigma(
 
     assert g.shape == (2, n_triplets, len(frequency_points), num_band, num_band)
     assert np.all(g[0] >= 0)
-    # g_zero is populated only in C path
-    if lang == "C":
-        assert g_zero is not None
-        assert g_zero.shape == (n_triplets, len(frequency_points), num_band, num_band)
-    else:
-        assert g_zero is None
+    assert g_zero.shape == g.shape[1:]
+    if lang == "Python":
+        assert not g_zero.any()
 
 
 def test_get_triplets_integration_weights_sigma_c_equals_python(si_pbesol: Phono3py):
@@ -1966,12 +1963,9 @@ def test_get_triplets_integration_weights_tetrahedron(
 
     assert g.shape == (2, n_triplets, len(frequency_points), num_band, num_band)
     assert np.all(g[0] >= 0)
-    # g_zero is populated only in C path
-    if lang == "C":
-        assert g_zero is not None
-        assert g_zero.shape == (n_triplets, len(frequency_points), num_band, num_band)
-    else:
-        assert g_zero is None
+    assert g_zero.shape == g.shape[1:]
+    if lang == "Python":
+        assert not g_zero.any()
 
 
 def test_get_triplets_integration_weights_tetrahedron_c_equals_python(

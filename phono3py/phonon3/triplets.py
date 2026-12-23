@@ -66,6 +66,32 @@ class TripletsAtQ:
     q_map: NDArray[np.int64]
 
 
+@dataclass(frozen=True)
+class IntegrationWeights:
+    """Integration weights of the triplets of one grid point.
+
+    Attributes
+    ----------
+    g : ndarray
+        Weights at the frequency points for bands of q1 and q2. g[0], g[1],
+        and g[2] correspond to different delta functions, which are given in
+        ``get_triplets_integration_weights``. g[0] and g[1] are used for the
+        imaginary part of self-energy. g[2] exists only when it is needed, for
+        the collision matrix and for the joint density of states without
+        temperature.
+        shape=(2 or 3, num_triplets, num_freq_points, num_band, num_band),
+        dtype='double', order='C'
+    g_zero : ndarray
+        1 for elements of which all the weights are zero, and 0 otherwise.
+        shape=(num_triplets, num_freq_points, num_band, num_band),
+        dtype='byte', order='C'
+
+    """
+
+    g: NDArray[np.double]
+    g_zero: NDArray[np.byte]
+
+
 def get_triplets_at_q(
     grid_point: int,
     bz_grid: BZGrid,
@@ -187,7 +213,7 @@ def get_triplets_integration_weights(
     is_collision_matrix: bool = False,
     average_degenerate_weights: bool = False,
     lang: Literal["C", "Python", "Rust"] = "Rust",
-) -> tuple[NDArray[np.double], NDArray[np.byte] | None]:
+) -> tuple[NDArray[np.double], NDArray[np.byte]]:
     """Calculate triplets integration weights.
 
     A triplet is a set of three q-points (q, q', q''). For band j at q' and
@@ -242,10 +268,10 @@ def get_triplets_integration_weights(
     g : ndarray
         Triplets integration weights.
         shape=(2 or 3, triplets, freq_points, bands, bands), dtype='double'.
-    g_zero : ndarray or None
+    g_zero : ndarray
         An element is 1 when all the weights of that element are zero, and 0
         otherwise. The interaction strengths of the elements with 1 are not
-        computed. With lang="Python" None is returned.
+        computed. With lang="Python" all elements are 0.
         shape=(triplets, freq_points, bands, bands), dtype='byte'
 
     """
@@ -258,7 +284,6 @@ def get_triplets_integration_weights(
     frequencies = interaction.phonons.frequencies
     assert frequencies is not None
     num_band = frequencies.shape[1]
-    g_zero = None
 
     if is_collision_matrix:
         g = np.empty(  # type: ignore[call-overload]
@@ -273,10 +298,10 @@ def get_triplets_integration_weights(
             order="C",
         )
     g[:] = 0
+    g_zero = np.zeros(g.shape[1:], dtype="byte", order="C")
 
     if sigma:
         if lang in ("C", "Rust"):
-            g_zero = np.zeros(g.shape[1:], dtype="byte", order="C")
             cutoff: float
             if sigma_cutoff is None:
                 cutoff = -1.0
@@ -311,7 +336,6 @@ def get_triplets_integration_weights(
                         g[2, i, :, j, k] = g0 + g1 + g2
     else:
         if lang in ("C", "Rust"):
-            g_zero = np.zeros(g.shape[1:], dtype="byte", order="C")
             if lang == "Rust":
                 _set_triplets_integration_weights_rust(
                     g,
@@ -343,7 +367,7 @@ def get_triplets_integration_weights(
 
 def _average_weights_over_degenerate_sets(
     g: NDArray[np.double],
-    g_zero: NDArray[np.byte] | None,
+    g_zero: NDArray[np.byte],
     triplets: NDArray[np.int64],
     degenerate_ids: NDArray[np.int64],
 ) -> None:
@@ -366,7 +390,7 @@ def _average_weights_over_degenerate_sets(
     g : ndarray
         Triplets integration weights.
         shape=(2 or 3, triplets, freq_points, bands, bands), dtype='double'.
-    g_zero : ndarray or None
+    g_zero : ndarray
         Location of strictly zero elements.
         shape=(triplets, freq_points, bands, bands), dtype='byte'
     triplets : ndarray
@@ -383,10 +407,9 @@ def _average_weights_over_degenerate_sets(
         g[:, i] = average_over_degenerate_sets(
             average_over_degenerate_sets(g[:, i], ids1, 2), ids2, 3
         )
-        if g_zero is not None:
-            g_zero[i] = minimum_over_degenerate_sets(
-                minimum_over_degenerate_sets(g_zero[i], ids1, 1), ids2, 2
-            )
+        g_zero[i] = minimum_over_degenerate_sets(
+            minimum_over_degenerate_sets(g_zero[i], ids1, 1), ids2, 2
+        )
 
 
 def _get_triplets_reciprocal_mesh_at_q(

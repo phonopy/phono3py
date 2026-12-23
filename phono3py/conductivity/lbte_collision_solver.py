@@ -169,12 +169,9 @@ class LBTECollisionSolver:
             filename=self._pp_filename,  # type: ignore[arg-type]
             verbose=(self._log_level > 0),
         )
-        _, g_zero_runtime = self._collision.get_integration_weights()
-        if (
-            g_zero_from_file is not None
-            and g_zero_runtime is not None
-            and (g_zero_from_file != g_zero_runtime).any()
-        ):
+        assert self._collision.integration_weights is not None
+        g_zero_runtime = self._collision.integration_weights.g_zero
+        if g_zero_from_file is not None and (g_zero_from_file != g_zero_runtime).any():
             self._collision.set_interaction_strength(
                 pp_strength, g_zero=g_zero_from_file
             )

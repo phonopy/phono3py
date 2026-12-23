@@ -468,7 +468,8 @@ class RTAScatteringSolver:
             filename=self._pp_filename,
             verbose=(self._log_level > 0),
         )
-        _, g_zero = self._collision.get_integration_weights()
+        assert self._collision.integration_weights is not None
+        g_zero = self._collision.integration_weights.g_zero
         if _g_zero is not None and (_g_zero != g_zero).any():
             raise ValueError("Inconsistency found in g_zero.")
         self._collision.set_interaction_strength(pp)

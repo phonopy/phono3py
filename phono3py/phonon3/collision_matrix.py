@@ -118,12 +118,13 @@ class CollisionMatrix(ImagSelfEnergy):
         import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
 
         assert self._temperature is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         phono3c.collision_matrix(
             self._collision_matrix,
             self._pp_strength,
             self._frequencies,
-            self._g,
+            self._integration_weights.g,
             self._triplets_at_q.triplets,
             self._triplets_at_q.triplets_map,
             self._triplets_at_q.q_map,
@@ -138,12 +139,13 @@ class CollisionMatrix(ImagSelfEnergy):
         import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
 
         assert self._temperature is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         phono3c.reducible_collision_matrix(
             self._collision_matrix,
             self._pp_strength,
             self._frequencies,
-            self._g,
+            self._integration_weights.g,
             self._triplets_at_q.triplets,
             self._triplets_at_q.triplets_map,
             self._triplets_at_q.q_map,
@@ -156,12 +158,13 @@ class CollisionMatrix(ImagSelfEnergy):
         import phonors  # type: ignore[import-untyped]
 
         assert self._temperature is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         phonors.collision_matrix(
             self._collision_matrix,
             self._pp_strength,
             self._frequencies,
-            self._g,
+            self._integration_weights.g,
             self._triplets_at_q.triplets,
             self._triplets_at_q.triplets_map,
             self._triplets_at_q.q_map,
@@ -176,12 +179,13 @@ class CollisionMatrix(ImagSelfEnergy):
         import phonors  # type: ignore[import-untyped]
 
         assert self._temperature is not None
+        assert self._integration_weights is not None
         assert self._triplets_at_q is not None
         phonors.reducible_collision_matrix(
             self._collision_matrix,
             self._pp_strength,
             self._frequencies,
-            self._g,
+            self._integration_weights.g,
             self._triplets_at_q.triplets,
             self._triplets_at_q.triplets_map,
             self._triplets_at_q.q_map,
@@ -199,10 +203,11 @@ class CollisionMatrix(ImagSelfEnergy):
 
         """
         assert self._pp_strength is not None
-        assert self._g is not None
+        assert self._integration_weights is not None
         assert self._num_ir_grid_points is not None
         assert self._rotations_cartesian is not None
         assert self._collision_matrix is not None
+        g = self._integration_weights.g
         num_band0 = self._pp_strength.shape[1]
         num_band = self._pp_strength.shape[2]
         gp2tp, tp2s, swapped = self._get_gp2tp_map()
@@ -216,13 +221,11 @@ class CollisionMatrix(ImagSelfEnergy):
                         collision = (
                             self._pp_strength[ti, j, :, k]
                             * inv_sinh
-                            * self._g[2, ti, j, :, k]
+                            * g[2, ti, j, :, k]
                         ).sum()
                     else:
                         collision = (
-                            self._pp_strength[ti, j, k]
-                            * inv_sinh
-                            * self._g[2, ti, j, k]
+                            self._pp_strength[ti, j, k] * inv_sinh * g[2, ti, j, k]
                         ).sum()
                     collision *= self._unit_conversion
                     self._collision_matrix[j, :, i, k, :] += collision * r
@@ -237,9 +240,10 @@ class CollisionMatrix(ImagSelfEnergy):
 
         """
         assert self._pp_strength is not None
-        assert self._g is not None
+        assert self._integration_weights is not None
         assert self._collision_matrix is not None
         num_mesh_points = np.prod(self._pp.mesh_numbers)
+        g = self._integration_weights.g
         num_band0 = self._pp_strength.shape[1]
         num_band = self._pp_strength.shape[2]
         gp2tp, tp2s, swapped = self._get_gp2tp_map()
@@ -249,13 +253,11 @@ class CollisionMatrix(ImagSelfEnergy):
             for j, k in np.ndindex((num_band0, num_band)):
                 if swapped[gp1]:
                     collision = (
-                        self._pp_strength[ti, j, :, k]
-                        * inv_sinh
-                        * self._g[2, ti, j, :, k]
+                        self._pp_strength[ti, j, :, k] * inv_sinh * g[2, ti, j, :, k]
                     ).sum()
                 else:
                     collision = (
-                        self._pp_strength[ti, j, k] * inv_sinh * self._g[2, ti, j, k]
+                        self._pp_strength[ti, j, k] * inv_sinh * g[2, ti, j, k]
                     ).sum()
                 collision *= self._unit_conversion
                 self._collision_matrix[j, gp1, k] += collision
