@@ -71,7 +71,12 @@ def test_kappa_LBTE_witout_lapacke(si_pbesol: Phono3py, pinv_solver: int):
 
 
 def test_kappa_LBTE_full_colmat(si_pbesol: Phono3py):
-    """Test for full collision matrix."""
+    """Test for full collision matrix.
+
+    The tolerance is large because kappa depends on the choice of the
+    eigenvectors of degenerate modes, which differs between computers.
+
+    """
     ref_kappa = [62.415, 62.415, 62.415, 0, 0, 0]
     si_pbesol.mesh_numbers = [5, 5, 5]
     si_pbesol.init_phph_interaction()
@@ -83,7 +88,7 @@ def test_kappa_LBTE_full_colmat(si_pbesol: Phono3py):
         is_reducible_collision_matrix=True,
     )
     kappa = si_pbesol.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa, kappa, atol=0.5)
+    np.testing.assert_allclose(ref_kappa, kappa, atol=1.0)
 
 
 def test_kappa_LBTE_full_colmat_RTA_with_cutoff_frequency(si_pbesol: Phono3py):

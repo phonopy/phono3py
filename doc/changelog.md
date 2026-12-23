@@ -2,7 +2,7 @@
 
 # Change Log
 
-## Dec-23-2026: Version 4.15.0
+## Dec-24-2026: Version 4.15.0
 
 - Phono3py requires phonopy 4.15.0 or later and phonors 0.9.1 or later.
 - New option {ref}`--symmetry-adapted <symmetry_adapted_option>`
