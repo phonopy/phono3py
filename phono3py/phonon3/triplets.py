@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
 import numpy as np
@@ -28,6 +29,41 @@ from phono3py.phonon.func import gaussian
 if TYPE_CHECKING:
     from phono3py.phonon3.interaction import Interaction
     from phono3py.phonon3.joint_dos import JointDos
+
+
+@dataclass(frozen=True)
+class TripletsAtQ:
+    """Triplets (q0, q1, q2) of one grid point q0.
+
+    The q-points are given by grid point indices, either in BZ-grid or in
+    GR-grid. See the details of the two grid systems at ``BZGrid`` of phonopy.
+
+    Attributes
+    ----------
+    triplets : ndarray
+        Symmetrically independent triplets in BZ-grid. The number is that of
+        the unique elements of triplets_map.
+        shape=(num_triplets, 3), dtype='int64', order='C'
+    weights : ndarray
+        Numbers of equivalent triplets. The sum is prod(D_diag).
+        shape=(num_triplets,), dtype='int64', order='C'
+    triplets_map : ndarray
+        Map from all triplets to the independent triplets. Each triplet is
+        represented by q1 in GR-grid. Triplets are equivalent by the stabilizer
+        of q0 and by the exchange of q1 and q2.
+        shape=(prod(D_diag),), dtype='int64', order='C'
+    q_map : ndarray
+        Map from all q-points to the irreducible q-points in GR-grid by the
+        stabilizer of q0. It differs from ir_grid_map of phonopy's
+        get_ir_grid_points, for which all symmetry operations are used.
+        shape=(prod(D_diag),), dtype='int64', order='C'
+
+    """
+
+    triplets: NDArray[np.int64]
+    weights: NDArray[np.int64]
+    triplets_map: NDArray[np.int64]
+    q_map: NDArray[np.int64]
 
 
 def get_triplets_at_q(
@@ -172,7 +208,7 @@ def get_triplets_integration_weights(
     Parameters
     ----------
     interaction : Interaction or JointDos
-        The triplets are taken from interaction.get_triplets_at_q(). The
+        The triplets are taken from interaction.triplets_at_q. The
         phonon frequencies are taken from interaction.phonons. The
         phonons at the grid points of the triplets have to be solved before
         this function is called.
@@ -216,8 +252,8 @@ def get_triplets_integration_weights(
     if lang in ("C", "Rust"):
         lang = resolve_lang(lang)
 
-    triplets = interaction.get_triplets_at_q()[0]
-    assert triplets is not None
+    assert interaction.triplets_at_q is not None
+    triplets = interaction.triplets_at_q.triplets
     assert interaction.phonons is not None
     frequencies = interaction.phonons.frequencies
     assert frequencies is not None
@@ -520,7 +556,8 @@ def _set_triplets_integration_weights_c(
 
     if pp.symmetrize_tetrahedra:
         raise RuntimeError("symmetrize_tetrahedra is not supported with lang='C'.")
-    triplets_at_q = pp.get_triplets_at_q()[0]
+    assert pp.triplets_at_q is not None
+    triplets_at_q = pp.triplets_at_q.triplets
     assert pp.phonons is not None
     frequencies = pp.phonons.frequencies
     phono3c.triplets_integration_weights(
@@ -547,7 +584,8 @@ def _set_triplets_integration_weights_rust(
 ) -> None:
     import phonors
 
-    triplets_at_q = pp.get_triplets_at_q()[0]
+    assert pp.triplets_at_q is not None
+    triplets_at_q = pp.triplets_at_q.triplets
     assert pp.phonons is not None
     frequencies = pp.phonons.frequencies
     phonors.triplets_integration_weights(
@@ -580,8 +618,8 @@ def _set_triplets_integration_weights_py(
         pp.bz_grid, pp.symmetrize_tetrahedra
     )
     thm = TetrahedronMethod(None, relative_grid_address=relative_grid_address)
-    triplets_at_q = pp.get_triplets_at_q()[0]
-    assert triplets_at_q is not None
+    assert pp.triplets_at_q is not None
+    triplets_at_q = pp.triplets_at_q.triplets
     tetrahedra_vertices = _get_tetrahedra_vertices(
         relative_grid_address, triplets_at_q, pp.bz_grid
     )

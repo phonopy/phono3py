@@ -1909,7 +1909,7 @@ def test_get_triplets_integration_weights_sigma(
     frequencies = itr.phonons.frequencies
     assert frequencies is not None
     num_band = frequencies.shape[1]
-    triplets = itr.get_triplets_at_q()[0]
+    triplets = itr.triplets_at_q.triplets
     assert triplets is not None
     n_triplets = len(triplets)
 
@@ -1954,7 +1954,7 @@ def test_get_triplets_integration_weights_tetrahedron(
     frequencies = itr.phonons.frequencies
     assert frequencies is not None
     num_band = frequencies.shape[1]
-    triplets = itr.get_triplets_at_q()[0]
+    triplets = itr.triplets_at_q.triplets
     assert triplets is not None
     n_triplets = len(triplets)
 
@@ -2017,7 +2017,7 @@ def test_get_triplets_integration_weights_little_group(
     assert frequencies is not None
     g, _ = get_triplets_integration_weights(itr, frequencies[grid_point], sigma=None)
 
-    triplets = itr.get_triplets_at_q()[0]
+    triplets = itr.triplets_at_q.triplets
     assert triplets is not None
     index = {int(gp): i for i, gp in enumerate(bz_grid.bzg2grg[triplets[:, 1]])}
     q0 = bz_grid.addresses[grid_point]
@@ -2083,7 +2083,7 @@ def test_get_triplets_integration_weights_average_degenerate(si_pbesol: Phono3py
     """
     itr = _setup_interaction(si_pbesol, [4, 4, 4], 1)
     frequencies = itr.phonons.frequencies
-    triplets = itr.get_triplets_at_q()[0]
+    triplets = itr.triplets_at_q.triplets
     assert frequencies is not None
     assert triplets is not None
     frequency_points = frequencies[1]

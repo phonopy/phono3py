@@ -169,9 +169,8 @@ def test_interaction_at_gamma_triplets(nacl_pbe: Phono3py, is_mesh_symmetry: boo
         if nac_q_direction is not None:
             itr = itr.get_interaction_at_gamma(nac_q_direction)
         itr.set_grid_point(0)
-        triplets, weights = itr.get_triplets_at_q()[:2]
-        assert weights.sum() == 125
-        num_triplets.append(len(triplets))
+        assert itr.triplets_at_q.weights.sum() == 125
+        num_triplets.append(len(itr.triplets_at_q.triplets))
     if is_mesh_symmetry:
         assert num_triplets[0] < num_triplets[1] < 125
     else:
@@ -185,12 +184,12 @@ def test_interaction_at_gamma_does_not_change_original(nacl_pbe: Phono3py):
     itr.run()
     freqs_ref = itr.phonons.frequencies.copy()
     eigvecs_ref = itr.phonons.eigenvectors.copy()
-    triplets_ref = itr.get_triplets_at_q()[0].copy()
+    triplets_ref = itr.triplets_at_q.triplets.copy()
     strength_ref = itr.interaction_strength.copy()
 
     itr_gamma = itr.get_interaction_at_gamma([1, 0, 0])
     assert itr_gamma.interaction_strength is None
-    assert itr_gamma.get_triplets_at_q()[0] is None
+    assert itr_gamma.triplets_at_q is None
     assert itr_gamma.fc3 is itr.fc3
     itr_gamma.set_grid_point(0)
     itr_gamma.run()
@@ -200,7 +199,7 @@ def test_interaction_at_gamma_does_not_change_original(nacl_pbe: Phono3py):
 
     np.testing.assert_array_equal(itr.phonons.frequencies, freqs_ref)
     np.testing.assert_array_equal(itr.phonons.eigenvectors, eigvecs_ref)
-    np.testing.assert_array_equal(itr.get_triplets_at_q()[0], triplets_ref)
+    np.testing.assert_array_equal(itr.triplets_at_q.triplets, triplets_ref)
     np.testing.assert_array_equal(itr.interaction_strength, strength_ref)
 
 
@@ -279,13 +278,26 @@ def test_solve_by_rotation_deprecated(nacl_pbe: Phono3py):
 def test_set_grid_point_discards_previous_results(si_pbesol: Phono3py):
     """Nothing calculated at the previous grid point is left."""
     itr = _get_irt(si_pbesol, [4, 4, 4])
-    itr.set_grid_point(1, store_triplets_map=True)
+    itr.set_grid_point(1)
     itr.run()
     itr.set_grid_point(2)
     assert itr.interaction_strength is None
-    assert itr.get_triplets_at_q()[2:] == (None, None)
     with pytest.raises(RuntimeError, match="Run Interaction.run"):
         _ = itr.averaged_interaction
+
+
+# REMOVE-AT-V5
+def test_get_triplets_at_q_deprecated(si_pbesol: Phono3py):
+    """get_triplets_at_q and store_triplets_map are deprecated."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")
+    with pytest.warns(DeprecationWarning, match="store_triplets_map"):
+        itr.set_grid_point(1, store_triplets_map=False)
+    with pytest.warns(DeprecationWarning, match="Use the triplets_at_q attribute"):
+        triplets, weights, triplets_map, q_map = itr.get_triplets_at_q()
+    assert triplets is itr.triplets_at_q.triplets
+    assert weights is itr.triplets_at_q.weights
+    assert triplets_map is itr.triplets_at_q.triplets_map
+    assert q_map is itr.triplets_at_q.q_map
 
 
 def test_symmetrize_fc3q_ignores_g_zero(si_pbesol: Phono3py):

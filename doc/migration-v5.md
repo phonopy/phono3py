@@ -229,6 +229,29 @@ v5.0.
 - `nac_params`: Use `Phono3py.nac_params`.
 - `exclude_gamma_acoustic`: There is no replacement.
 
+## Deprecated API: `get_triplets_at_q` of `Interaction` and `JointDos`
+
+`Interaction.get_triplets_at_q()` and `JointDos.get_triplets_at_q()` are deprecated
+and will be removed in v5.0. Use the `triplets_at_q` attribute, whose arrays are
+obtained by their names.
+
+```python
+# v4.x
+interaction.set_grid_point(grid_point, store_triplets_map=True)
+triplets, weights, triplets_map, ir_map = interaction.get_triplets_at_q()
+
+# v5.0
+interaction.set_grid_point(grid_point)
+interaction.triplets_at_q.triplets
+interaction.triplets_at_q.weights
+interaction.triplets_at_q.triplets_map
+interaction.triplets_at_q.q_map
+```
+
+The `store_triplets_map` parameter of `Interaction.set_grid_point()` is also
+deprecated. It has no effect, and the maps are always stored. The function
+`phono3py.phonon3.triplets.get_triplets_at_q` is not changed.
+
 ## Deprecated parameter: `openmp_per_triplets`
 
 The `openmp_per_triplets` parameter of `Phono3py.init_phph_interaction()` and

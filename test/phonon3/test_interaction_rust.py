@@ -56,7 +56,7 @@ def _run_c_and_capture(itr: Interaction) -> np.ndarray:
 
 def _run_rust(itr: Interaction) -> np.ndarray:
     num_band = len(itr.primitive) * 3
-    triplets_at_q, *_ = itr.get_triplets_at_q()
+    triplets_at_q = itr.triplets_at_q.triplets
     assert triplets_at_q is not None
     num_triplets = len(triplets_at_q)
     num_band0 = len(itr.band_indices)

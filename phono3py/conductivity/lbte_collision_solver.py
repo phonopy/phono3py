@@ -104,9 +104,9 @@ class LBTECollisionSolver:
         self._collision.set_grid_point(grid_point)
 
         if self._log_level:
-            triplets = self._pp.get_triplets_at_q()[0]
-            assert triplets is not None
-            print("Number of triplets: %d" % len(triplets))
+            assert self._pp.triplets_at_q is not None
+            num_triplets = len(self._pp.triplets_at_q.triplets)
+            print("Number of triplets: %d" % num_triplets)
 
         num_sigma = len(self._sigmas)
         num_temp = len(self._temperatures)

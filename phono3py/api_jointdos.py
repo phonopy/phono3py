@@ -350,7 +350,8 @@ class Phono3pyJointDos:
             jdos.set_grid_point(gp)
 
             if self._log_level:
-                weights = jdos.get_triplets_at_q()[1]
+                assert jdos.triplets_at_q is not None
+                weights = jdos.triplets_at_q.weights
                 print(
                     "======================= "
                     "Grid point %d (%d/%d) "
@@ -359,7 +360,6 @@ class Phono3pyJointDos:
                 adrs = jdos.bz_grid.addresses[gp]
                 q = np.dot(adrs, self._bz_grid.QDinv.T)
                 print("q-point: (%5.2f %5.2f %5.2f)" % tuple(q))
-                assert weights is not None
                 print("Number of triplets: %d" % len(weights))
                 print("Frequency")
                 assert jdos.phonons is not None

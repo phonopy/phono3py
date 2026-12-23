@@ -23,6 +23,7 @@ from phono3py.phonon3.imag_self_energy import (
     get_frequency_points,
 )
 from phono3py.phonon3.interaction import Interaction
+from phono3py.phonon3.triplets import TripletsAtQ
 
 
 class RealSelfEnergy:
@@ -86,8 +87,7 @@ class RealSelfEnergy:
         self._pp_strength: NDArray[np.double] | None = None
         self._frequencies: NDArray[np.double] | None = None
         self._eigenvectors: NDArray[np.cdouble] | None = None
-        self._triplets_at_q: NDArray[np.int64] | None = None
-        self._weights_at_q: NDArray[np.int64] | None = None
+        self._triplets_at_q: TripletsAtQ | None = None
         self._band_indices: NDArray[np.int64] | None = None
         self._cutoff_frequency: float = interaction.cutoff_frequency
         self._frequency_points: NDArray[np.double] | None = None
@@ -109,7 +109,6 @@ class RealSelfEnergy:
         assert self._pp_strength is not None
         assert self._frequencies is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._band_indices is not None
         assert self._temperature is not None
 
@@ -132,7 +131,7 @@ class RealSelfEnergy:
         assert self._pp.phonons is not None
         self._frequencies = self._pp.phonons.frequencies
         self._eigenvectors = self._pp.phonons.eigenvectors
-        self._triplets_at_q, self._weights_at_q, _, _ = self._pp.get_triplets_at_q()
+        self._triplets_at_q = self._pp.triplets_at_q
         self._band_indices = self._pp.band_indices
 
     @property
@@ -164,9 +163,9 @@ class RealSelfEnergy:
         else:
             self._pp.set_grid_point(grid_point)
             self._pp_strength = None
-            (self._triplets_at_q, self._weights_at_q) = self._pp.get_triplets_at_q()[:2]
+            self._triplets_at_q = self._pp.triplets_at_q
             assert self._triplets_at_q is not None
-            self._grid_point = self._triplets_at_q[0, 0]
+            self._grid_point = self._triplets_at_q.triplets[0, 0]
 
     @property
     def epsilon(self) -> float:
@@ -227,15 +226,14 @@ class RealSelfEnergy:
         assert self._real_self_energies is not None
         assert self._pp_strength is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._temperature is not None
         phono3c.real_self_energy_at_bands(
             self._real_self_energies,
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._frequencies,
             self._band_indices,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
@@ -250,15 +248,14 @@ class RealSelfEnergy:
         assert self._real_self_energies is not None
         assert self._pp_strength is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._temperature is not None
         phonors.real_self_energy_at_bands(
             self._real_self_energies,
             self._pp_strength,
-            self._triplets_at_q,
-            self._weights_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
             self._frequencies,
             self._band_indices,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
@@ -269,14 +266,16 @@ class RealSelfEnergy:
 
     def _run_py_with_band_indices(self) -> None:
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._pp_strength is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._real_self_energies is not None
         assert self._temperature is not None
         for triplet, w, interaction in zip(
-            self._triplets_at_q, self._weights_at_q, self._pp_strength, strict=True
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
+            self._pp_strength,
+            strict=True,
         ):
             freqs = self._frequencies[triplet]
             for j, bi in enumerate(self._band_indices):
@@ -299,7 +298,6 @@ class RealSelfEnergy:
         assert self._real_self_energies is not None
         assert self._pp_strength is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._temperature is not None
@@ -309,8 +307,8 @@ class RealSelfEnergy:
                 shifts,
                 fpoint,
                 self._pp_strength,
-                self._triplets_at_q,
-                self._weights_at_q,
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
                 self._frequencies,
                 self._band_indices,
                 self._temperature
@@ -329,7 +327,6 @@ class RealSelfEnergy:
         assert self._real_self_energies is not None
         assert self._pp_strength is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._temperature is not None
@@ -339,8 +336,8 @@ class RealSelfEnergy:
                 shifts,
                 float(fpoint),
                 self._pp_strength,
-                self._triplets_at_q,
-                self._weights_at_q,
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
                 self._frequencies,
                 self._band_indices,
                 self._temperature
@@ -356,14 +353,16 @@ class RealSelfEnergy:
         assert self._frequency_points is not None
         assert self._real_self_energies is not None
         assert self._triplets_at_q is not None
-        assert self._weights_at_q is not None
         assert self._pp_strength is not None
         assert self._frequencies is not None
         assert self._band_indices is not None
         assert self._temperature is not None
         for k, fpoint in enumerate(self._frequency_points):
             for triplet, w, interaction in zip(
-                self._triplets_at_q, self._weights_at_q, self._pp_strength, strict=True
+                self._triplets_at_q.triplets,
+                self._triplets_at_q.weights,
+                self._pp_strength,
+                strict=True,
             ):
                 freqs = self._frequencies[triplet]
                 for j, _ in enumerate(self._band_indices):
@@ -700,8 +699,8 @@ def get_real_self_energy(
             fst.frequency_points = _frequency_points
         fst.grid_point = gp
         if log_level:
-            weights = pp.get_triplets_at_q()[1]
-            assert weights is not None
+            assert pp.triplets_at_q is not None
+            weights = pp.triplets_at_q.weights
             if len(grid_points) > 1:
                 print(
                     "------------------- Real part of self energy -o- (%d/%d) "
