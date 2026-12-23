@@ -276,6 +276,37 @@ def test_solve_by_rotation_deprecated(nacl_pbe: Phono3py):
         )
 
 
+def test_set_grid_point_discards_previous_results(si_pbesol: Phono3py):
+    """Nothing calculated at the previous grid point is left."""
+    itr = _get_irt(si_pbesol, [4, 4, 4])
+    itr.set_grid_point(1, store_triplets_map=True)
+    itr.run()
+    itr.set_grid_point(2)
+    assert itr.interaction_strength is None
+    assert itr.get_triplets_at_q()[2:] == (None, None)
+    with pytest.raises(RuntimeError, match="Run Interaction.run"):
+        _ = itr.averaged_interaction
+
+
+def test_symmetrize_fc3q_ignores_g_zero(si_pbesol: Phono3py):
+    """All elements are calculated, and zero_value_positions is None."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="Rust")
+    itr.set_grid_point(1)
+    itr.run()
+    strength_ref = itr.interaction_strength.copy()
+    itr.run(g_zero=np.ones(strength_ref.shape, dtype="byte", order="C"))
+    np.testing.assert_array_equal(itr.interaction_strength, strength_ref)
+    assert itr.zero_value_positions is None
+
+
+# REMOVE-AT-V5
+def test_symmetrize_fc3q_not_supported_with_c(si_pbesol: Phono3py):
+    """The C backend gives wrong values, and it is not allowed."""
+    pytest.importorskip("phono3py._phono3py")
+    with pytest.raises(RuntimeError, match="symmetrize_fc3q is not supported"):
+        _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="C")
+
+
 # REMOVE-AT-V5
 def test_delete_interaction_strength_deprecated(si_pbesol: Phono3py):
     """The deprecated method warns and deletes the interaction strength."""
@@ -348,6 +379,7 @@ def _get_irt(
     lang: Literal["C", "Python", "Rust"] = "C",
     exclude_gamma_acoustic: bool = False,
     is_mesh_symmetry: bool = True,
+    symmetrize_fc3q: bool = False,
 ):
     ph3.mesh_numbers = mesh
     assert ph3.grid is not None
@@ -359,6 +391,7 @@ def _get_irt(
         make_r0_average=make_r0_average,
         cutoff_frequency=1e-4,
         is_mesh_symmetry=is_mesh_symmetry,
+        symmetrize_fc3q=symmetrize_fc3q,
         lang=lang,
         grid_phonons=GridPhonons(
             ph3.fc2,

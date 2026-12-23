@@ -1881,6 +1881,25 @@ def test_get_nosym_triplets_at_q(aln_cell: PhonopyAtoms):
     assert sym_weights.sum() == n_grid
 
 
+@pytest.mark.parametrize("use_grg", [False, True])
+@pytest.mark.parametrize("get_triplets", [get_triplets_at_q, get_nosym_triplets_at_q])
+def test_triplets_satisfy_momentum_conservation(
+    si_pbesol_111: Phono3py, get_triplets, use_grg: bool
+):
+    """q0 + q1 + q2 is a reciprocal lattice vector at all BZ-grid points."""
+    bz_grid = BZGrid(
+        15,
+        lattice=si_pbesol_111.primitive.cell,
+        symmetry_dataset=si_pbesol_111.primitive_symmetry.dataset,
+        use_grg=use_grg,
+    )
+    for grid_point in range(len(bz_grid.addresses)):
+        triplets = get_triplets(grid_point, bz_grid)[0]
+        gr_q0 = bz_grid.bzg2grg[triplets[:, 0]]
+        assert (gr_q0 == bz_grid.bzg2grg[grid_point]).all()
+        assert (bz_grid.addresses[triplets].sum(axis=1) % bz_grid.D_diag == 0).all()
+
+
 @pytest.mark.parametrize("lang", ["C", "Python"])
 def test_get_triplets_integration_weights_sigma(
     si_pbesol: Phono3py, lang: Literal["C", "Python"]
