@@ -2,6 +2,52 @@
 
 # Change Log
 
+## Dec-23-2026: Version 4.15.0
+
+- Phono3py requires phonopy 4.15.0 or later and phonors 0.9.1 or later.
+- New option {ref}`--symmetry-adapted <symmetry_adapted_option>`
+  (`SYMMETRY_ADAPTED = .TRUE.`, `is_symmetry_adapted` in Python). The
+  degenerate modes at each q-point are found from the symmetry of the q-point,
+  not from the differences of the frequencies. It is off by default in v4, and
+  it will be on by default in v5.0. {ref}`--v5 <v5_option>` turns it on.
+- With {ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`, and
+  therefore with `--v5`, the default cutoff frequency is 0. It was 0.01 THz in
+  the command and 0.0001 THz in Python. The results can change when a mode has
+  a frequency between 0 and the previous default.
+- Phonon frequencies with the Gonze-Lee NAC can change for some primitive cells
+  whose basis vectors are not orthogonal, by a bug fix in phonopy 4.15.0.
+- The `phono3py` and `phono3py-init` commands no longer accept abbreviated
+  options. Before, `--sym-fc` was taken for `--sym-fc3q` without an error.
+- The C extension is deprecated, and it will be removed in v5.0. This includes
+  `lang="C"`, `--legacy-backend` and `USE_LEGACY_BACKEND`.
+- The following options and tags are deprecated, and they will be removed in
+  v5.0: `--gruneisen` with `--band`, `--band-points`, `--qpoints` and
+  `--ion-clamped`, `--gv-delta-q`, `--uplo`, `--disp` (use `-d` or
+  `--displacement`), `COMPACT_FC` (use `FULL_FORCE_CONSTANTS`) and `MP` (use
+  `MESH`).
+- The `nac_q_direction` attribute and the `run_phonon_solver_at_gamma` method
+  of `Interaction` and `JointDos` are removed, and the functions in
+  `phono3py.phonon.solver` have new parameters and return values. Many other
+  methods and attributes are deprecated. The replacements are described in
+  {ref}`migration_v5`.
+- New property `Phono3py.phonons`, which solves the phonons on the grid if
+  needed and returns the frequencies, eigenvectors and degenerate bands.
+- Bug fix: Setting `Phono3py.masses` after `init_phph_interaction` gave wrong
+  ph-ph interaction strengths.
+- Bug fix: When `Phono3py.fc3` was replaced, the nonzero indices of the previous
+  fc3 were still used, and elements of the new fc3 could be ignored.
+- Bug fix: `Phono3py.set_translational_invariance` gave wrong values for compact
+  force constants. It now raises an error for them.
+- Bug fix: With `frequency_points_at_bands=True`, the detailed imaginary part of
+  the self-energy was wrong with several sigmas.
+- Bug fix: The detailed imaginary part of the self-energy at frequency points
+  (`--ise` with `--write-gamma-detail`) failed without the C extension.
+- Bug fix: `--rse` without `--sigma` failed when it wrote text files.
+- Bug fix: `Phono3pyIsotope.run` failed when only some of the bands were
+  selected.
+- Bug fix: `COMPACT_FC` in a configuration file and `--cutoff-frequency 0` were
+  ignored.
+
 ## Dec-6-2026: Version 4.14.0
 
 - Phono3py requires phonopy 4.14.0 or later.
