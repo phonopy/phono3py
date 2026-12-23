@@ -13,9 +13,9 @@ from phono3py._lang import have_c_ext
 from phono3py.phonon3.imag_self_energy import (
     ImagSelfEnergy,
     average_by_degeneracy,
-    compute_integration_weights,
 )
 from phono3py.phonon3.interaction import Interaction
+from phono3py.phonon3.triplets import IntegrationWeights, compute_integration_weights
 
 
 def test_imag_self_energy_at_bands(si_pbesol: Phono3py):
@@ -662,9 +662,7 @@ def test_ImagSelfEnergy_detailed_frequency_points(
         ise.temperature = temperature
         interaction.run()
         ise.interaction_strength = interaction.interaction_strength
-        ise.integration_weights = compute_integration_weights(
-            interaction, frequency_points, sigma
-        )
+        ise.integration_weights = _compute_weights(interaction, frequency_points, sigma)
         ise.run()
         results.append(ise)
     total = results[0].imag_self_energy
@@ -705,6 +703,20 @@ def test_imag_self_energy_at_bands_detailed_sigmas(
         np.testing.assert_allclose(averaged_sum, values.gammas[i, :, 0], rtol=1e-10)
 
 
+def _compute_weights(
+    itr: Interaction, frequency_points: np.ndarray, sigma: float | None
+) -> IntegrationWeights:
+    """Return integration weights at the grid point set in Interaction."""
+    return compute_integration_weights(
+        itr.triplets_at_q,
+        itr.phonons,
+        itr.bz_grid,
+        frequency_points,
+        sigma,
+        average_degenerate_weights=itr.average_degenerate_weights,
+    )
+
+
 # REMOVE-AT-V5
 def test_get_integration_weights_deprecated(si_pbesol: Phono3py):
     """get_integration_weights returns the arrays of integration_weights."""
@@ -714,7 +726,7 @@ def test_get_integration_weights_deprecated(si_pbesol: Phono3py):
     ise.set_grid_point(1)
     assert ise.integration_weights is None
     frequencies = si_pbesol.phph_interaction.phonons.frequencies[1]
-    ise.integration_weights = compute_integration_weights(
+    ise.integration_weights = _compute_weights(
         si_pbesol.phph_interaction, frequencies, None
     )
     with pytest.warns(DeprecationWarning, match="Use the integration_weights"):
@@ -735,7 +747,7 @@ def test_deprecated_methods_driving_interaction(
     ise = ImagSelfEnergy(itr)
     ise.set_grid_point(1)
     ise.temperature = 300
-    weights = compute_integration_weights(itr, itr.phonons.frequencies[1], sigma)
+    weights = _compute_weights(itr, itr.phonons.frequencies[1], sigma)
     itr.run(g_zero=weights.g_zero)
     ise.integration_weights = weights
     ise.interaction_strength = itr.interaction_strength
@@ -1387,7 +1399,7 @@ def test_imag_self_energy_average_degenerate_weights(
         ise = ImagSelfEnergy(itr)
         ise.set_grid_point(grid_point)
         ise.temperature = 300.0
-        weights = compute_integration_weights(itr, frequencies[grid_point], None)
+        weights = _compute_weights(itr, frequencies[grid_point], None)
         itr.run(g_zero=weights.g_zero)
         ise.integration_weights = weights
         ise.interaction_strength = itr.interaction_strength

@@ -262,10 +262,8 @@ The integration weights and the ph-ph interaction strengths are computed outside
 `delete_integration_weights()`.
 
 ```python
-from phono3py.phonon3.imag_self_energy import (
-    ImagSelfEnergy,
-    compute_integration_weights,
-)
+from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
+from phono3py.phonon3.triplets import compute_integration_weights
 
 # v4.x
 ise = ImagSelfEnergy(interaction)
@@ -279,9 +277,15 @@ ise.run()
 # v5.0
 ise = ImagSelfEnergy(interaction)
 ise.set_grid_point(grid_point)
-frequencies = interaction.phonons.frequencies[grid_point]
+frequencies_at = interaction.phonons.frequencies[grid_point][interaction.band_indices]
 weights = compute_integration_weights(
-    interaction, frequencies[interaction.band_indices], sigma
+    interaction.triplets_at_q,
+    interaction.phonons,
+    interaction.bz_grid,
+    frequencies_at,
+    sigma,
+    symmetrize_tetrahedra=interaction.symmetrize_tetrahedra,
+    average_degenerate_weights=interaction.average_degenerate_weights,
 )
 interaction.run(g_zero=weights.g_zero)
 ise.integration_weights = weights
@@ -296,6 +300,14 @@ interaction strengths when they are not given.
 
 `ImagSelfEnergy.get_integration_weights()` is also deprecated. Use
 `integration_weights.g` and `integration_weights.g_zero`.
+
+## Deprecated API: `get_triplets_integration_weights`
+
+`phono3py.phonon3.triplets.get_triplets_integration_weights()` is deprecated and
+will be removed in v5.0. Use `compute_integration_weights()` in the same module as
+above. It does not take `Interaction` or `JointDos`, but the triplets, the phonons,
+and the grid, and it returns `IntegrationWeights` with the attributes `g` and
+`g_zero`.
 
 ## Deprecated parameter: `openmp_per_triplets`
 
