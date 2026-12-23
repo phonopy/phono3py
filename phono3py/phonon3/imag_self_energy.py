@@ -1405,8 +1405,8 @@ def _get_imag_self_energy_at_sigma(
             ise.run()
             gamma[j, k, i] = ise.imag_self_energy
             if write_gamma_detail or return_gamma_detail:
-                assert detailed_gamma_at_gp is not None
-                detailed_gamma_at_gp[k] = ise.detailed_imag_self_energy
+                assert detailed_gamma_at_gp_at_j is not None
+                detailed_gamma_at_gp_at_j[k] = ise.detailed_imag_self_energy
     else:
         run_ise_at_frequency_points_batch(
             i,
