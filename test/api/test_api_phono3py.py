@@ -1001,7 +1001,8 @@ def test_nac_params_after_init_phph_interaction(nacl_pbe: Phono3py):
             if isinstance(value, (bool, int, float, str))
         }
 
-    nacl_pbe.init_phph_interaction(**kwargs)
+    with pytest.warns(DeprecationWarning, match="openmp_per_triplets"):
+        nacl_pbe.init_phph_interaction(**kwargs)
     itr = nacl_pbe.phph_interaction
     freqs = itr.phonons.frequencies.copy()
     try:

@@ -473,13 +473,21 @@ def test_frequency_scale_factor(si_pbesol: Phono3py):
     np.testing.assert_allclose(itr.fc3, si_pbesol.fc3 * 1.1**2, rtol=1e-12, atol=0)
 
 
-def test_nac_params(nacl_pbe: Phono3py):
-    """nac_params is that of the dynamical matrix, and None without NAC."""
-    itr = _get_irt(nacl_pbe, [4, 4, 4], nac_params=nacl_pbe.nac_params, lang="Rust")
-    assert itr.nac_params is not None
-    assert nacl_pbe.nac_params is not None
-    np.testing.assert_allclose(itr.nac_params["born"], nacl_pbe.nac_params["born"])
-    assert _get_irt(nacl_pbe, [4, 4, 4], lang="Rust").nac_params is None
+# REMOVE-AT-V5
+def test_deprecated_attributes(nacl_pbe: Phono3py):
+    """nac_params and exclude_gamma_acoustic warn and still return the values."""
+    itr = _get_irt(
+        nacl_pbe,
+        [4, 4, 4],
+        nac_params=nacl_pbe.nac_params,
+        exclude_gamma_acoustic=True,
+        lang="Rust",
+    )
+    with pytest.warns(DeprecationWarning, match="nac_params is deprecated"):
+        born = itr.nac_params["born"]
+    np.testing.assert_allclose(born, nacl_pbe.nac_params["born"])
+    with pytest.warns(DeprecationWarning, match="exclude_gamma_acoustic is dep"):
+        assert itr.exclude_gamma_acoustic
 
 
 # REMOVE-AT-V5

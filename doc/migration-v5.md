@@ -219,11 +219,21 @@ together with `phonons` raises a `ValueError`.
 `Phono3pyIsotope.set_sigma()` is deprecated and will be removed in v5.0. It has no
 effect. Pass `sigmas` to `Phono3pyIsotope`.
 
-## Deprecated API: `Interaction.phonon_all_done`
+## Deprecated API: attributes of `Interaction`
 
-`Interaction.phonon_all_done` is deprecated and will be removed in v5.0. It is not
-necessary to check whether the phonons have been solved: the `phonons` property
-solves them first if needed.
+The following attributes of `Interaction` are deprecated and will be removed in
+v5.0.
+
+- `phonon_all_done`: It is not necessary to check whether the phonons have been
+  solved. The `phonons` property solves them first if needed.
+- `nac_params`: Use `Phono3py.nac_params`.
+- `exclude_gamma_acoustic`: There is no replacement.
+
+## Deprecated parameter: `openmp_per_triplets`
+
+The `openmp_per_triplets` parameter of `Phono3py.init_phph_interaction()` and
+`Interaction` is deprecated and will be removed in v5.0. It is used only by the C
+extension.
 
 ## Deprecated API: `Interaction.init_dynamical_matrix`
 

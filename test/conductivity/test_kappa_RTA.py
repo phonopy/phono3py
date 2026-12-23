@@ -11,13 +11,12 @@ from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
 
 
 @pytest.mark.parametrize(
-    "openmp_per_triplets,is_full_pp,is_compact_fc",
-    list(itertools.product([False, True], [False, True], [False, True])),
+    "is_full_pp,is_compact_fc",
+    list(itertools.product([False, True], [False, True])),
 )
 def test_kappa_RTA_si(
     si_pbesol: Phono3py,
     si_pbesol_compact_fc: Phono3py,
-    openmp_per_triplets: bool,
     is_full_pp: bool,
     is_compact_fc: bool,
 ):
@@ -31,12 +30,7 @@ def test_kappa_RTA_si(
     else:
         ref_kappa_RTA = [107.694, 107.694, 107.694, 0, 0, 0]
 
-    kappa = _get_kappa(
-        ph3,
-        [9, 9, 9],
-        is_full_pp=is_full_pp,
-        openmp_per_triplets=openmp_per_triplets,
-    ).ravel()
+    kappa = _get_kappa(ph3, [9, 9, 9], is_full_pp=is_full_pp).ravel()
     np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
 
 
@@ -47,24 +41,14 @@ def test_kappa_RTA_si_iso(si_pbesol: Phono3py):
     np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.5)
 
 
-@pytest.mark.parametrize(
-    "openmp_per_triplets,is_full_pp",
-    list(itertools.product([False, True], [False, True])),
-)
-def test_kappa_RTA_si_with_sigma(
-    si_pbesol: Phono3py, openmp_per_triplets: bool, is_full_pp: bool
-):
+@pytest.mark.parametrize("is_full_pp", [False, True])
+def test_kappa_RTA_si_with_sigma(si_pbesol: Phono3py, is_full_pp: bool):
     """Test RTA with smearing method by Si."""
     ref_kappa_RTA_with_sigmas = [109.999, 109.999, 109.999, 0, 0, 0]
     si_pbesol.sigmas = [
         0.1,
     ]
-    kappa = _get_kappa(
-        si_pbesol,
-        [9, 9, 9],
-        is_full_pp=is_full_pp,
-        openmp_per_triplets=openmp_per_triplets,
-    ).ravel()
+    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_full_pp=is_full_pp).ravel()
     np.testing.assert_allclose(ref_kappa_RTA_with_sigmas, kappa, atol=0.5)
     si_pbesol.sigmas = None
 
@@ -504,7 +488,6 @@ def _get_kappa(
     mesh,
     is_isotope=False,
     is_full_pp=False,
-    openmp_per_triplets=None,
     transport_type=None,
     symmetrize_tetrahedra=False,
     exclude_gamma_acoustic=False,
@@ -513,7 +496,6 @@ def _get_kappa(
 ):
     ph3.mesh_numbers = mesh
     ph3.init_phph_interaction(
-        openmp_per_triplets=openmp_per_triplets,
         symmetrize_tetrahedra=symmetrize_tetrahedra,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
         average_degenerate_weights=average_degenerate_weights,
