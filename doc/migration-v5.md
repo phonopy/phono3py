@@ -252,10 +252,50 @@ The `store_triplets_map` parameter of `Interaction.set_grid_point()` is also
 deprecated. It has no effect, and the maps are always stored. The function
 `phono3py.phonon3.triplets.get_triplets_at_q` is not changed.
 
-## Deprecated API: `ImagSelfEnergy.get_integration_weights`
+## Deprecated API: methods of `ImagSelfEnergy` that compute its inputs
 
-`ImagSelfEnergy.get_integration_weights()` is deprecated and will be removed in
-v5.0. Use `integration_weights.g` and `integration_weights.g_zero`.
+The integration weights and the ph-ph interaction strengths are computed outside
+`ImagSelfEnergy` and given to it. The following methods of `ImagSelfEnergy` and
+`CollisionMatrix` are deprecated and will be removed in v5.0:
+`set_sigma()`, `run_integration_weights()`, `run_interaction()`,
+`set_interaction_strength()`, `set_averaged_pp_interaction()`, and
+`delete_integration_weights()`.
+
+```python
+from phono3py.phonon3.imag_self_energy import (
+    ImagSelfEnergy,
+    compute_integration_weights,
+)
+
+# v4.x
+ise = ImagSelfEnergy(interaction)
+ise.set_grid_point(grid_point)
+ise.set_sigma(sigma)
+ise.run_integration_weights()
+ise.run_interaction(is_full_pp=False)
+ise.temperature = 300
+ise.run()
+
+# v5.0
+ise = ImagSelfEnergy(interaction)
+ise.set_grid_point(grid_point)
+frequencies = interaction.phonons.frequencies[grid_point]
+weights = compute_integration_weights(
+    interaction, frequencies[interaction.band_indices], sigma
+)
+interaction.run(g_zero=weights.g_zero)
+ise.integration_weights = weights
+ise.interaction_strength = interaction.interaction_strength
+ise.temperature = 300
+ise.run()
+```
+
+For `CollisionMatrix`, `is_collision_matrix=True` is given to
+`compute_integration_weights`. In v5.0, `run()` no longer computes the
+interaction strengths when they are not given.
+
+`ImagSelfEnergy.get_integration_weights()` is also deprecated. Use
+`integration_weights.g` and `integration_weights.g_zero`.
 
 ## Deprecated parameter: `openmp_per_triplets`
 

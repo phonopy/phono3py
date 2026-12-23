@@ -5,14 +5,16 @@ from __future__ import annotations
 
 import os
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from numpy.typing import NDArray
 
 from phono3py.file_IO import read_pp_from_hdf5
 from phono3py.phonon3.collision_matrix import CollisionMatrix
+from phono3py.phonon3.imag_self_energy import compute_integration_weights
 from phono3py.phonon3.interaction import Interaction
+from phono3py.phonon3.triplets import IntegrationWeights
 
 
 @dataclass
@@ -116,10 +118,30 @@ class LBTECollisionSolver:
         collision_rows: list[list[NDArray[np.double]]] = []
         averaged_pp: NDArray[np.double] | None = None
 
+        # A part of the elements depends on sigma. With several sigmas, all
+        # elements are computed once and used for all of them.
+        is_strength_common = not self._read_pp and (
+            self._is_full_pp or len(self._sigmas) > 1
+        )
+        if is_strength_common:
+            self._pp.run()
+
+        assert self._pp.phonons is not None
+        frequencies = self._pp.phonons.frequencies[grid_point][self._pp.band_indices]
         for i_sigma, sigma in enumerate(self._sigmas):
-            self._collision.set_sigma(sigma, sigma_cutoff=self._sigma_cutoff)
-            self._collision.run_integration_weights()
-            self._run_interaction(i_sigma, sigma, grid_point)
+            weights = compute_integration_weights(
+                self._pp,
+                frequencies,
+                sigma,
+                sigma_cutoff=self._sigma_cutoff,
+                is_collision_matrix=True,
+            )
+            if self._read_pp:
+                weights = self._read_interaction_strength(grid_point, sigma, weights)
+            elif not is_strength_common:
+                self._pp.run(g_zero=weights.g_zero)
+            self._collision.integration_weights = weights
+            self._collision.interaction_strength = self._pp.interaction_strength
 
             if self._is_full_pp and i_sigma == 0:
                 averaged_pp = np.array(self._pp.averaged_interaction, dtype="double")
@@ -144,24 +166,16 @@ class LBTECollisionSolver:
             averaged_pp=averaged_pp,
         )
 
-    def _run_interaction(
-        self, i_sigma: int, sigma: float | None, grid_point: int
-    ) -> None:
-        """Compute or reuse ph-ph interaction strength."""
-        if self._read_pp:
-            self._read_interaction_from_file(sigma, grid_point)
-        elif i_sigma != 0 and (self._is_full_pp or self._sigma_cutoff is None):
-            # The pp_strength computed at i_sigma == 0 is sigma-independent
-            # under is_full_pp=True or when no sigma_cutoff is in play, so
-            # the existing _pp_strength is reused for i_sigma > 0.
-            if self._log_level:
-                print("Existing ph-ph interaction is used.")
-        else:
-            self._collision.run_interaction(is_full_pp=self._is_full_pp)
+    def _read_interaction_strength(
+        self, grid_point: int, sigma: float | None, weights: IntegrationWeights
+    ) -> IntegrationWeights:
+        """Read the interaction strengths from a file to Interaction.
 
-    def _read_interaction_from_file(self, sigma: float | None, grid_point: int) -> None:
-        """Read ph-ph interaction from hdf5 file."""
-        pp_strength, g_zero_from_file = read_pp_from_hdf5(
+        g_zero in the file tells the elements that are not in the file. When
+        it exists, the weights are returned with this g_zero.
+
+        """
+        strength, g_zero = read_pp_from_hdf5(
             self._pp.mesh_numbers,
             grid_point=grid_point,
             sigma=sigma,
@@ -169,11 +183,5 @@ class LBTECollisionSolver:
             filename=self._pp_filename,  # type: ignore[arg-type]
             verbose=(self._log_level > 0),
         )
-        assert self._collision.integration_weights is not None
-        g_zero_runtime = self._collision.integration_weights.g_zero
-        if g_zero_from_file is not None and (g_zero_from_file != g_zero_runtime).any():
-            self._collision.set_interaction_strength(
-                pp_strength, g_zero=g_zero_from_file
-            )
-        else:
-            self._collision.set_interaction_strength(pp_strength)
+        self._pp.set_interaction_strength(strength, g_zero=g_zero)
+        return weights if g_zero is None else replace(weights, g_zero=g_zero)

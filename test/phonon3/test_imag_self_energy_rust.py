@@ -9,6 +9,7 @@ from phono3py import Phono3py
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.imag_self_energy import (
     ImagSelfEnergy,
+    compute_integration_weights,
     run_imag_self_energy_with_g_rust,
 )
 
@@ -182,17 +183,25 @@ def _build_ise(ph3: Phono3py, *, with_detail: bool, lang: str) -> ImagSelfEnergy
     return ise
 
 
+def _run_ise(ise: ImagSelfEnergy):
+    """Run at grid point 1 with the tetrahedron method."""
+    itr = ise._pp
+    frequency_points = ise.frequency_points
+    if frequency_points is None:
+        frequency_points = itr.phonons.frequencies[1]
+    ise.integration_weights = compute_integration_weights(itr, frequency_points, None)
+    itr.run()
+    ise.interaction_strength = itr.interaction_strength
+    ise.run()
+
+
 def test_imag_self_energy_class_rust_vs_c_band(si_pbesol: Phono3py):
     """ImagSelfEnergy band-index dispatch: lang='Rust' matches lang='C'."""
     ise_c = _build_ise(si_pbesol, with_detail=False, lang="C")
-    ise_c.run_interaction()
-    ise_c.run_integration_weights()
-    ise_c.run()
+    _run_ise(ise_c)
 
     ise_rust = _build_ise(si_pbesol, with_detail=False, lang="Rust")
-    ise_rust.run_interaction()
-    ise_rust.run_integration_weights()
-    ise_rust.run()
+    _run_ise(ise_rust)
 
     assert ise_c.imag_self_energy is not None
     assert ise_rust.imag_self_energy is not None
@@ -204,14 +213,10 @@ def test_imag_self_energy_class_rust_vs_c_band(si_pbesol: Phono3py):
 def test_imag_self_energy_class_rust_vs_c_detailed(si_pbesol: Phono3py):
     """ImagSelfEnergy detailed + band-index dispatch: lang='Rust' matches C."""
     ise_c = _build_ise(si_pbesol, with_detail=True, lang="C")
-    ise_c.run_interaction()
-    ise_c.run_integration_weights()
-    ise_c.run()
+    _run_ise(ise_c)
 
     ise_rust = _build_ise(si_pbesol, with_detail=True, lang="Rust")
-    ise_rust.run_interaction()
-    ise_rust.run_integration_weights()
-    ise_rust.run()
+    _run_ise(ise_rust)
 
     assert ise_c.detailed_imag_self_energy is not None
     assert ise_rust.detailed_imag_self_energy is not None
@@ -233,15 +238,11 @@ def test_imag_self_energy_class_rust_vs_c_freq_points(si_pbesol: Phono3py):
     """ImagSelfEnergy frequency-point dispatch: lang='Rust' matches C."""
     ise_c = _build_ise(si_pbesol, with_detail=False, lang="C")
     ise_c.frequency_points = np.array([2.0, 6.0, 10.0], dtype="double")
-    ise_c.run_interaction()
-    ise_c.run_integration_weights()
-    ise_c.run()
+    _run_ise(ise_c)
 
     ise_rust = _build_ise(si_pbesol, with_detail=False, lang="Rust")
     ise_rust.frequency_points = np.array([2.0, 6.0, 10.0], dtype="double")
-    ise_rust.run_interaction()
-    ise_rust.run_integration_weights()
-    ise_rust.run()
+    _run_ise(ise_rust)
 
     assert ise_c.imag_self_energy is not None
     assert ise_rust.imag_self_energy is not None

@@ -9,6 +9,7 @@ import numpy as np
 from phono3py import Phono3py
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.collision_matrix import CollisionMatrix
+from phono3py.phonon3.imag_self_energy import compute_integration_weights
 from phono3py.phonon3.interaction import Interaction
 
 _HAS_RUST = importlib.util.find_spec("phonors") is not None
@@ -46,7 +47,11 @@ def test_collision_matrix_py_vs_c_reducible(si_pbesol: Phono3py):
         cm = CollisionMatrix(itr, lang=lang)
         cm.set_grid_point(grid_point)
         cm.temperature = temperature
-        cm.run_integration_weights()
+        cm.integration_weights = compute_integration_weights(
+            itr, itr.phonons.frequencies[grid_point], None, is_collision_matrix=True
+        )
+        itr.run()
+        cm.interaction_strength = itr.interaction_strength
         cm.run()
         results[lang] = cm.get_collision_matrix().copy()
 
@@ -78,7 +83,11 @@ def test_collision_matrix_py_vs_c_irreducible(si_pbesol: Phono3py):
         cm = CollisionMatrix(itr, rot_grid_points=rot_grid_points, lang=lang)
         cm.set_grid_point(grid_point)
         cm.temperature = temperature
-        cm.run_integration_weights()
+        cm.integration_weights = compute_integration_weights(
+            itr, itr.phonons.frequencies[grid_point], None, is_collision_matrix=True
+        )
+        itr.run()
+        cm.interaction_strength = itr.interaction_strength
         cm.run()
         results[lang] = cm.get_collision_matrix().copy()
 

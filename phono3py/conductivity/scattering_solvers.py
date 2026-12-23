@@ -14,7 +14,11 @@ from phonopy.physical_units import get_physical_units
 from phono3py._lang import resolve_lang
 from phono3py.conductivity.grid_point_data import ScatteringResult
 from phono3py.other.isotope import Isotope
-from phono3py.phonon3.imag_self_energy import ImagSelfEnergy, average_by_degeneracy
+from phono3py.phonon3.imag_self_energy import (
+    ImagSelfEnergy,
+    average_by_degeneracy,
+    compute_integration_weights,
+)
 from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import get_triplets_at_q
 
@@ -422,45 +426,71 @@ class RTAScatteringSolver:
         grid_point: int,
         gamma: NDArray[np.double],
     ) -> None:
+        """Compute gamma with the interaction strengths stored in Interaction.
+
+        The strengths are computed once and used for all sigmas unless they
+        are read from files or only a part of the elements is computed. Such
+        a part depends on sigma, and is computed only with a single sigma.
+
+        """
+        is_strength_common = not self._read_pp and (
+            self._use_ave_pp
+            or self._use_const_ave_pp
+            or self._is_full_pp
+            or len(self._sigmas) > 1
+        )
+        if is_strength_common:
+            self._run_common_interaction_strength()
+
+        assert self._pp.phonons is not None
+        frequencies = self._pp.phonons.frequencies[grid_point][self._pp.band_indices]
         for j, sigma in enumerate(self._sigmas):
-            self._collision.set_sigma(sigma, sigma_cutoff=self._sigma_cutoff)
-            self._collision.run_integration_weights()
-            self._set_interaction_strength(grid_point, j, sigma)
+            weights = compute_integration_weights(
+                self._pp, frequencies, sigma, sigma_cutoff=self._sigma_cutoff
+            )
+            if self._read_pp:
+                self._read_interaction_strength(grid_point, sigma, weights.g_zero)
+            elif not is_strength_common:
+                self._pp.run(g_zero=weights.g_zero)
+            self._collision.integration_weights = weights
+            self._collision.interaction_strength = self._pp.interaction_strength
             self._allocate_gamma_detail_if_needed()
             self._run_temperatures(j, gamma)
 
-    def _set_interaction_strength(
-        self,
-        grid_point: int,
-        i_sigma: int,
-        sigma: float | None,
-    ) -> None:
-        if self._read_pp:
-            self._set_from_file(grid_point, sigma)
-        elif self._use_ave_pp:
+    def _run_common_interaction_strength(self) -> None:
+        """Set all elements of the interaction strengths to Interaction."""
+        if self._use_ave_pp:
             assert self._averaged_pp_interaction is not None
-            self._collision.set_averaged_pp_interaction(self._averaged_pp_interaction)
-        elif self._use_const_ave_pp:
-            if self._log_level:
+            self._set_averaged_interaction_strength(self._averaged_pp_interaction)
+        else:
+            if self._use_const_ave_pp and self._log_level:
                 assert self._pp.constant_averaged_interaction is not None
                 print(
                     "Constant ph-ph interaction of %6.3e is used."
                     % self._pp.constant_averaged_interaction
                 )
-            self._collision.run_interaction()
-            self._averaged_pp_interaction = self._pp.averaged_interaction
-        elif i_sigma != 0 and (self._is_full_pp or self._sigma_cutoff is None):
-            if self._log_level:
-                print("Existing ph-ph interaction is used.")
-        else:
-            self._collision.run_interaction(is_full_pp=self._is_full_pp)
-            if self._is_full_pp:
+            self._pp.run()
+            if self.is_full_pp:
                 self._averaged_pp_interaction = self._pp.averaged_interaction
 
-    def _set_from_file(self, grid_point: int, sigma: float | None) -> None:
+    def _set_averaged_interaction_strength(self, ave_pp: NDArray[np.double]) -> None:
+        """Use the average of each band for all elements of the strengths."""
+        assert self._pp.triplets_at_q is not None
+        num_triplets = len(self._pp.triplets_at_q.triplets)
+        num_band = len(self._pp.primitive) * 3
+        strength = np.zeros(
+            (num_triplets, len(ave_pp), num_band, num_band), dtype="double", order="C"
+        )
+        strength[:] = ave_pp[:, None, None] / np.prod(self._pp.mesh_numbers)
+        self._pp.set_interaction_strength(strength)
+
+    def _read_interaction_strength(
+        self, grid_point: int, sigma: float | None, g_zero: NDArray[np.byte]
+    ) -> None:
+        """Read the interaction strengths from a file to Interaction."""
         from phono3py.file_IO import read_pp_from_hdf5
 
-        pp, _g_zero = read_pp_from_hdf5(
+        strength, g_zero_from_file = read_pp_from_hdf5(
             self._pp.mesh_numbers,
             grid_point=grid_point,
             sigma=sigma,
@@ -468,11 +498,9 @@ class RTAScatteringSolver:
             filename=self._pp_filename,
             verbose=(self._log_level > 0),
         )
-        assert self._collision.integration_weights is not None
-        g_zero = self._collision.integration_weights.g_zero
-        if _g_zero is not None and (_g_zero != g_zero).any():
+        if g_zero_from_file is not None and (g_zero_from_file != g_zero).any():
             raise ValueError("Inconsistency found in g_zero.")
-        self._collision.set_interaction_strength(pp)
+        self._pp.set_interaction_strength(strength, g_zero=g_zero_from_file)
 
     def _allocate_gamma_detail_if_needed(self) -> None:
         if not self._is_gamma_detail:
@@ -582,8 +610,6 @@ class RTAScatteringSolver:
             )
 
         import phono3py._phono3py as phono3c
-
-        self._collision.set_sigma(sigma)
 
         if sigma is None:
             assert relative_grid_address is not None
