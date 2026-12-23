@@ -675,6 +675,21 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     np.testing.assert_allclose(ise_N + ise_U, total, rtol=1e-10, atol=1e-14)
 
 
+# REMOVE-AT-V5
+def test_get_integration_weights_deprecated(si_pbesol: Phono3py):
+    """get_integration_weights returns the arrays of integration_weights."""
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    ise = ImagSelfEnergy(si_pbesol.phph_interaction)
+    ise.set_grid_point(1)
+    assert ise.integration_weights is None
+    ise.run_integration_weights()
+    with pytest.warns(DeprecationWarning, match="Use the integration_weights"):
+        g, g_zero = ise.get_integration_weights()
+    assert g is ise.integration_weights.g
+    assert g_zero is ise.integration_weights.g_zero
+
+
 def test_imag_self_energy_gamma_detail_band_index(
     si_pbesol: Phono3py, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

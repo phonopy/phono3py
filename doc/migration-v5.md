@@ -252,6 +252,11 @@ The `store_triplets_map` parameter of `Interaction.set_grid_point()` is also
 deprecated. It has no effect, and the maps are always stored. The function
 `phono3py.phonon3.triplets.get_triplets_at_q` is not changed.
 
+## Deprecated API: `ImagSelfEnergy.get_integration_weights`
+
+`ImagSelfEnergy.get_integration_weights()` is deprecated and will be removed in
+v5.0. Use `integration_weights.g` and `integration_weights.g_zero`.
+
 ## Deprecated parameter: `openmp_per_triplets`
 
 The `openmp_per_triplets` parameter of `Phono3py.init_phph_interaction()` and
