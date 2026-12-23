@@ -683,6 +683,28 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     np.testing.assert_allclose(ise_N + ise_U, total, rtol=1e-10, atol=1e-14)
 
 
+def test_imag_self_energy_at_bands_detailed_sigmas(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
+):
+    """The detailed values of each sigma and temperature sum up to gamma."""
+    monkeypatch.setattr(si_pbesol, "sigmas", [None, 0.5])
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    values = si_pbesol.run_imag_self_energy(
+        [1], [100, 300, 500], frequency_points_at_bands=True, keep_gamma_detail=True
+    )
+    pp = si_pbesol.phph_interaction
+    detailed_sum = np.einsum(
+        "t,sktbij->skb", pp.triplets_at_q.weights, values.detailed_gammas[0]
+    )
+    for i in range(2):
+        averaged_sum = average_by_degeneracy(
+            detailed_sum[i], pp.band_indices, pp.phonons.degenerate_ids[1]
+        )
+        assert averaged_sum.max() > 1e-3
+        np.testing.assert_allclose(averaged_sum, values.gammas[i, :, 0], rtol=1e-10)
+
+
 # REMOVE-AT-V5
 def test_get_integration_weights_deprecated(si_pbesol: Phono3py):
     """get_integration_weights returns the arrays of integration_weights."""
