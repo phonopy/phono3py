@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
@@ -25,8 +26,9 @@ from phono3py.phonon.degeneracy import (
     minimum_over_degenerate_sets,
 )
 from phono3py.phonon.func import gaussian
+from phono3py.phonon.grid_phonons import Phonons
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # REMOVE-AT-V5
     from phono3py.phonon3.interaction import Interaction
     from phono3py.phonon3.joint_dos import JointDos
 
@@ -75,7 +77,7 @@ class IntegrationWeights:
     g : ndarray
         Weights at the frequency points for bands of q1 and q2. g[0], g[1],
         and g[2] correspond to different delta functions, which are given in
-        ``get_triplets_integration_weights``. g[0] and g[1] are used for the
+        ``compute_integration_weights``. g[0] and g[1] are used for the
         imaginary part of self-energy. g[2] exists only when it is needed, for
         the collision matrix and for the joint density of states without
         temperature.
@@ -205,6 +207,7 @@ def get_nosym_triplets_at_q(
     return triplets_at_q, weights, map_triplets, map_q
 
 
+# REMOVE-AT-V5
 def get_triplets_integration_weights(
     interaction: Interaction | JointDos,
     frequency_points: NDArray[np.double],
@@ -214,7 +217,49 @@ def get_triplets_integration_weights(
     average_degenerate_weights: bool = False,
     lang: Literal["C", "Python", "Rust"] = "Rust",
 ) -> tuple[NDArray[np.double], NDArray[np.byte]]:
-    """Calculate triplets integration weights.
+    """Return g and g_zero of ``compute_integration_weights``.
+
+    This function is deprecated and will be removed in v5.0. Use
+    ``compute_integration_weights``.
+
+    """
+    warnings.warn(
+        "get_triplets_integration_weights() is deprecated and will be removed in "
+        "v5.0. Use compute_integration_weights().",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    assert interaction.triplets_at_q is not None
+    assert interaction.phonons is not None
+    weights = compute_integration_weights(
+        interaction.triplets_at_q,
+        interaction.phonons,
+        interaction.bz_grid,
+        frequency_points,
+        sigma,
+        sigma_cutoff=sigma_cutoff,
+        is_collision_matrix=is_collision_matrix,
+        symmetrize_tetrahedra=interaction.symmetrize_tetrahedra,
+        average_degenerate_weights=average_degenerate_weights,
+        lang=lang,
+    )
+    return weights.g, weights.g_zero
+
+
+def compute_integration_weights(
+    triplets_at_q: TripletsAtQ,
+    phonons: Phonons,
+    bz_grid: BZGrid,
+    frequency_points: NDArray[np.double],
+    sigma: float | None,
+    sigma_cutoff: float | None = None,
+    is_collision_matrix: bool = False,
+    scattering_event_class: Literal[1, 2] | None = None,
+    symmetrize_tetrahedra: bool = False,
+    average_degenerate_weights: bool = False,
+    lang: Literal["C", "Python", "Rust"] = "Rust",
+) -> IntegrationWeights:
+    """Compute integration weights of the triplets of one grid point.
 
     A triplet is a set of three q-points (q, q', q''). For band j at q' and
     band k at q'', the weights are the following delta functions evaluated
@@ -233,11 +278,12 @@ def get_triplets_integration_weights(
 
     Parameters
     ----------
-    interaction : Interaction or JointDos
-        The triplets are taken from interaction.triplets_at_q. The
-        phonon frequencies are taken from interaction.phonons. The
-        phonons at the grid points of the triplets have to be solved before
-        this function is called.
+    triplets_at_q : TripletsAtQ
+        Triplets of the grid point.
+    phonons : Phonons
+        Phonons on all grid points.
+    bz_grid : BZGrid
+        Grid of the triplets and the phonons.
     frequency_points : ndarray
         The frequencies omega at which the weights are computed.
         shape=(freq_points,), dtype='double'
@@ -250,6 +296,12 @@ def get_triplets_integration_weights(
         set to zero. With None no element is marked.
     is_collision_matrix : bool, optional, default=False
         When True, g[2] is computed in addition to g[0] and g[1].
+    scattering_event_class : int or None, optional, default=None
+        With 1 or 2, g[0] or g[1] is set to zero, respectively.
+    symmetrize_tetrahedra : bool, optional, default=False
+        This parameter is used only with the tetrahedron method. When True,
+        the weights are averaged over the 24 tetrahedra rotated by all the
+        point-group operations. This is not supported with lang="C".
     average_degenerate_weights : bool, optional, default=False
         This parameter is used only with the tetrahedron method. When True,
         the weights of each triplet are averaged over each set of degenerate
@@ -265,104 +317,164 @@ def get_triplets_integration_weights(
 
     Returns
     -------
-    g : ndarray
-        Triplets integration weights.
-        shape=(2 or 3, triplets, freq_points, bands, bands), dtype='double'.
-    g_zero : ndarray
-        An element is 1 when all the weights of that element are zero, and 0
-        otherwise. The interaction strengths of the elements with 1 are not
+    IntegrationWeights
+        An element of g_zero is 1 when all the weights of that element are
+        zero. The interaction strengths of the elements with 1 are not
         computed. With lang="Python" all elements are 0.
-        shape=(triplets, freq_points, bands, bands), dtype='byte'
 
     """
+    triplets = triplets_at_q.triplets
+    frequencies = phonons.frequencies
+    frequency_points = np.array(frequency_points, dtype="double")
+    num_band = frequencies.shape[1]
+    num_g = 3 if is_collision_matrix else 2
+    shape = (num_g, len(triplets), len(frequency_points), num_band, num_band)
+    g = np.zeros(shape, dtype="double", order="C")
+    g_zero = np.zeros(shape[1:], dtype="byte", order="C")
     if lang in ("C", "Rust"):
         lang = resolve_lang(lang)
 
-    assert interaction.triplets_at_q is not None
-    triplets = interaction.triplets_at_q.triplets
-    assert interaction.phonons is not None
-    frequencies = interaction.phonons.frequencies
-    assert frequencies is not None
-    num_band = frequencies.shape[1]
-
-    if is_collision_matrix:
-        g = np.empty(  # type: ignore[call-overload]
-            (3, len(triplets), len(frequency_points), num_band, num_band),
-            dtype="double",
-            order="C",
-        )
-    else:
-        g = np.empty(  # type: ignore[call-overload]
-            (2, len(triplets), len(frequency_points), num_band, num_band),
-            dtype="double",
-            order="C",
-        )
-    g[:] = 0
-    g_zero = np.zeros(g.shape[1:], dtype="byte", order="C")
-
     if sigma:
-        if lang in ("C", "Rust"):
-            cutoff: float
-            if sigma_cutoff is None:
-                cutoff = -1.0
-            else:
-                cutoff = float(sigma_cutoff)
-            # cutoff < 0 disables g_zero feature.
-            if lang == "Rust":
-                import phonors
-
-                phonors.triplets_integration_weights_with_sigma(
-                    g, g_zero, frequency_points, triplets, frequencies, sigma, cutoff
-                )
-            else:
-                import phono3py._phono3py as phono3c
-
-                phono3c.triplets_integration_weights_with_sigma(
-                    g, g_zero, frequency_points, triplets, frequencies, sigma, cutoff
-                )
-        else:
-            for i, tp in enumerate(triplets):
-                f1s = frequencies[tp[1]]
-                f2s = frequencies[tp[2]]
-                for j, k in list(np.ndindex((num_band, num_band))):
-                    f1 = f1s[j]
-                    f2 = f2s[k]
-                    g0 = gaussian(frequency_points - f1 - f2, sigma)
-                    g[0, i, :, j, k] = g0
-                    g1 = gaussian(frequency_points + f1 - f2, sigma)
-                    g2 = gaussian(frequency_points - f1 + f2, sigma)
-                    g[1, i, :, j, k] = g1 - g2
-                    if len(g) == 3:
-                        g[2, i, :, j, k] = g0 + g1 + g2
+        _set_smearing_weights(
+            g,
+            g_zero,
+            triplets,
+            frequencies,
+            frequency_points,
+            sigma,
+            sigma_cutoff,
+            lang,
+        )
     else:
-        if lang in ("C", "Rust"):
-            if lang == "Rust":
-                _set_triplets_integration_weights_rust(
-                    g,
-                    g_zero,
-                    interaction,
-                    frequency_points,
-                )
-            else:
-                _set_triplets_integration_weights_c(
-                    g,
-                    g_zero,
-                    interaction,
-                    frequency_points,
-                )
-        else:
-            _set_triplets_integration_weights_py(g, interaction, frequency_points)
+        _set_tetrahedron_weights(
+            g,
+            g_zero,
+            triplets,
+            frequencies,
+            bz_grid,
+            frequency_points,
+            symmetrize_tetrahedra,
+            lang,
+        )
         if average_degenerate_weights:
-            phonons = interaction.phonons
-            if phonons is None:
-                raise RuntimeError(
-                    "average_degenerate_weights needs phonons of Interaction."
-                )
             _average_weights_over_degenerate_sets(
                 g, g_zero, triplets, phonons.degenerate_ids
             )
 
-    return g, g_zero
+    if scattering_event_class in (1, 2):
+        g[scattering_event_class - 1] = 0
+
+    return IntegrationWeights(g=g, g_zero=g_zero)
+
+
+def _set_smearing_weights(
+    g: NDArray[np.double],
+    g_zero: NDArray[np.byte],
+    triplets: NDArray[np.int64],
+    frequencies: NDArray[np.double],
+    frequency_points: NDArray[np.double],
+    sigma: float,
+    sigma_cutoff: float | None,
+    lang: Literal["C", "Python", "Rust"],
+) -> None:
+    """Set g and g_zero with Gaussians of the width sigma.
+
+    With lang="Python", sigma_cutoff is not used and g_zero is unchanged.
+
+    """
+    if lang == "Python":
+        _set_smearing_weights_py(g, triplets, frequencies, frequency_points, sigma)
+    else:
+        args = (
+            g,
+            g_zero,
+            frequency_points,
+            triplets,
+            frequencies,
+            sigma,
+            # A negative cutoff disables g_zero.
+            -1.0 if sigma_cutoff is None else float(sigma_cutoff),
+        )
+        if lang == "Rust":
+            import phonors
+
+            phonors.triplets_integration_weights_with_sigma(*args)
+        else:
+            import phono3py._phono3py as phono3c
+
+            phono3c.triplets_integration_weights_with_sigma(*args)
+
+
+def _set_smearing_weights_py(
+    g: NDArray[np.double],
+    triplets: NDArray[np.int64],
+    frequencies: NDArray[np.double],
+    frequency_points: NDArray[np.double],
+    sigma: float,
+) -> None:
+    """Set g with Gaussians in Python."""
+    num_band = frequencies.shape[1]
+    for i, tp in enumerate(triplets):
+        for j, k in list(np.ndindex((num_band, num_band))):
+            f1 = frequencies[tp[1], j]
+            f2 = frequencies[tp[2], k]
+            g0 = gaussian(frequency_points - f1 - f2, sigma)
+            g1 = gaussian(frequency_points + f1 - f2, sigma)
+            g2 = gaussian(frequency_points - f1 + f2, sigma)
+            g[0, i, :, j, k] = g0
+            g[1, i, :, j, k] = g1 - g2
+            if len(g) == 3:
+                g[2, i, :, j, k] = g0 + g1 + g2
+
+
+def _set_tetrahedron_weights(
+    g: NDArray[np.double],
+    g_zero: NDArray[np.byte],
+    triplets: NDArray[np.int64],
+    frequencies: NDArray[np.double],
+    bz_grid: BZGrid,
+    frequency_points: NDArray[np.double],
+    symmetrize_tetrahedra: bool,
+    lang: Literal["C", "Python", "Rust"],
+) -> None:
+    """Set g and g_zero with the linear tetrahedron method.
+
+    With lang="Python", g_zero is unchanged.
+
+    """
+    if lang == "C" and symmetrize_tetrahedra:
+        raise RuntimeError("symmetrize_tetrahedra is not supported with lang='C'.")
+
+    relative_grid_address = get_tetrahedra_relative_gr_grid_address(
+        bz_grid, symmetrize_tetrahedra
+    )
+    if lang == "Python":
+        _set_tetrahedron_weights_py(
+            g, triplets, frequencies, bz_grid, frequency_points, relative_grid_address
+        )
+    else:
+        args = (
+            g,
+            g_zero,
+            frequency_points,  # f0
+            relative_grid_address,
+            bz_grid.D_diag,
+            triplets,
+            frequencies,  # f1
+            frequencies,  # f2
+            bz_grid.addresses,
+            bz_grid.gp_map,
+            bz_grid.store_dense_gp_map * 1 + 1,
+            g.shape[0],
+        )
+        if lang == "Rust":
+            import phonors
+
+            phonors.triplets_integration_weights(*args)
+        else:
+            import phono3py._phono3py as phono3c
+
+            phono3c.triplets_integration_weights(*args)
 
 
 def _average_weights_over_degenerate_sets(
@@ -569,87 +681,19 @@ def _get_BZ_triplets_at_q(
     return triplets, np.array(ir_weights, dtype="int64")
 
 
-def _set_triplets_integration_weights_c(
+def _set_tetrahedron_weights_py(
     g: NDArray[np.double],
-    g_zero: NDArray[np.byte],
-    pp: Interaction | JointDos,
+    triplets: NDArray[np.int64],
+    frequencies: NDArray[np.double],
+    bz_grid: BZGrid,
     frequency_points: NDArray[np.double],
+    relative_grid_address: NDArray[np.int64],
 ) -> None:
-    import phono3py._phono3py as phono3c
-
-    if pp.symmetrize_tetrahedra:
-        raise RuntimeError("symmetrize_tetrahedra is not supported with lang='C'.")
-    assert pp.triplets_at_q is not None
-    triplets_at_q = pp.triplets_at_q.triplets
-    assert pp.phonons is not None
-    frequencies = pp.phonons.frequencies
-    phono3c.triplets_integration_weights(
-        g,
-        g_zero,
-        frequency_points,  # f0
-        get_tetrahedra_relative_gr_grid_address(pp.bz_grid),
-        pp.bz_grid.D_diag,
-        triplets_at_q,
-        frequencies,  # f1
-        frequencies,  # f2
-        pp.bz_grid.addresses,
-        pp.bz_grid.gp_map,
-        pp.bz_grid.store_dense_gp_map * 1 + 1,
-        g.shape[0],
-    )
-
-
-def _set_triplets_integration_weights_rust(
-    g: NDArray[np.double],
-    g_zero: NDArray[np.byte],
-    pp: Interaction | JointDos,
-    frequency_points: NDArray[np.double],
-) -> None:
-    import phonors
-
-    assert pp.triplets_at_q is not None
-    triplets_at_q = pp.triplets_at_q.triplets
-    assert pp.phonons is not None
-    frequencies = pp.phonons.frequencies
-    phonors.triplets_integration_weights(
-        g,
-        g_zero,
-        frequency_points,  # f0
-        get_tetrahedra_relative_gr_grid_address(pp.bz_grid, pp.symmetrize_tetrahedra),
-        pp.bz_grid.D_diag,
-        triplets_at_q,
-        frequencies,  # f1
-        frequencies,  # f2
-        pp.bz_grid.addresses,
-        pp.bz_grid.gp_map,
-        pp.bz_grid.store_dense_gp_map * 1 + 1,
-        g.shape[0],
-    )
-
-
-def _set_triplets_integration_weights_py(
-    g: NDArray[np.double],
-    pp: Interaction | JointDos,
-    frequency_points: NDArray[np.double],
-) -> None:
-    """Python version of _set_triplets_integration_weights_c.
-
-    The tetrahedron method is phonopy's pure-Python TetrahedronMethod.
-
-    """
-    relative_grid_address = get_tetrahedra_relative_gr_grid_address(
-        pp.bz_grid, pp.symmetrize_tetrahedra
-    )
+    """Set g with phonopy's pure-Python TetrahedronMethod."""
     thm = TetrahedronMethod(None, relative_grid_address=relative_grid_address)
-    assert pp.triplets_at_q is not None
-    triplets_at_q = pp.triplets_at_q.triplets
     tetrahedra_vertices = _get_tetrahedra_vertices(
-        relative_grid_address, triplets_at_q, pp.bz_grid
+        relative_grid_address, triplets, bz_grid
     )
-    pp.run_phonon_solver()
-    assert pp.phonons is not None
-    frequencies = pp.phonons.frequencies
-    assert frequencies is not None
     num_band = frequencies.shape[1]
     for i, vertices in enumerate(tetrahedra_vertices):
         for j, k in list(np.ndindex((num_band, num_band))):

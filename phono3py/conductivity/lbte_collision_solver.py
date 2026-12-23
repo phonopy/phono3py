@@ -12,9 +12,8 @@ from numpy.typing import NDArray
 
 from phono3py.file_IO import read_pp_from_hdf5
 from phono3py.phonon3.collision_matrix import CollisionMatrix
-from phono3py.phonon3.imag_self_energy import compute_integration_weights
 from phono3py.phonon3.interaction import Interaction
-from phono3py.phonon3.triplets import IntegrationWeights
+from phono3py.phonon3.triplets import IntegrationWeights, compute_integration_weights
 
 
 @dataclass
@@ -126,15 +125,20 @@ class LBTECollisionSolver:
         if is_strength_common:
             self._pp.run()
 
+        assert self._pp.triplets_at_q is not None
         assert self._pp.phonons is not None
         frequencies = self._pp.phonons.frequencies[grid_point][self._pp.band_indices]
         for i_sigma, sigma in enumerate(self._sigmas):
             weights = compute_integration_weights(
-                self._pp,
+                self._pp.triplets_at_q,
+                self._pp.phonons,
+                self._pp.bz_grid,
                 frequencies,
                 sigma,
                 sigma_cutoff=self._sigma_cutoff,
                 is_collision_matrix=True,
+                symmetrize_tetrahedra=self._pp.symmetrize_tetrahedra,
+                average_degenerate_weights=self._pp.average_degenerate_weights,
             )
             if self._read_pp:
                 weights = self._read_interaction_strength(grid_point, sigma, weights)

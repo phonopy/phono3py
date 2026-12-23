@@ -16,6 +16,7 @@ from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import (
     _get_BZ_triplets_at_q,
     _get_triplets_reciprocal_mesh_at_q,
+    compute_integration_weights,
     get_all_triplets,
     get_nosym_triplets_at_q,
     get_triplets_at_q,
@@ -1901,10 +1902,10 @@ def test_triplets_satisfy_momentum_conservation(
 
 
 @pytest.mark.parametrize("lang", ["C", "Python"])
-def test_get_triplets_integration_weights_sigma(
+def test_compute_integration_weights_sigma(
     si_pbesol: Phono3py, lang: Literal["C", "Python"]
 ):
-    """Test get_triplets_integration_weights with Gaussian smearing."""
+    """Test compute_integration_weights with Gaussian smearing."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequencies = itr.phonons.frequencies
     assert frequencies is not None
@@ -1916,9 +1917,7 @@ def test_get_triplets_integration_weights_sigma(
     frequency_points = np.linspace(0, 20, 11)
     sigma = 0.1
 
-    g, g_zero = get_triplets_integration_weights(
-        itr, frequency_points, sigma=sigma, lang=lang
-    )
+    g, g_zero = _compute_weights(itr, frequency_points, sigma=sigma, lang=lang)
 
     assert g.shape == (2, n_triplets, len(frequency_points), num_band, num_band)
     assert np.all(g[0] >= 0)
@@ -1927,26 +1926,22 @@ def test_get_triplets_integration_weights_sigma(
         assert not g_zero.any()
 
 
-def test_get_triplets_integration_weights_sigma_c_equals_python(si_pbesol: Phono3py):
+def test_compute_integration_weights_sigma_c_equals_python(si_pbesol: Phono3py):
     """Test that C and Python sigma paths give the same integration weights."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequency_points = np.linspace(0, 20, 11)
     sigma = 0.1
 
-    g_c, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=sigma, lang="C"
-    )
-    g_py, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=sigma, lang="Python"
-    )
+    g_c, _ = _compute_weights(itr, frequency_points, sigma=sigma, lang="C")
+    g_py, _ = _compute_weights(itr, frequency_points, sigma=sigma, lang="Python")
     np.testing.assert_allclose(g_c, g_py, rtol=0, atol=1e-10)
 
 
 @pytest.mark.parametrize("lang", ["C", "Python"])
-def test_get_triplets_integration_weights_tetrahedron(
+def test_compute_integration_weights_tetrahedron(
     si_pbesol: Phono3py, lang: Literal["C", "Python"]
 ):
-    """Test get_triplets_integration_weights with tetrahedron method (no sigma)."""
+    """Test compute_integration_weights with tetrahedron method (no sigma)."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequencies = itr.phonons.frequencies
     assert frequencies is not None
@@ -1957,9 +1952,7 @@ def test_get_triplets_integration_weights_tetrahedron(
 
     frequency_points = np.linspace(0, 20, 11)
 
-    g, g_zero = get_triplets_integration_weights(
-        itr, frequency_points, sigma=None, lang=lang
-    )
+    g, g_zero = _compute_weights(itr, frequency_points, sigma=None, lang=lang)
 
     assert g.shape == (2, n_triplets, len(frequency_points), num_band, num_band)
     assert np.all(g[0] >= 0)
@@ -1968,25 +1961,21 @@ def test_get_triplets_integration_weights_tetrahedron(
         assert not g_zero.any()
 
 
-def test_get_triplets_integration_weights_tetrahedron_c_equals_python(
+def test_compute_integration_weights_tetrahedron_c_equals_python(
     si_pbesol: Phono3py,
 ):
     """Test that C and Python tetrahedron paths give the same integration weights."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequency_points = np.linspace(0, 20, 11)
 
-    g_c, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=None, lang="C"
-    )
-    g_py, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=None, lang="Python"
-    )
+    g_c, _ = _compute_weights(itr, frequency_points, sigma=None, lang="C")
+    g_py, _ = _compute_weights(itr, frequency_points, sigma=None, lang="Python")
     # C and Python tetrahedron implementations have ~1e-7 level differences
     np.testing.assert_allclose(g_c, g_py, rtol=1e-4, atol=1e-10)
 
 
 @pytest.mark.parametrize("symmetrize_tetrahedra", [False, True])
-def test_get_triplets_integration_weights_little_group(
+def test_compute_integration_weights_little_group(
     aln_lda: Phono3py, symmetrize_tetrahedra: bool
 ):
     """Test that g(q0; S q1) = g(q0; q1) for S in the little group of q0.
@@ -2009,7 +1998,7 @@ def test_get_triplets_integration_weights_little_group(
     bz_grid = itr.bz_grid
     frequencies = itr.phonons.frequencies
     assert frequencies is not None
-    g, _ = get_triplets_integration_weights(itr, frequencies[grid_point], sigma=None)
+    g, _ = _compute_weights(itr, frequencies[grid_point], sigma=None)
 
     triplets = itr.triplets_at_q.triplets
     assert triplets is not None
@@ -2028,7 +2017,7 @@ def test_get_triplets_integration_weights_little_group(
         assert diff > 1
 
 
-def test_get_triplets_integration_weights_symmetrize_fcc(si_pbesol: Phono3py):
+def test_compute_integration_weights_symmetrize_fcc(si_pbesol: Phono3py):
     """Test that symmetrization leaves the weights of an fcc lattice unchanged.
 
     The 24 tetrahedra of an fcc lattice are already invariant under the point
@@ -2037,7 +2026,7 @@ def test_get_triplets_integration_weights_symmetrize_fcc(si_pbesol: Phono3py):
     """
     frequency_points = np.linspace(0, 20, 11)
     g = [
-        get_triplets_integration_weights(
+        _compute_weights(
             _setup_interaction(
                 si_pbesol, [4, 4, 4], 1, symmetrize_tetrahedra=symmetrize_tetrahedra
             ),
@@ -2049,7 +2038,7 @@ def test_get_triplets_integration_weights_symmetrize_fcc(si_pbesol: Phono3py):
     np.testing.assert_array_equal(g[0], g[1])
 
 
-def test_get_triplets_integration_weights_tetrahedron_python_matches_rust(
+def test_compute_integration_weights_tetrahedron_python_matches_rust(
     aln_lda: Phono3py,
 ):
     """The pure-Python tetrahedron path gives the weights of the Rust path.
@@ -2060,16 +2049,12 @@ def test_get_triplets_integration_weights_tetrahedron_python_matches_rust(
     """
     itr = _setup_interaction(aln_lda, [4, 4, 2], 10, nac_params=aln_lda.nac_params)
     frequency_points = np.linspace(0, 25, 6)
-    g_rust, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=None, lang="Rust"
-    )
-    g_py, _ = get_triplets_integration_weights(
-        itr, frequency_points, sigma=None, lang="Python"
-    )
+    g_rust, _ = _compute_weights(itr, frequency_points, sigma=None, lang="Rust")
+    g_py, _ = _compute_weights(itr, frequency_points, sigma=None, lang="Python")
     np.testing.assert_allclose(g_py, g_rust, rtol=0, atol=1e-12)
 
 
-def test_get_triplets_integration_weights_average_degenerate(si_pbesol: Phono3py):
+def test_compute_integration_weights_average_degenerate(si_pbesol: Phono3py):
     """Averaged weights are equal inside degenerate blocks and keep block sums.
 
     g_zero is only unset, and only where the averaged weights are nonzero.
@@ -2081,8 +2066,8 @@ def test_get_triplets_integration_weights_average_degenerate(si_pbesol: Phono3py
     assert frequencies is not None
     assert triplets is not None
     frequency_points = frequencies[1]
-    g, g_zero = get_triplets_integration_weights(itr, frequency_points, sigma=None)
-    g_avg, g_zero_avg = get_triplets_integration_weights(
+    g, g_zero = _compute_weights(itr, frequency_points, sigma=None)
+    g_avg, g_zero_avg = _compute_weights(
         itr, frequency_points, sigma=None, average_degenerate_weights=True
     )
     assert g_zero is not None
@@ -2104,6 +2089,34 @@ def test_get_triplets_integration_weights_average_degenerate(si_pbesol: Phono3py
     assert spread > 1e-8
     assert not (g_zero_avg.astype(bool) & ~g_zero.astype(bool)).any()
     assert not (g_zero_avg.astype(bool) & (g_avg != 0).any(axis=0)).any()
+
+
+def _compute_weights(
+    itr: Interaction, frequency_points: np.ndarray, sigma: float | None, **kwargs
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return g and g_zero at the grid point set in Interaction."""
+    weights = compute_integration_weights(
+        itr.triplets_at_q,
+        itr.phonons,
+        itr.bz_grid,
+        frequency_points,
+        sigma,
+        symmetrize_tetrahedra=itr.symmetrize_tetrahedra,
+        **kwargs,
+    )
+    return weights.g, weights.g_zero
+
+
+# REMOVE-AT-V5
+def test_get_triplets_integration_weights_deprecated(si_pbesol: Phono3py):
+    """get_triplets_integration_weights returns the arrays of the weights."""
+    itr = _setup_interaction(si_pbesol, [4, 4, 4], 1)
+    frequency_points = np.linspace(0, 20, 5)
+    with pytest.warns(DeprecationWarning, match="Use compute_integration_weights"):
+        g, g_zero = get_triplets_integration_weights(itr, frequency_points, None)
+    g_ref, g_zero_ref = _compute_weights(itr, frequency_points, None)
+    np.testing.assert_array_equal(g, g_ref)
+    np.testing.assert_array_equal(g_zero, g_zero_ref)
 
 
 def _setup_interaction(

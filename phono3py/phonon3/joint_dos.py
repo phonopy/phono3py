@@ -23,9 +23,9 @@ from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.triplets import (
     IntegrationWeights,
     TripletsAtQ,
+    compute_integration_weights,
     get_nosym_triplets_at_q,
     get_triplets_at_q,
-    get_triplets_integration_weights,
 )
 
 
@@ -375,9 +375,6 @@ class JointDos:
         Nothing is done when the phonons have already been solved. Gamma is
         solved without NAC.
 
-        This method is used in get_triplets_integration_weights by this
-        method name. So this name is not allowed to change.
-
         Parameters
         ----------
         grid_points : ndarray or None, optional
@@ -425,15 +422,19 @@ class JointDos:
     ) -> None:
         """Compute triplets integration weights."""
         assert self._frequency_points is not None
-        g, g_zero = get_triplets_integration_weights(
-            self,
+        assert self._triplets_at_q is not None
+        assert self.phonons is not None
+        self._integration_weights = compute_integration_weights(
+            self._triplets_at_q,
+            self.phonons,
+            self._bz_grid,
             self._frequency_points,
             self._sigma,
             sigma_cutoff=self._sigma_cutoff,
             is_collision_matrix=(self._temperature is None),
+            symmetrize_tetrahedra=self._symmetrize_tetrahedra,
             lang=lang,
         )
-        self._integration_weights = IntegrationWeights(g=g, g_zero=g_zero)
 
     def run_jdos(self, lang: Literal["C", "Python", "Rust"] = "Rust") -> None:
         """Run JDOS calculation with having integration weights.

@@ -24,7 +24,7 @@ from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import (
     IntegrationWeights,
     TripletsAtQ,
-    get_triplets_integration_weights,
+    compute_integration_weights,
 )
 
 
@@ -114,47 +114,6 @@ def run_detailed_imag_self_energy_with_g_rust(
     )
 
 
-def compute_integration_weights(
-    interaction: Interaction,
-    frequency_points: NDArray[np.double],
-    sigma: float | None,
-    sigma_cutoff: float | None = None,
-    is_collision_matrix: bool = False,
-    scattering_event_class: Literal[1, 2] | None = None,
-) -> IntegrationWeights:
-    """Compute integration weights at the grid point set in interaction.
-
-    Parameters
-    ----------
-    interaction : Interaction
-        Interaction instance with the grid point set.
-    frequency_points : ndarray
-        Frequencies at which the weights are computed.
-        shape=(num_freq_points,), dtype='double'
-    sigma : float or None
-        Width of the Gaussian. None selects the tetrahedron method.
-    sigma_cutoff : float or None, optional
-        Cutoff of the Gaussian in units of sigma. Default is None.
-    is_collision_matrix : bool, optional
-        When True, g[2] is computed, too. Default is False.
-    scattering_event_class : int or None, optional
-        With 1 or 2, g[0] or g[1] is set to zero, respectively. Default is
-        None.
-
-    """
-    g, g_zero = get_triplets_integration_weights(
-        interaction,
-        np.array(frequency_points, dtype="double"),
-        sigma,
-        sigma_cutoff=sigma_cutoff,
-        is_collision_matrix=is_collision_matrix,
-        average_degenerate_weights=interaction.average_degenerate_weights,
-    )
-    if scattering_event_class in (1, 2):
-        g[scattering_event_class - 1] = 0
-    return IntegrationWeights(g=g, g_zero=g_zero)
-
-
 def _warn_deprecated_driving_method(name: str, instead: str) -> None:
     """Warn of the methods by which ImagSelfEnergy drives Interaction.
 
@@ -178,8 +137,10 @@ class ImagSelfEnergy:
 
         ise = ImagSelfEnergy(pp)
         ise.set_grid_point(grid_point)
-        frequency_points = pp.phonons.frequencies[grid_point][pp.band_indices]
-        weights = compute_integration_weights(pp, frequency_points, sigma)
+        frequencies_at = pp.phonons.frequencies[grid_point][pp.band_indices]
+        weights = compute_integration_weights(
+            pp.triplets_at_q, pp.phonons, pp.bz_grid, frequencies_at, sigma
+        )
         pp.run(g_zero=weights.g_zero)
         ise.integration_weights = weights
         ise.interaction_strength = pp.interaction_strength
@@ -320,13 +281,19 @@ class ImagSelfEnergy:
 
         from phono3py.phonon3.collision_matrix import CollisionMatrix
 
+        assert self._triplets_at_q is not None
+        assert self._pp.phonons is not None
         self._integration_weights = compute_integration_weights(
-            self._pp,
+            self._triplets_at_q,
+            self._pp.phonons,
+            self._pp.bz_grid,
             f_points,
             self._sigma,
             sigma_cutoff=self._sigma_cutoff,
             is_collision_matrix=isinstance(self, CollisionMatrix),
             scattering_event_class=scattering_event_class,
+            symmetrize_tetrahedra=self._pp.symmetrize_tetrahedra,
+            average_degenerate_weights=self._pp.average_degenerate_weights,
         )
 
     @property
@@ -635,10 +602,7 @@ class ImagSelfEnergy:
                 print("This routine is super slow and only for the test.")
                 self._run_py_with_band_indices_with_g()
         else:
-            print(
-                "get_triplets_integration_weights must be executed "
-                "before calling this method."
-            )
+            print("integration_weights have to be given before calling this method.")
             import sys
 
             sys.exit(1)
@@ -660,10 +624,7 @@ class ImagSelfEnergy:
                 print("This routine is super slow and only for the test.")
                 self._run_py_with_frequency_points_with_g()
         else:
-            print(
-                "get_triplets_integration_weights must be executed "
-                "before calling this method."
-            )
+            print("integration_weights have to be given before calling this method.")
             import sys
 
             sys.exit(1)
@@ -1392,13 +1353,18 @@ def _get_imag_self_energy_at_sigma(
         detailed_gamma_at_gp_at_j = detailed_gamma_at_gp[j]
 
     if _frequency_points is None:
+        assert interaction.triplets_at_q is not None
         assert interaction.phonons is not None
         frequencies = interaction.phonons.frequencies[grid_point]
         ise.integration_weights = compute_integration_weights(
-            interaction,
+            interaction.triplets_at_q,
+            interaction.phonons,
+            interaction.bz_grid,
             frequencies[interaction.band_indices],
             sigma,
             scattering_event_class=scattering_event_class,
+            symmetrize_tetrahedra=interaction.symmetrize_tetrahedra,
+            average_degenerate_weights=interaction.average_degenerate_weights,
         )
         for k, t in enumerate(temperatures):
             ise.temperature = t
@@ -1602,6 +1568,8 @@ def run_ise_at_frequency_points_batch(
             "%d batches." % (len(_frequency_points), len(batches))
         )
 
+    assert interaction.triplets_at_q is not None
+    assert interaction.phonons is not None
     for bi, fpts_batch in enumerate(batches):
         if log_level:
             print("%d/%d: %s" % (bi + 1, len(batches), fpts_batch + 1))
@@ -1609,10 +1577,14 @@ def run_ise_at_frequency_points_batch(
 
         ise.frequency_points = _frequency_points[fpts_batch]
         ise.integration_weights = compute_integration_weights(
-            interaction,
+            interaction.triplets_at_q,
+            interaction.phonons,
+            interaction.bz_grid,
             _frequency_points[fpts_batch],
             sigma,
             scattering_event_class=scattering_event_class,
+            symmetrize_tetrahedra=interaction.symmetrize_tetrahedra,
+            average_degenerate_weights=interaction.average_degenerate_weights,
         )
         for ll, t in enumerate(temperatures):
             ise.temperature = t

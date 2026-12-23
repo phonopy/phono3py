@@ -17,10 +17,9 @@ from phono3py.other.isotope import Isotope
 from phono3py.phonon3.imag_self_energy import (
     ImagSelfEnergy,
     average_by_degeneracy,
-    compute_integration_weights,
 )
 from phono3py.phonon3.interaction import Interaction
-from phono3py.phonon3.triplets import get_triplets_at_q
+from phono3py.phonon3.triplets import compute_integration_weights, get_triplets_at_q
 
 
 def run_collision_at_grid_points_batched_rust(
@@ -442,11 +441,19 @@ class RTAScatteringSolver:
         if is_strength_common:
             self._run_common_interaction_strength()
 
+        assert self._pp.triplets_at_q is not None
         assert self._pp.phonons is not None
         frequencies = self._pp.phonons.frequencies[grid_point][self._pp.band_indices]
         for j, sigma in enumerate(self._sigmas):
             weights = compute_integration_weights(
-                self._pp, frequencies, sigma, sigma_cutoff=self._sigma_cutoff
+                self._pp.triplets_at_q,
+                self._pp.phonons,
+                self._pp.bz_grid,
+                frequencies,
+                sigma,
+                sigma_cutoff=self._sigma_cutoff,
+                symmetrize_tetrahedra=self._pp.symmetrize_tetrahedra,
+                average_degenerate_weights=self._pp.average_degenerate_weights,
             )
             if self._read_pp:
                 self._read_interaction_strength(grid_point, sigma, weights.g_zero)

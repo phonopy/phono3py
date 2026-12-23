@@ -250,7 +250,7 @@ class Interaction:
             averaged over the degenerate bands at q' and at q'' of each
             triplet. Without the average, the imaginary part of the
             self-energy depends on the choice of eigenvectors in the
-            degenerate subspaces. See get_triplets_integration_weights.
+            degenerate subspaces. See compute_integration_weights.
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust', used by ``run``.
         grid_phonons : GridPhonons, optional

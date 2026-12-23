@@ -7,10 +7,8 @@ import numpy as np
 import pytest
 
 from phono3py import Phono3py
-from phono3py.phonon3.imag_self_energy import (
-    ImagSelfEnergy,
-    compute_integration_weights,
-)
+from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
+from phono3py.phonon3.triplets import compute_integration_weights
 
 
 @pytest.mark.parametrize(
@@ -248,7 +246,14 @@ def _get_gamma_with_ave_pp(
     for i, gp in enumerate(grid_points):
         ise.set_grid_point(gp)
         frequencies = pp.phonons.frequencies[gp]
-        ise.integration_weights = compute_integration_weights(pp, frequencies, None)
+        ise.integration_weights = compute_integration_weights(
+            pp.triplets_at_q,
+            pp.phonons,
+            pp.bz_grid,
+            frequencies,
+            None,
+            average_degenerate_weights=pp.average_degenerate_weights,
+        )
         num_band = len(frequencies)
         shape = (len(pp.triplets_at_q.triplets), num_band, num_band, num_band)
         ise.interaction_strength = np.array(

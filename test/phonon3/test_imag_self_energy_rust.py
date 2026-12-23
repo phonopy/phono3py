@@ -9,9 +9,9 @@ from phono3py import Phono3py
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.imag_self_energy import (
     ImagSelfEnergy,
-    compute_integration_weights,
     run_imag_self_energy_with_g_rust,
 )
+from phono3py.phonon3.triplets import compute_integration_weights
 
 pytest.importorskip("phonors")
 pytest.importorskip("phono3py._phono3py")
@@ -189,7 +189,9 @@ def _run_ise(ise: ImagSelfEnergy):
     frequency_points = ise.frequency_points
     if frequency_points is None:
         frequency_points = itr.phonons.frequencies[1]
-    ise.integration_weights = compute_integration_weights(itr, frequency_points, None)
+    ise.integration_weights = compute_integration_weights(
+        itr.triplets_at_q, itr.phonons, itr.bz_grid, frequency_points, None
+    )
     itr.run()
     ise.interaction_strength = itr.interaction_strength
     ise.run()
