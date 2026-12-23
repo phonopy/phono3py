@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import warnings
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any, Literal, NoReturn
 
 import numpy as np
@@ -25,6 +26,68 @@ from phono3py.phonon.solver import run_phonon_solver_with_eigvec_rotation
 from phono3py.phonon3.real_to_reciprocal import RealToReciprocal
 from phono3py.phonon3.reciprocal_to_normal import ReciprocalToNormal
 from phono3py.phonon3.triplets import get_nosym_triplets_at_q, get_triplets_at_q
+
+
+@dataclass(frozen=True)
+class TripletsAtQ:
+    """Triplets (q0, q1, q2) of one grid point q0.
+
+    The q-points are given by grid point indices, either in BZ-grid or in
+    GR-grid. See the details of the two grid systems at ``BZGrid`` of phonopy.
+
+    Attributes
+    ----------
+    triplets : ndarray
+        Symmetrically independent triplets in BZ-grid. The number is that of
+        the unique elements of triplets_map.
+        shape=(num_triplets, 3), dtype='int64'
+    weights : ndarray
+        Numbers of equivalent triplets. The sum is prod(D_diag).
+        shape=(num_triplets,), dtype='int64'
+    triplets_map : ndarray or None
+        Map from all triplets to the independent triplets. Each triplet is
+        represented by q1 in GR-grid. Triplets are equivalent by the stabilizer
+        of q0 and by the exchange of q1 and q2. None when it is not stored.
+        shape=(prod(D_diag),), dtype='int64'
+    q_map : ndarray or None
+        Map from all q-points to the irreducible q-points in GR-grid by the
+        stabilizer of q0. It differs from ir_grid_map of phonopy's
+        get_ir_grid_points, for which all symmetry operations are used. None
+        when it is not stored. shape=(prod(D_diag),), dtype='int64'
+
+    """
+
+    triplets: NDArray[np.int64]
+    weights: NDArray[np.int64]
+    triplets_map: NDArray[np.int64] | None = None
+    q_map: NDArray[np.int64] | None = None
+
+
+@dataclass(frozen=True)
+class InteractionStrength:
+    """Ph-ph interaction strength of the triplets of one grid point.
+
+    Attributes
+    ----------
+    values : ndarray
+        Squared absolute values of the ph-ph interaction, |Phi|^2, in eV^2.
+        shape=(num_triplets, num_specified_band, num_band, num_band),
+        dtype='double', order='C'
+    g_zero : ndarray or None
+        Elements of values that are not needed for the calculation of the
+        imaginary part of the self-energy are 1, and the others are 0. With the
+        tetrahedron method or with a cutoff of the smearing width, these
+        elements are outside the delta functions of the self-energy. When g_zero
+        is given, the calculation of |Phi|^2 is skipped for these elements, and
+        they are zero in values. This does not mean that |Phi|^2 is physically
+        zero. None when all elements were calculated.
+        shape=(num_triplets, num_specified_band, num_band, num_band),
+        dtype='byte', order='C'
+
+    """
+
+    values: NDArray[np.double]
+    g_zero: NDArray[np.byte] | None = None
 
 
 def run_interaction_rust(
@@ -90,33 +153,36 @@ def run_interaction_rust(
 
 
 class Interaction:
-    """Calculate ph-ph interaction on grid.
+    """Calculate ph-ph interaction strength |Phi|^2 on grid.
 
-    This class instance is the heart of phono3py calculation.
-    Many data are stored.
+    The interaction strength is calculated for the triplets (q0, q1, q2) of one
+    grid point q0 at a time:
 
-    The phonons are given by ``grid_phonons``. The following two steps have to be
-    done manually.
-    1) set_grid_point
-    2) run
+        interaction.set_grid_point(grid_point)
+        interaction.run()
+        interaction.interaction_strength
+
+    fc3, the phonons on the grid, and the settings are given when the instance
+    is created, and they are common to all grid points. The results that depend
+    on the grid point are stored in ``TripletsAtQ`` and ``InteractionStrength``.
+    These are not modified but replaced as a whole: set_grid_point() makes new
+    triplets and discards the interaction strength, and run() makes a new
+    interaction strength.
 
     Attributes
     ----------
-    interaction_strength
-    mesh_numbers
-    is_mesh_symmetry
-    fc3
-    dynamical_matrix
-    primitive
-    primitive_symmetry
-    bz_grid
-    band_indices
-    nac_params
-    zero_value_positions
-    frequency_factor_to_THz
-    cutoff_frequency
-    symmetrize_fc3q
-    make_r0_average
+    interaction_strength : ndarray or None
+        |Phi|^2 at the grid point. None until run() is called.
+    zero_value_positions : ndarray or None
+        g_zero of ``InteractionStrength``.
+    averaged_interaction : ndarray
+        Averaged ph-ph interaction P_qj of each band at the grid point.
+    phonons : Phonons or None
+        Phonons on all grid points.
+    bz_grid : BZGrid
+        Grid on which the phonons and the triplets are defined.
+    band_indices : ndarray
+        Bands at the grid point for which |Phi|^2 is calculated.
 
     """
 
@@ -137,7 +203,7 @@ class Interaction:
         make_r0_average: bool = False,
         cutoff_frequency: float | None = None,
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
-        openmp_per_triplets: bool | None = None,
+        openmp_per_triplets: bool | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,  # REMOVE-AT-V5
         average_degenerate_weights: bool = False,
@@ -169,8 +235,8 @@ class Interaction:
             Bands at the grid point for which the interaction is calculated.
             If None, all bands. shape=(bands,), dtype='int64'
         constant_averaged_interaction : float, optional
-            If given, the interaction strength is not calculated but set to
-            this value divided by the number of grid points.
+            If given, |Phi|^2 is not calculated but set to this value in eV^2
+            divided by the number of grid points.
         frequency_factor_to_THz : float, optional
             Used only with ``init_dynamical_matrix``, and will be removed in
             v5.0. Give it to ``GridPhonons`` instead.
@@ -178,13 +244,14 @@ class Interaction:
             Used only with ``init_dynamical_matrix``, and will be removed in
             v5.0. Give it to ``GridPhonons`` instead.
         unit_conversion : float, optional
-            Factor multiplied to the interaction strength. If None, the one
-            that gives it in eV^2 per grid point.
+            Factor multiplied to |Phi|^2. If None, the one that gives it in
+            eV^2.
         is_mesh_symmetry : bool, optional, default=True
-            Use the triplets irreducible by the symmetry of the grid point
-            instead of all triplets.
+            Use the triplets reduced by the stabilizer of the grid point. When
+            False, all triplets are used.
         symmetrize_fc3q : bool, optional, default=False
-            Symmetrize fc3 in phonon space by index permutation.
+            Symmetrize |Phi|^2 by permutation of the three phonons. Not
+            available with ``lang='C'``.
         make_r0_average : bool, optional, default=False
             Average the transformation of fc3 to reciprocal space over the
             three atoms of each triplet instead of taking it at the first.
@@ -194,8 +261,9 @@ class Interaction:
         lapack_zheev_uplo : str, optional
             Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool, optional
-            Distribute the OpenMP work over triplets when True and over bands
-            when False. If None, chosen automatically.
+            Deprecated and will be removed in v5.0. Used only with
+            ``lang='C'``. Distribute the OpenMP work over triplets when True
+            and over bands when False. If None, chosen automatically.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -297,22 +365,18 @@ class Interaction:
         self._average_degenerate_weights = average_degenerate_weights
         if lang in ("C", "Rust"):
             lang = resolve_lang(lang)
+        if lang == "C" and symmetrize_fc3q:  # REMOVE-AT-V5
+            raise RuntimeError("symmetrize_fc3q is not supported with lang='C'.")
         self._lang: Literal["C", "Python", "Rust"] = lang
         log_dispatch(lang, "Interaction.__init__")
 
         self._symprec = self._primitive_symmetry.tolerance
 
-        self._triplets_at_q: NDArray[np.int64] | None = None
-        self._weights_at_q: NDArray[np.int64] | None = None
-        self._triplets_map_at_q: NDArray[np.int64] | None = None
-        self._ir_map_at_q: NDArray[np.int64] | None = None
-        self._interaction_strength: NDArray[np.double] | None = None
-        self._g_zero: NDArray[np.byte] | None = None
+        self._triplets_at_q: TripletsAtQ | None = None
+        self._pp_strength: InteractionStrength | None = None
 
         # Set in the instance made by get_interaction_at_gamma().
         self._gamma_q_direction: NDArray[np.double] | None = None
-
-        self._band_index_count = 0
 
         self._svecs, self._multi = self._primitive.get_smallest_vectors()
         self._masses = self._primitive.masses
@@ -338,31 +402,40 @@ class Interaction:
         if self._triplets_at_q is None:
             raise RuntimeError("Set grid point first by set_grid_point().")
 
-        num_band = len(self._primitive) * 3
-        num_triplets = len(self._triplets_at_q)
+        # Bands are exchanged to symmetrize |Phi|^2, and all elements are needed.
+        if self._symmetrize_fc3q:
+            g_zero = None
 
-        self._interaction_strength = np.empty(
-            (num_triplets, len(self._band_indices), num_band, num_band),
-            dtype="double",
-            order="C",
-        )
-        if self._constant_averaged_interaction is None:
-            self._interaction_strength[:] = 0
-            if self._lang == "C":
-                self._run_c(g_zero)
-            elif self._lang == "Rust":
-                self._run_rust(g_zero)
-            else:
-                self._run_py()
-        else:
+        # Release the previous large array before making the new one.
+        self._pp_strength = None
+
+        num_band = len(self._primitive) * 3
+        num_triplets = len(self._triplets_at_q.triplets)
+        shape = (num_triplets, len(self._band_indices), num_band, num_band)
+
+        if self._constant_averaged_interaction is not None:
             num_grid = np.prod(self.mesh_numbers)
-            self._interaction_strength[:] = (
-                self._constant_averaged_interaction / num_grid
+            values = np.full(
+                shape, self._constant_averaged_interaction / num_grid, dtype="double"
             )
+            self._pp_strength = InteractionStrength(values)
+        else:
+            values = np.zeros(shape, dtype="double", order="C")
+            if self._lang == "C":
+                self._run_c(values, self._triplets_at_q.triplets, g_zero)
+                self._pp_strength = InteractionStrength(values, g_zero=g_zero)
+            elif self._lang == "Rust":
+                self._run_rust(values, self._triplets_at_q.triplets, g_zero)
+                self._pp_strength = InteractionStrength(values, g_zero=g_zero)
+            else:
+                self._run_py(values, self._triplets_at_q.triplets)
+                self._pp_strength = InteractionStrength(values)
 
     @property
     def interaction_strength(self) -> NDArray[np.double] | None:
         """Return ph-ph interaction strength.
+
+        None after set_grid_point() until run() is called.
 
         Returns
         -------
@@ -371,7 +444,7 @@ class Interaction:
             dtype='double', order='C'
 
         """
-        return self._interaction_strength
+        return None if self._pp_strength is None else self._pp_strength.values
 
     @property
     def mesh_numbers(self) -> NDArray[np.int64]:
@@ -450,11 +523,13 @@ class Interaction:
         See details at ``get_triplets_at_q``.
 
         """
+        if self._triplets_at_q is None:
+            return None, None, None, None
         return (
-            self._triplets_at_q,
-            self._weights_at_q,
-            self._triplets_map_at_q,
-            self._ir_map_at_q,
+            self._triplets_at_q.triplets,
+            self._triplets_at_q.weights,
+            self._triplets_at_q.triplets_map,
+            self._triplets_at_q.q_map,
         )
 
     @property
@@ -504,7 +579,7 @@ class Interaction:
         shape is same as that of interaction_strength, dtype='byte', order='C'
 
         """
-        return self._g_zero
+        return None if self._pp_strength is None else self._pp_strength.g_zero
 
     # REMOVE-AT-V5
     def get_phonons(
@@ -566,9 +641,14 @@ class Interaction:
         """Return cutoff phonon frequency to judge imaginary phonon."""
         return self._cutoff_frequency
 
+    # REMOVE-AT-V5
     @property
     def openmp_per_triplets(self) -> bool | None:
-        """Return whether OpenMP distribution over triplets or bands."""
+        """Return whether OpenMP distribution over triplets or bands.
+
+        Deprecated and will be removed in v5.0. Used only with lang='C'.
+
+        """
         return self._openmp_per_triplets
 
     @property
@@ -627,15 +707,15 @@ class Interaction:
         See Eq.(21) of PRB 91, 094306 (2015)
 
         """
-        if self._interaction_strength is None or self._weights_at_q is None:
+        if self._pp_strength is None or self._triplets_at_q is None:
             raise RuntimeError(
                 "Interaction strength and weights at q are not set. "
                 "Run Interaction.run() first."
             )
 
         # v[triplet, band0, band, band]
-        v = self._interaction_strength
-        w = self._weights_at_q
+        v = self._pp_strength.values
+        w = self._triplets_at_q.weights
         v_sum = np.dot(w, v.sum(axis=2).sum(axis=2))
         return v_sum / np.prod(v.shape[2:])
 
@@ -655,8 +735,7 @@ class Interaction:
         g_zero: NDArray[np.byte] | None = None,
     ) -> None:
         """Set interaction strength."""
-        self._interaction_strength = pp_strength
-        self._g_zero = g_zero
+        self._pp_strength = InteractionStrength(pp_strength, g_zero=g_zero)
 
     def get_interaction_at_gamma(
         self, nac_q_direction: Sequence[float] | NDArray[np.double]
@@ -688,17 +767,14 @@ class Interaction:
             interaction._gamma_q_direction
         )
         interaction._triplets_at_q = None
-        interaction._weights_at_q = None
-        interaction._triplets_map_at_q = None
-        interaction._ir_map_at_q = None
-        interaction._interaction_strength = None
-        interaction._g_zero = None
+        interaction._pp_strength = None
         return interaction
 
     def set_grid_point(self, grid_point: int, store_triplets_map: bool = False) -> None:
         """Set grid point and prepare grid point triplets.
 
-        The phonons on all grid points are solved first if needed.
+        The phonons on all grid points are solved first if needed. The
+        interaction strength of the previous grid point is discarded.
 
         Parameters
         ----------
@@ -706,77 +782,30 @@ class Interaction:
             Grid point index in the BZ grid. It has to be Gamma in the instance
             made by get_interaction_at_gamma().
         store_triplets_map : bool, optional
-            Store the maps of the triplets and of the ir-triplets. Default is
-            False.
+            Store triplets_map and q_map of ``TripletsAtQ``. Default is False.
 
         """
         self._check_grid_point(grid_point)
         self.run_phonon_solver()
         if not self._is_mesh_symmetry:
-            (
-                triplets_at_q,
-                weights_at_q,
-                triplets_map_at_q,
-                ir_map_at_q,
-            ) = get_nosym_triplets_at_q(grid_point, self._bz_grid)
+            found = get_nosym_triplets_at_q(grid_point, self._bz_grid)
+        elif self._gamma_q_direction is not None:
+            found = get_triplets_at_q(
+                grid_point,
+                self._bz_grid,
+                reciprocal_rotations=self._get_rotations_keeping_direction(),
+                is_time_reversal=False,
+            )
         else:
-            # Special treatment of symmetry is applied when q_direction is used
-            # at Gamma point = (0 0 0).
-            if self._gamma_q_direction is not None:
-                dq = self._gamma_q_direction / np.linalg.norm(self._gamma_q_direction)
-                rotations = []
-                for i, r in enumerate(self._bz_grid.reciprocal_operations):
-                    diff = np.dot(r, dq) - dq
-                    if (abs(diff) < 1e-5).all():
-                        rotations.append(self._bz_grid.rotations[i])
-                (
-                    triplets_at_q,
-                    weights_at_q,
-                    triplets_map_at_q,
-                    ir_map_at_q,
-                ) = get_triplets_at_q(
-                    grid_point,
-                    self._bz_grid,
-                    reciprocal_rotations=rotations,
-                    is_time_reversal=False,
-                )
-            else:
-                (
-                    triplets_at_q,
-                    weights_at_q,
-                    triplets_map_at_q,
-                    ir_map_at_q,
-                ) = get_triplets_at_q(grid_point, self._bz_grid)
-
-        reciprocal_lattice = np.linalg.inv(self._primitive.cell)
-        for triplet in triplets_at_q:
-            sum_q = (self._bz_grid.addresses[triplet]).sum(axis=0)
-            if (sum_q % self.mesh_numbers != 0).any():
-                print("============= Warning ==================")
-                print("%s" % triplet)
-                for tp in triplet:
-                    print(
-                        "%s %s"
-                        % (
-                            self._bz_grid.addresses[tp],
-                            np.linalg.norm(
-                                np.dot(
-                                    reciprocal_lattice,
-                                    self._bz_grid.addresses[tp]
-                                    / self.mesh_numbers.astype("double"),
-                                )
-                            ),
-                        )
-                    )
-                print("%s" % sum_q)
-                print("============= Warning ==================")
-
-        self._triplets_at_q = triplets_at_q
-        self._weights_at_q = weights_at_q
-
-        if store_triplets_map:
-            self._triplets_map_at_q = triplets_map_at_q
-            self._ir_map_at_q = ir_map_at_q
+            found = get_triplets_at_q(grid_point, self._bz_grid)
+        triplets, weights, triplets_map, q_map = found
+        self._triplets_at_q = TripletsAtQ(
+            triplets,
+            weights,
+            triplets_map=triplets_map if store_triplets_map else None,
+            q_map=q_map if store_triplets_map else None,
+        )
+        self._pp_strength = None
 
     # REMOVE-AT-V5
     def init_dynamical_matrix(
@@ -971,8 +1000,7 @@ class Interaction:
             DeprecationWarning,
             stacklevel=2,
         )
-        self._interaction_strength = None
-        self._g_zero = None
+        self._pp_strength = None
 
     def _set_fc3(
         self,
@@ -1005,18 +1033,21 @@ class Interaction:
             )
 
     # REMOVE-AT-V5
-    def _run_c(self, g_zero: NDArray[np.byte] | None) -> None:
+    def _run_c(
+        self,
+        interaction_strength: NDArray[np.double],
+        triplets_at_q: NDArray[np.int64],
+        g_zero: NDArray[np.byte] | None,
+    ) -> None:
         import phono3py._phono3py as phono3c  # type: ignore
 
-        assert self._interaction_strength is not None
-        assert self._triplets_at_q is not None
         phonons = self.phonons
         assert phonons is not None
 
         num_band = len(self._primitive) * 3
-        if g_zero is None or self._symmetrize_fc3q:
+        if g_zero is None:
             _g_zero = np.zeros(
-                self._interaction_strength.shape,
+                interaction_strength.shape,
                 dtype="byte",
                 order="C",
             )
@@ -1026,7 +1057,7 @@ class Interaction:
         # True: OpenMP over triplets
         # False: OpenMP over bands
         if self._openmp_per_triplets is None:
-            if len(self._triplets_at_q) > num_band:
+            if len(triplets_at_q) > num_band:
                 openmp_per_triplets = True
             else:
                 openmp_per_triplets = False
@@ -1034,11 +1065,11 @@ class Interaction:
             openmp_per_triplets = self._openmp_per_triplets
 
         phono3c.interaction(
-            self._interaction_strength,
+            interaction_strength,
             _g_zero,
             phonons.frequencies,
             phonons.eigenvectors,
-            self._triplets_at_q,
+            triplets_at_q,
             self._bz_grid.addresses,
             self._bz_grid.D_diag,
             self._bz_grid.Q,
@@ -1056,18 +1087,20 @@ class Interaction:
             self._cutoff_frequency,
             openmp_per_triplets * 1,
         )
-        self._interaction_strength *= self._unit_conversion
-        self._g_zero = g_zero
+        interaction_strength *= self._unit_conversion
 
-    def _run_rust(self, g_zero: NDArray[np.byte] | None) -> None:
-        assert self._interaction_strength is not None
-        assert self._triplets_at_q is not None
+    def _run_rust(
+        self,
+        interaction_strength: NDArray[np.double],
+        triplets_at_q: NDArray[np.int64],
+        g_zero: NDArray[np.byte] | None,
+    ) -> None:
         phonons = self.phonons
         assert phonons is not None
 
-        if g_zero is None or self._symmetrize_fc3q:
+        if g_zero is None:
             _g_zero = np.zeros(
-                self._interaction_strength.shape,
+                interaction_strength.shape,
                 dtype="byte",
                 order="C",
             )
@@ -1075,11 +1108,11 @@ class Interaction:
             _g_zero = g_zero
 
         run_interaction_rust(
-            self._interaction_strength,
+            interaction_strength,
             _g_zero,
             phonons.frequencies,
             phonons.eigenvectors,
-            self._triplets_at_q,
+            triplets_at_q,
             self._bz_grid.addresses,
             self._bz_grid.D_diag,
             self._bz_grid.Q,
@@ -1096,8 +1129,7 @@ class Interaction:
             self._all_shortest,
             self._cutoff_frequency,
         )
-        self._interaction_strength *= self._unit_conversion
-        self._g_zero = g_zero
+        interaction_strength *= self._unit_conversion
 
     def _get_initialized_grid_phonons(self) -> GridPhonons:
         """Return the GridPhonons instance, or raise if it does not exist yet."""
@@ -1113,7 +1145,18 @@ class Interaction:
                 "Gamma can be set as the grid point."
             )
 
-    def _run_py(self) -> None:
+    def _get_rotations_keeping_direction(self) -> NDArray[np.int64]:
+        """Return the rotations that keep the q-direction for NAC at Gamma."""
+        assert self._gamma_q_direction is not None
+        direction = self._gamma_q_direction / np.linalg.norm(self._gamma_q_direction)
+        diff = self._bz_grid.reciprocal_operations @ direction - direction
+        return self._bz_grid.rotations[(abs(diff) < 1e-5).all(axis=1)]
+
+    def _run_py(
+        self,
+        interaction_strength: NDArray[np.double],
+        triplets_at_q: NDArray[np.int64],
+    ) -> None:
         """Calculate the interaction strength in Python.
 
         This is the reference implementation of _run_rust. It is slow and
@@ -1121,8 +1164,6 @@ class Interaction:
         supported.
 
         """
-        assert self._interaction_strength is not None
-        assert self._triplets_at_q is not None
         phonons = self.phonons
         assert phonons is not None
 
@@ -1142,17 +1183,15 @@ class Interaction:
             cutoff_frequency=self._cutoff_frequency,
         )
 
-        for i, grid_triplet in enumerate(self._triplets_at_q):
-            print("%d / %d" % (i + 1, len(self._triplets_at_q)))
+        for i, grid_triplet in enumerate(triplets_at_q):
+            print("%d / %d" % (i + 1, len(triplets_at_q)))
             r2r.run(self._bz_grid.addresses[grid_triplet])
             fc3_reciprocal = r2r.get_fc3_reciprocal()
             assert fc3_reciprocal is not None
             r2n.run(fc3_reciprocal, grid_triplet)
             fc3_normal = r2n.get_reciprocal_to_normal()
             assert fc3_normal is not None
-            self._interaction_strength[i] = (
-                np.abs(fc3_normal) ** 2 * self._unit_conversion
-            )
+            interaction_strength[i] = np.abs(fc3_normal) ** 2 * self._unit_conversion
 
     def _get_all_shortest(self) -> None:
         """Return array indicating distances among three atoms are all shortest.

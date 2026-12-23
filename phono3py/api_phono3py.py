@@ -1175,7 +1175,7 @@ class Phono3py:
         frequency_scale_factor: float | None = None,
         symmetrize_fc3q: bool = False,
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
-        openmp_per_triplets: bool | None = None,
+        openmp_per_triplets: bool | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         average_degenerate_weights: bool = False,
@@ -1210,15 +1210,15 @@ class Phono3py:
             All phonon frequencies are scaled by this value. Default is None,
             which means phonon frequencies are not scaled.
         symmetrize_fc3q : bool, optional
-            fc3 in phonon space is symmetrized by permutation symmetry.
-            Default is False.
+            Ph-ph interaction strength is symmetrized by permutation of the
+            three phonons. Not available with ``lang='C'``. Default is False.
         lapack_zheev_uplo : str, optional
             Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool or None, optional, default is None
-            Normally this parameter should not be touched.
-            When `True`, ph-ph interaction strength calculation runs with
-            OpenMP distribution over triplets, and over bands when `False`.
-            `None` will choose one of them automatically.
+            Deprecated and will be removed in v5.0. Used only with
+            ``lang='C'``. When `True`, ph-ph interaction strength calculation
+            runs with OpenMP distribution over triplets, and over bands when
+            `False`. `None` will choose one of them automatically.
         symmetrize_tetrahedra : bool, optional
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
