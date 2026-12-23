@@ -658,26 +658,22 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     for with_detail in (False, True):
         ise = ImagSelfEnergy(interaction, with_detail=with_detail, lang=lang)
         ise.set_grid_point(1)
-        ise.frequency_points = frequency_points
         ise.temperature = temperature
         interaction.run()
         ise.interaction_strength = interaction.interaction_strength
         ise.integration_weights = _compute_weights(interaction, frequency_points, sigma)
-        ise.run()
-        results.append(ise)
-    total = results[0].imag_self_energy
+        results.append(_run_at_frequency_points(ise, len(frequency_points)))
+    total = results[0]["total"]
     assert abs(total).max() > 1e-3
-    np.testing.assert_allclose(results[1].imag_self_energy, total, rtol=1e-10)
+    np.testing.assert_allclose(results[1]["total"], total, rtol=1e-10)
     weights = interaction.triplets_at_q.weights
-    detailed_sum = np.einsum(
-        "t,ftbij->fb", weights, results[1].detailed_imag_self_energy
-    )
+    detailed_sum = np.einsum("t,ftbij->fb", weights, results[1]["detailed"])
     assert interaction.phonons is not None
     averaged_sum = average_by_degeneracy(
         detailed_sum, interaction.band_indices, interaction.phonons.degenerate_ids[1]
     )
     np.testing.assert_allclose(averaged_sum, total, rtol=1e-10, atol=1e-14)
-    ise_N, ise_U = results[1].get_imag_self_energy_N_and_U()
+    ise_N, ise_U = results[1]["N"], results[1]["U"]
     np.testing.assert_allclose(ise_N + ise_U, total, rtol=1e-10, atol=1e-14)
 
 
@@ -715,6 +711,50 @@ def _compute_weights(
         sigma,
         average_degenerate_weights=itr.average_degenerate_weights,
     )
+
+
+def _run_at_frequency_points(
+    ise: ImagSelfEnergy, num_frequency_points: int
+) -> dict[str, np.ndarray]:
+    """Run at each frequency point and return the stacked results."""
+    results: dict[str, list] = {"total": [], "detailed": [], "N": [], "U": []}
+    for i in range(num_frequency_points):
+        ise.run(frequency_point_index=i)
+        results["total"].append(ise.imag_self_energy)
+        if ise.detailed_imag_self_energy is not None:
+            results["detailed"].append(ise.detailed_imag_self_energy)
+            ise_N, ise_U = ise.get_imag_self_energy_N_and_U()
+            results["N"].append(ise_N)
+            results["U"].append(ise_U)
+    return {key: np.array(values) for key, values in results.items()}
+
+
+# REMOVE-AT-V5
+def test_frequency_points_deprecated(si_pbesol: Phono3py):
+    """run() with frequency_points gives the results at all the points."""
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    itr = si_pbesol.phph_interaction
+    ise = ImagSelfEnergy(itr, with_detail=True)
+    ise.set_grid_point(1)
+    ise.temperature = 300
+    frequency_points = np.linspace(0, 20, 5)
+    ise.integration_weights = _compute_weights(itr, frequency_points, None)
+    itr.run()
+    ise.interaction_strength = itr.interaction_strength
+    ref = _run_at_frequency_points(ise, len(frequency_points))
+    assert ref["total"].max() > 1e-3
+
+    with pytest.warns(DeprecationWarning, match="Give frequency_point_index"):
+        ise.frequency_points = frequency_points
+    with pytest.warns(DeprecationWarning, match="Give frequency_point_index"):
+        np.testing.assert_array_equal(ise.frequency_points, frequency_points)
+    ise.run()
+    np.testing.assert_array_equal(ise.imag_self_energy, ref["total"])
+    np.testing.assert_array_equal(ise.detailed_imag_self_energy, ref["detailed"])
+    ise_N, ise_U = ise.get_imag_self_energy_N_and_U()
+    np.testing.assert_array_equal(ise_N, ref["N"])
+    np.testing.assert_array_equal(ise_U, ref["U"])
 
 
 # REMOVE-AT-V5

@@ -183,10 +183,13 @@ def _build_ise(ph3: Phono3py, *, with_detail: bool, lang: str) -> ImagSelfEnergy
     return ise
 
 
-def _run_ise(ise: ImagSelfEnergy):
+def _run_ise(
+    ise: ImagSelfEnergy,
+    frequency_points: np.ndarray | None = None,
+    frequency_point_index: int | None = None,
+):
     """Run at grid point 1 with the tetrahedron method."""
     itr = ise._pp
-    frequency_points = ise.frequency_points
     if frequency_points is None:
         frequency_points = itr.phonons.frequencies[1]
     ise.integration_weights = compute_integration_weights(
@@ -194,7 +197,7 @@ def _run_ise(ise: ImagSelfEnergy):
     )
     itr.run()
     ise.interaction_strength = itr.interaction_strength
-    ise.run()
+    ise.run(frequency_point_index=frequency_point_index)
 
 
 def test_imag_self_energy_class_rust_vs_c_band(si_pbesol: Phono3py):
@@ -237,17 +240,12 @@ def test_imag_self_energy_class_rust_vs_c_detailed(si_pbesol: Phono3py):
 
 
 def test_imag_self_energy_class_rust_vs_c_freq_points(si_pbesol: Phono3py):
-    """ImagSelfEnergy frequency-point dispatch: lang='Rust' matches C."""
-    ise_c = _build_ise(si_pbesol, with_detail=False, lang="C")
-    ise_c.frequency_points = np.array([2.0, 6.0, 10.0], dtype="double")
-    _run_ise(ise_c)
-
-    ise_rust = _build_ise(si_pbesol, with_detail=False, lang="Rust")
-    ise_rust.frequency_points = np.array([2.0, 6.0, 10.0], dtype="double")
-    _run_ise(ise_rust)
-
-    assert ise_c.imag_self_energy is not None
-    assert ise_rust.imag_self_energy is not None
-    np.testing.assert_allclose(
-        ise_rust.imag_self_energy, ise_c.imag_self_energy, rtol=1e-10, atol=1e-14
-    )
+    """ImagSelfEnergy at frequency points: lang='Rust' matches C."""
+    frequency_points = np.array([2.0, 6.0, 10.0], dtype="double")
+    results: dict[str, list] = {"C": [], "Rust": []}
+    for lang, values in results.items():
+        ise = _build_ise(si_pbesol, with_detail=False, lang=lang)
+        for i in range(len(frequency_points)):
+            _run_ise(ise, frequency_points, frequency_point_index=i)
+            values.append(ise.imag_self_energy)
+    np.testing.assert_allclose(results["Rust"], results["C"], rtol=1e-10, atol=1e-14)

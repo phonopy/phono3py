@@ -301,6 +301,28 @@ interaction strengths when they are not given.
 `ImagSelfEnergy.get_integration_weights()` is also deprecated. Use
 `integration_weights.g` and `integration_weights.g_zero`.
 
+## Deprecated API: `ImagSelfEnergy.frequency_points`
+
+The `frequency_points` attribute and the `set_frequency_points()` method of
+`ImagSelfEnergy` are deprecated and will be removed in v5.0. To compute a
+spectrum, give the integration weights at the sampling frequency points, and give
+the index of a frequency point to `run()`.
+
+```python
+# v4.x
+ise.frequency_points = frequency_points
+ise.integration_weights = weights  # computed at frequency_points
+ise.run()
+spectrum = ise.imag_self_energy
+
+# v5.0
+ise.integration_weights = weights  # computed at frequency_points
+spectrum = []
+for i in range(len(frequency_points)):
+    ise.run(frequency_point_index=i)
+    spectrum.append(ise.imag_self_energy)
+```
+
 ## Deprecated API: `get_triplets_integration_weights`
 
 `phono3py.phonon3.triplets.get_triplets_integration_weights()` is deprecated and

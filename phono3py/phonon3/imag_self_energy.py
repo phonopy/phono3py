@@ -176,7 +176,7 @@ class ImagSelfEnergy:
         self._sigma: float | None = None  # REMOVE-AT-V5
         self._sigma_cutoff: float | None = None  # REMOVE-AT-V5
         self._temperature: float | None = None
-        self._frequency_points: NDArray[np.double] | None = None
+        self._frequency_points: NDArray[np.double] | None = None  # REMOVE-AT-V5
         self._grid_point: int | None = None
 
         if lang in ("C", "Rust"):
@@ -204,35 +204,57 @@ class ImagSelfEnergy:
             * get_physical_units().EV ** 2
         )
 
-    def run(self) -> None:
-        """Calculate imaginary-part of self-energies."""
+    def run(self, frequency_point_index: int | None = None) -> None:
+        """Calculate imaginary-part of self-energies.
+
+        Parameters
+        ----------
+        frequency_point_index : int or None, optional, default=None
+            With None, the integration weights have to be those at the
+            frequencies of the bands, and each band uses the weights at its own
+            frequency. To compute a spectrum, the integration weights are those
+            at sampling frequency points. This index selects one of the
+            points, and all the bands are computed at that point.
+
+        """
+        # REMOVE-AT-V5: old use with the frequency_points attribute
+        if frequency_point_index is None and self._frequency_points is not None:
+            self._run_at_all_frequency_points()
+            return
+
         if self._pp_strength is None:  # REMOVE-AT-V5
             self.run_interaction()
         assert self._pp_strength is not None
 
         num_band0 = self._pp_strength.shape[1]
+        self._imag_self_energy = np.zeros(num_band0, dtype="double")
+        if self._with_detail:
+            self._detailed_imag_self_energy = np.zeros_like(self._pp_strength)
+            self._ise_N = np.zeros(num_band0, dtype="double")
+            self._ise_U = np.zeros(num_band0, dtype="double")
+        self._run_with_integration_weights(frequency_point_index)
 
-        if self._frequency_points is None:
-            self._imag_self_energy = np.zeros(num_band0, dtype="double")
-            if self._with_detail:
-                self._detailed_imag_self_energy = np.empty_like(self._pp_strength)
-                self._detailed_imag_self_energy[:] = 0
-                self._ise_N = np.zeros_like(self._imag_self_energy)
-                self._ise_U = np.zeros_like(self._imag_self_energy)
-            self._run_with_band_indices()
-        else:
-            self._imag_self_energy = np.zeros(
-                (len(self._frequency_points), num_band0), order="C", dtype="double"
-            )
-            if self._with_detail:
-                self._detailed_imag_self_energy = np.zeros(
-                    (len(self._frequency_points),) + self._pp_strength.shape,
-                    order="C",
-                    dtype="double",
+    # REMOVE-AT-V5
+    def _run_at_all_frequency_points(self) -> None:
+        """Run at each of ``frequency_points`` and stack the results."""
+        assert self._frequency_points is not None
+        results = []
+        for i in range(len(self._frequency_points)):
+            self.run(frequency_point_index=i)
+            results.append(
+                (
+                    self._imag_self_energy,
+                    self._detailed_imag_self_energy,
+                    self._ise_N,
+                    self._ise_U,
                 )
-                self._ise_N = np.zeros_like(self._imag_self_energy)
-                self._ise_U = np.zeros_like(self._imag_self_energy)
-            self._run_with_frequency_points()
+            )
+        ise, detailed_ise, ise_N, ise_U = zip(*results, strict=True)
+        self._imag_self_energy = np.array(ise)
+        if self._with_detail:
+            self._detailed_imag_self_energy = np.array(detailed_ise)
+            self._ise_N = np.array(ise_N)
+            self._ise_U = np.array(ise_U)
 
     # REMOVE-AT-V5
     def run_interaction(self, is_full_pp: bool = True) -> None:
@@ -466,33 +488,53 @@ class ImagSelfEnergy:
         self._integration_weights = None
         self._pp_strength = None
 
+    # REMOVE-AT-V5
     @property
     def frequency_points(self) -> NDArray[np.double] | None:
-        """Getter and setter of sampling frequency points."""
+        """Getter and setter of sampling frequency points.
+
+        This attribute is deprecated and will be removed in v5.0. Give the index
+        of the frequency point to ``run``.
+
+        """
+        self._warn_deprecated_frequency_points("frequency_points")
         return self._frequency_points
 
+    # REMOVE-AT-V5
     @frequency_points.setter
     def frequency_points(self, frequency_points: NDArray[np.double] | None) -> None:
+        self._warn_deprecated_frequency_points("frequency_points")
+        self._set_frequency_points(frequency_points)
+
+    # REMOVE-AT-V5
+    def set_frequency_points(self, frequency_points: NDArray[np.double] | None) -> None:
+        """Set frequency points where spectrum calculation will be performed.
+
+        This method is deprecated and will be removed in v5.0. Give the index of
+        the frequency point to ``run``.
+
+        """
+        self._warn_deprecated_frequency_points("set_frequency_points()")
+        self._set_frequency_points(frequency_points)
+
+    # REMOVE-AT-V5
+    def _set_frequency_points(
+        self, frequency_points: NDArray[np.double] | None
+    ) -> None:
         if frequency_points is None:
             self._frequency_points = None
         else:
             self._frequency_points = np.array(frequency_points, dtype="double")
 
     # REMOVE-AT-V5
-    def set_frequency_points(self, frequency_points: NDArray[np.double] | None) -> None:
-        """Set frequency points where spectrum calculation will be performed.
-
-        This method is deprecated and will be removed in v5.0. Use the
-        ``frequency_points`` attribute.
-
-        """
+    @staticmethod
+    def _warn_deprecated_frequency_points(name: str) -> None:
         warnings.warn(
-            "ImagSelfEnergy.set_frequency_points() is deprecated and will be "
-            "removed in v5.0. Use the frequency_points attribute.",
+            f"ImagSelfEnergy.{name} is deprecated and will be removed in v5.0. "
+            "Give frequency_point_index to run().",
             DeprecationWarning,
-            stacklevel=2,
+            stacklevel=3,
         )
-        self.frequency_points = frequency_points
 
     @property
     def temperature(self) -> float | None:
@@ -581,55 +623,50 @@ class ImagSelfEnergy:
         self._integration_weights = None
         self._pp_strength = None
 
-    def _run_with_band_indices(self) -> None:
-        if self._integration_weights is not None:
-            if self._lang == "C":
-                if self._with_detail:
-                    # self._detailed_imag_self_energy.shape =
-                    #    (num_triplets, num_band0, num_band, num_band)
-                    # self._imag_self_energy is also set.
-                    self._run_c_detailed_with_band_indices_with_g()
-                else:
-                    # self._imag_self_energy.shape = (num_band0,)
-                    self._run_c_with_band_indices_with_g()
-            elif self._lang == "Rust":
-                if self._with_detail:
-                    self._run_rust_detailed_with_band_indices_with_g()
-                else:
-                    self._run_rust_with_band_indices_with_g()
-            else:
-                print("Running into _run_py_with_band_indices_with_g()")
-                print("This routine is super slow and only for the test.")
-                self._run_py_with_band_indices_with_g()
-        else:
+    def _run_with_integration_weights(
+        self, frequency_point_index: int | None = None
+    ) -> None:
+        if self._integration_weights is None:
             print("integration_weights have to be given before calling this method.")
             import sys
 
             sys.exit(1)
 
-    def _run_with_frequency_points(self) -> None:
-        if self._integration_weights is not None:
-            if self._lang == "C":
-                if self._with_detail:
-                    self._run_c_detailed_with_frequency_points_with_g()
-                else:
-                    self._run_c_with_frequency_points_with_g()
-            elif self._lang == "Rust":
-                if self._with_detail:
-                    self._run_rust_detailed_with_frequency_points_with_g()
-                else:
-                    self._run_rust_with_frequency_points_with_g()
+        if self._lang == "C":
+            if self._with_detail:
+                self._run_c_detailed(frequency_point_index)
             else:
-                print("Running into _run_py_with_frequency_points_with_g()")
-                print("This routine is super slow and only for the test.")
-                self._run_py_with_frequency_points_with_g()
+                self._run_c(frequency_point_index)
+        elif self._lang == "Rust":
+            if self._with_detail:
+                self._run_rust_detailed(frequency_point_index)
+            else:
+                self._run_rust(frequency_point_index)
         else:
-            print("integration_weights have to be given before calling this method.")
-            import sys
+            print("Running into _run_py()")
+            print("This routine is super slow and only for the test.")
+            self._run_py(frequency_point_index)
 
-            sys.exit(1)
+    def _get_weights_of_bands(
+        self, frequency_point_index: int | None
+    ) -> tuple[NDArray[np.double], NDArray[np.byte]]:
+        """Return g and g_zero with one element for each band of the grid point.
 
-    def _run_c_with_band_indices_with_g(self) -> None:
+        At a sampling frequency point, all the bands have the same weights.
+
+        """
+        assert self._pp_strength is not None
+        assert self._integration_weights is not None
+        g = self._integration_weights.g
+        g_zero = self._integration_weights.g_zero
+        if frequency_point_index is not None:
+            i = frequency_point_index
+            shape = self._pp_strength.shape
+            g = np.ascontiguousarray(np.broadcast_to(g[:, :, [i]], (len(g),) + shape))
+            g_zero = np.ascontiguousarray(np.broadcast_to(g_zero[:, [i]], shape))
+        return g, g_zero
+
+    def _run_c(self, frequency_point_index: int | None) -> None:
         import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
 
         assert self._pp_strength is not None
@@ -649,23 +686,22 @@ class ImagSelfEnergy:
             self._integration_weights.g,
             self._integration_weights.g_zero,
             self._cutoff_frequency,
-            -1,
+            -1 if frequency_point_index is None else frequency_point_index,
         )
         self._imag_self_energy *= self._unit_conversion
 
-    def _run_c_detailed_with_band_indices_with_g(self) -> None:
+    def _run_c_detailed(self, frequency_point_index: int | None) -> None:
         import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
 
         assert self._pp_strength is not None
         assert self._temperature is not None
-        assert self._integration_weights is not None
         assert self._detailed_imag_self_energy is not None
         assert self._ise_N is not None
         assert self._ise_U is not None
-        assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
         assert self._frequencies is not None
 
+        g, g_zero = self._get_weights_of_bands(frequency_point_index)
         phono3c.detailed_imag_self_energy_with_g(
             self._detailed_imag_self_energy,
             self._ise_N,  # Normal
@@ -676,8 +712,8 @@ class ImagSelfEnergy:
             self._pp.bz_grid.addresses,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
-            self._integration_weights.g,
-            self._integration_weights.g_zero,
+            g,
+            g_zero,
             self._cutoff_frequency,
         )
 
@@ -686,88 +722,7 @@ class ImagSelfEnergy:
         self._ise_U *= self._unit_conversion
         self._imag_self_energy = self._ise_N + self._ise_U
 
-    def _run_c_with_frequency_points_with_g(self) -> None:
-        import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
-
-        assert self._pp_strength is not None
-        assert self._temperature is not None
-        assert self._frequency_points is not None
-        assert self._imag_self_energy is not None
-        assert self._triplets_at_q is not None
-        assert self._frequencies is not None
-        assert self._integration_weights is not None
-        num_band0 = self._pp_strength.shape[1]
-        ise_at_f = np.zeros(num_band0, dtype="double")
-
-        for i in range(len(self._frequency_points)):
-            phono3c.imag_self_energy_with_g(
-                ise_at_f,
-                self._pp_strength,
-                self._triplets_at_q.triplets,
-                self._triplets_at_q.weights,
-                self._frequencies,
-                self._temperature
-                * get_physical_units().KB
-                / get_physical_units().THzToEv,
-                self._integration_weights.g,
-                self._integration_weights.g_zero,
-                self._cutoff_frequency,
-                i,
-            )
-            self._imag_self_energy[i] = ise_at_f
-        self._imag_self_energy *= self._unit_conversion
-
-    def _run_c_detailed_with_frequency_points_with_g(self) -> None:
-        import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
-
-        assert self._pp_strength is not None
-        assert self._temperature is not None
-        assert self._frequency_points is not None
-        assert self._detailed_imag_self_energy is not None
-        assert self._ise_N is not None
-        assert self._ise_U is not None
-        assert self._imag_self_energy is not None
-        assert self._triplets_at_q is not None
-        assert self._frequencies is not None
-        assert self._integration_weights is not None
-        num_band0 = self._pp_strength.shape[1]
-        g_shape = list(self._integration_weights.g.shape)
-        g_shape[2] = num_band0
-        g = np.zeros((2,) + self._pp_strength.shape, order="C", dtype="double")
-        detailed_ise_at_f = np.zeros(
-            self._detailed_imag_self_energy.shape[1:5], order="C", dtype="double"
-        )
-        ise_at_f_N = np.zeros(num_band0, dtype="double")
-        ise_at_f_U = np.zeros(num_band0, dtype="double")
-        _g_zero = np.zeros(g_shape, dtype="byte", order="C")
-
-        for i in range(len(self._frequency_points)):
-            for j in range(g.shape[2]):  # type: ignore
-                g[:, :, j, :, :] = self._integration_weights.g[:, :, i, :, :]
-                phono3c.detailed_imag_self_energy_with_g(
-                    detailed_ise_at_f,
-                    ise_at_f_N,
-                    ise_at_f_U,
-                    self._pp_strength,
-                    self._triplets_at_q.triplets,
-                    self._triplets_at_q.weights,
-                    self._pp.bz_grid.addresses,
-                    self._frequencies,
-                    self._temperature
-                    * get_physical_units().KB
-                    / get_physical_units().THzToEv,
-                    g,
-                    _g_zero,
-                    self._cutoff_frequency,
-                )
-            self._detailed_imag_self_energy[i] = (
-                detailed_ise_at_f * self._unit_conversion
-            )
-            self._ise_N[i] = ise_at_f_N * self._unit_conversion
-            self._ise_U[i] = ise_at_f_U * self._unit_conversion
-            self._imag_self_energy[i] = self._ise_N[i] + self._ise_U[i]
-
-    def _run_rust_with_band_indices_with_g(self) -> None:
+    def _run_rust(self, frequency_point_index: int | None) -> None:
         assert self._pp_strength is not None
         assert self._temperature is not None
         assert self._integration_weights is not None
@@ -785,21 +740,20 @@ class ImagSelfEnergy:
             self._integration_weights.g,
             self._integration_weights.g_zero,
             self._cutoff_frequency,
-            -1,
+            -1 if frequency_point_index is None else frequency_point_index,
         )
         self._imag_self_energy *= self._unit_conversion
 
-    def _run_rust_detailed_with_band_indices_with_g(self) -> None:
+    def _run_rust_detailed(self, frequency_point_index: int | None) -> None:
         assert self._pp_strength is not None
         assert self._temperature is not None
-        assert self._integration_weights is not None
         assert self._detailed_imag_self_energy is not None
         assert self._ise_N is not None
         assert self._ise_U is not None
-        assert self._imag_self_energy is not None
         assert self._triplets_at_q is not None
         assert self._frequencies is not None
 
+        g, g_zero = self._get_weights_of_bands(frequency_point_index)
         run_detailed_imag_self_energy_with_g_rust(
             self._detailed_imag_self_energy,
             self._ise_N,  # Normal
@@ -810,8 +764,8 @@ class ImagSelfEnergy:
             self._pp.bz_grid.addresses,
             self._frequencies,
             self._temperature * get_physical_units().KB / get_physical_units().THzToEv,
-            self._integration_weights.g,
-            self._integration_weights.g_zero,
+            g,
+            g_zero,
             self._cutoff_frequency,
         )
 
@@ -820,92 +774,20 @@ class ImagSelfEnergy:
         self._ise_U *= self._unit_conversion
         self._imag_self_energy = self._ise_N + self._ise_U
 
-    def _run_rust_with_frequency_points_with_g(self) -> None:
-        assert self._pp_strength is not None
-        assert self._temperature is not None
-        assert self._frequency_points is not None
-        assert self._imag_self_energy is not None
-        assert self._triplets_at_q is not None
-        assert self._frequencies is not None
-        assert self._integration_weights is not None
-        num_band0 = self._pp_strength.shape[1]
-        ise_at_f = np.zeros(num_band0, dtype="double")
-
-        for i in range(len(self._frequency_points)):
-            run_imag_self_energy_with_g_rust(
-                ise_at_f,
-                self._pp_strength,
-                self._triplets_at_q.triplets,
-                self._triplets_at_q.weights,
-                self._frequencies,
-                self._temperature
-                * get_physical_units().KB
-                / get_physical_units().THzToEv,
-                self._integration_weights.g,
-                self._integration_weights.g_zero,
-                self._cutoff_frequency,
-                i,
-            )
-            self._imag_self_energy[i] = ise_at_f
-        self._imag_self_energy *= self._unit_conversion
-
-    def _run_rust_detailed_with_frequency_points_with_g(self) -> None:
-        """Compute the detailed imag. self-energy at each frequency point.
-
-        The Rust function takes weights for each band index. At a frequency
-        point, the same weights are given to all the band indices.
-
-        """
-        assert self._pp_strength is not None
-        assert self._temperature is not None
-        assert self._frequency_points is not None
-        assert self._integration_weights is not None
-        assert self._detailed_imag_self_energy is not None
-        assert self._ise_N is not None
-        assert self._ise_U is not None
-        assert self._triplets_at_q is not None
-        assert self._frequencies is not None
-        pp_shape = self._pp_strength.shape
-
-        for i in range(len(self._frequency_points)):
-            run_detailed_imag_self_energy_with_g_rust(
-                self._detailed_imag_self_energy[i],
-                self._ise_N[i],
-                self._ise_U[i],
-                self._pp_strength,
-                self._triplets_at_q.triplets,
-                self._triplets_at_q.weights,
-                self._pp.bz_grid.addresses,
-                self._frequencies,
-                self._temperature
-                * get_physical_units().KB
-                / get_physical_units().THzToEv,
-                np.broadcast_to(
-                    self._integration_weights.g[:, :, [i]], (2,) + pp_shape
-                ),
-                np.broadcast_to(self._integration_weights.g_zero[:, [i]], pp_shape),
-                self._cutoff_frequency,
-            )
-
-        self._detailed_imag_self_energy *= self._unit_conversion
-        self._ise_N *= self._unit_conversion
-        self._ise_U *= self._unit_conversion
-        self._imag_self_energy = self._ise_N + self._ise_U
-
-    def _run_py_with_band_indices_with_g(self) -> None:
+    def _run_py(self, frequency_point_index: int | None) -> None:
         assert self._temperature is not None
         if self._temperature > 0:
-            self._ise_thm_with_band_indices()
+            self._run_py_at_finite_temperature(frequency_point_index)
         else:
-            self._ise_thm_with_band_indices_0K()
+            self._run_py_at_0K(frequency_point_index)
 
-    def _ise_thm_with_band_indices(self) -> None:
+    def _run_py_at_finite_temperature(self, frequency_point_index: int | None) -> None:
         assert self._frequencies is not None
         assert self._triplets_at_q is not None
         assert self._temperature is not None
         assert self._pp_strength is not None
-        assert self._integration_weights is not None
         assert self._imag_self_energy is not None
+        g, _ = self._get_weights_of_bands(frequency_point_index)
         freqs = self._frequencies[self._triplets_at_q.triplets[:, [1, 2]]]
         freqs = np.where(freqs > self._cutoff_frequency, freqs, 1)
         n = np.asarray(bose_einstein_dist(freqs, self._temperature))
@@ -923,8 +805,8 @@ class ImagSelfEnergy:
                 if f1 > self._cutoff_frequency and f2 > self._cutoff_frequency:
                     n2 = n[i, 0, j]
                     n3 = n[i, 1, k]
-                    g1 = self._integration_weights.g[0, i, :, j, k]
-                    g2_g3 = self._integration_weights.g[1, i, :, j, k]  # g2 - g3
+                    g1 = g[0, i, :, j, k]
+                    g2_g3 = g[1, i, :, j, k]  # g2 - g3
                     self._imag_self_energy[:] += (
                         ((n2 + n3 + 1) * g1 + (n2 - n3) * (g2_g3))
                         * interaction[:, j, k]
@@ -933,71 +815,17 @@ class ImagSelfEnergy:
 
         self._imag_self_energy *= self._unit_conversion
 
-    def _ise_thm_with_band_indices_0K(self) -> None:
+    def _run_py_at_0K(self, frequency_point_index: int | None) -> None:
         assert self._triplets_at_q is not None
         assert self._pp_strength is not None
-        assert self._integration_weights is not None
         assert self._imag_self_energy is not None
+        g, _ = self._get_weights_of_bands(frequency_point_index)
         for i, (w, interaction) in enumerate(
             zip(self._triplets_at_q.weights, self._pp_strength, strict=True)
         ):
             for j, k in list(np.ndindex(interaction.shape[1:])):
-                g1 = self._integration_weights.g[0, i, :, j, k]
+                g1 = g[0, i, :, j, k]
                 self._imag_self_energy[:] += g1 * interaction[:, j, k] * w
-
-        self._imag_self_energy *= self._unit_conversion
-
-    def _run_py_with_frequency_points_with_g(self) -> None:
-        assert self._temperature is not None
-        if self._temperature > 0:
-            self._ise_thm_with_frequency_points()
-        else:
-            self._ise_thm_with_frequency_points_0K()
-
-    def _ise_thm_with_frequency_points(self) -> None:
-        assert self._triplets_at_q is not None
-        assert self._pp_strength is not None
-        assert self._frequencies is not None
-        assert self._temperature is not None
-        assert self._integration_weights is not None
-        assert self._imag_self_energy is not None
-        for i, (tp, w, interaction) in enumerate(
-            zip(
-                self._triplets_at_q.triplets,
-                self._triplets_at_q.weights,
-                self._pp_strength,
-                strict=True,
-            )
-        ):
-            for j, k in list(np.ndindex(interaction.shape[1:])):
-                f1 = self._frequencies[tp[1]][j]
-                f2 = self._frequencies[tp[2]][k]
-                if f1 > self._cutoff_frequency and f2 > self._cutoff_frequency:
-                    n2 = bose_einstein_dist(f1, self._temperature)
-                    n3 = bose_einstein_dist(f2, self._temperature)
-                    g1 = self._integration_weights.g[0, i, :, j, k]
-                    g2_g3 = self._integration_weights.g[1, i, :, j, k]  # g2 - g3
-                    for ll in range(len(interaction)):
-                        self._imag_self_energy[:, ll] += (
-                            ((n2 + n3 + 1) * g1 + (n2 - n3) * (g2_g3))
-                            * interaction[ll, j, k]
-                            * w
-                        )
-
-        self._imag_self_energy *= self._unit_conversion
-
-    def _ise_thm_with_frequency_points_0K(self) -> None:
-        assert self._triplets_at_q is not None
-        assert self._pp_strength is not None
-        assert self._integration_weights is not None
-        assert self._imag_self_energy is not None
-        for i, (w, interaction) in enumerate(
-            zip(self._triplets_at_q.weights, self._pp_strength, strict=True)
-        ):
-            for j, k in list(np.ndindex(interaction.shape[1:])):
-                g1 = self._integration_weights.g[0, i, :, j, k]
-                for ll in range(len(interaction)):
-                    self._imag_self_energy[:, ll] += g1 * interaction[ll, j, k] * w
 
         self._imag_self_energy *= self._unit_conversion
 
@@ -1575,7 +1403,6 @@ def run_ise_at_frequency_points_batch(
             print("%d/%d: %s" % (bi + 1, len(batches), fpts_batch + 1))
             sys.stdout.flush()
 
-        ise.frequency_points = _frequency_points[fpts_batch]
         ise.integration_weights = compute_integration_weights(
             interaction.triplets_at_q,
             interaction.phonons,
@@ -1588,11 +1415,12 @@ def run_ise_at_frequency_points_batch(
         )
         for ll, t in enumerate(temperatures):
             ise.temperature = t
-            ise.run()
-            gamma[j, ll, i, :, fpts_batch] = ise.imag_self_energy
-            if write_gamma_detail or return_gamma_detail:
-                assert detailed_gamma_at_gp is not None
-                detailed_gamma_at_gp[ll, fpts_batch] = ise.detailed_imag_self_energy
+            for i_batch, i_fpts in enumerate(fpts_batch):
+                ise.run(frequency_point_index=i_batch)
+                gamma[j, ll, i, :, i_fpts] = ise.imag_self_energy
+                if write_gamma_detail or return_gamma_detail:
+                    assert detailed_gamma_at_gp is not None
+                    detailed_gamma_at_gp[ll, i_fpts] = ise.detailed_imag_self_energy
 
 
 def get_freq_points_batches(

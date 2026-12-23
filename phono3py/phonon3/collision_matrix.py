@@ -66,7 +66,7 @@ class CollisionMatrix(ImagSelfEnergy):
                     3, dtype="double", order="C"
                 ).reshape(1, 3, 3)
 
-    def run(self) -> None:
+    def run(self) -> None:  # type: ignore[override]
         """Calculate collision matrix at a grid point."""
         if self._pp_strength is None:  # REMOVE-AT-V5
             self.run_interaction()
@@ -88,7 +88,7 @@ class CollisionMatrix(ImagSelfEnergy):
                 dtype="double",
                 order="C",
             )
-        self._run_with_band_indices()
+        self._run_with_integration_weights()
         self._run_collision_matrix()
 
     def get_collision_matrix(self) -> NDArray[np.double] | None:
