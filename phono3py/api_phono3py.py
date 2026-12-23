@@ -1266,6 +1266,15 @@ class Phono3py:
                 stacklevel=2,
             )
 
+        # REMOVE-AT-V5
+        if openmp_per_triplets is not None:
+            warnings.warn(
+                "openmp_per_triplets parameter is deprecated and will be removed in "
+                "v5.0. It is used only with lang='C'.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         # REMOVE-AT-V5: used only by _recreate_interaction.
         self._init_phph_interaction_args = {
             "nac_q_direction": nac_q_direction,

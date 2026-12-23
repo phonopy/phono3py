@@ -298,6 +298,15 @@ class Interaction:
                 stacklevel=2,
             )
 
+        # REMOVE-AT-V5
+        if openmp_per_triplets is not None:
+            warnings.warn(
+                "openmp_per_triplets parameter is deprecated and will be removed in "
+                "v5.0. It is used only with lang='C'.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         if grid_phonons is not None:
             # REMOVE-AT-V5
             if (
@@ -549,9 +558,21 @@ class Interaction:
         """
         return self._band_indices
 
+    # REMOVE-AT-V5
     @property
     def nac_params(self) -> NacParams | None:
-        """Return NAC params, or None without NAC."""
+        """Return NAC params, or None without NAC.
+
+        This attribute is deprecated and will be removed in v5.0. Use
+        ``Phono3py.nac_params``.
+
+        """
+        warnings.warn(
+            "Interaction.nac_params is deprecated and will be removed in v5.0. "
+            "Use Phono3py.nac_params.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         dm = self.dynamical_matrix
         if isinstance(dm, DynamicalMatrixNAC):
             nac_params = dm.nac_params
@@ -661,9 +682,20 @@ class Interaction:
         """Return whether tetrahedron weights are averaged over the point group."""
         return self._symmetrize_tetrahedra
 
+    # REMOVE-AT-V5
     @property
     def exclude_gamma_acoustic(self) -> bool:
-        """Return whether the acoustic frequencies at Gamma are set to zero."""
+        """Return whether the acoustic frequencies at Gamma are set to zero.
+
+        This attribute is deprecated and will be removed in v5.0.
+
+        """
+        warnings.warn(
+            "Interaction.exclude_gamma_acoustic is deprecated and will be removed "
+            "in v5.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         return self._exclude_gamma_acoustic
 
     @property
