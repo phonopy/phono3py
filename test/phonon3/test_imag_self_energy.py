@@ -10,7 +10,12 @@ from phonopy.phonon.degeneracy import degenerate_sets
 
 from phono3py import Phono3py
 from phono3py._lang import have_c_ext
-from phono3py.phonon3.imag_self_energy import ImagSelfEnergy, average_by_degeneracy
+from phono3py.phonon3.imag_self_energy import (
+    ImagSelfEnergy,
+    average_by_degeneracy,
+    compute_integration_weights,
+)
+from phono3py.phonon3.interaction import Interaction
 
 
 def test_imag_self_energy_at_bands(si_pbesol: Phono3py):
@@ -649,14 +654,17 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     interaction = si_pbesol.phph_interaction
     assert interaction is not None
     results = []
+    frequency_points = np.linspace(0, 30, 7)
     for with_detail in (False, True):
         ise = ImagSelfEnergy(interaction, with_detail=with_detail, lang=lang)
         ise.set_grid_point(1)
-        ise.set_sigma(sigma)
-        ise.frequency_points = np.linspace(0, 30, 7)
+        ise.frequency_points = frequency_points
         ise.temperature = temperature
-        ise.run_interaction()
-        ise.run_integration_weights()
+        interaction.run()
+        ise.interaction_strength = interaction.interaction_strength
+        ise.integration_weights = compute_integration_weights(
+            interaction, frequency_points, sigma
+        )
         ise.run()
         results.append(ise)
     total = results[0].imag_self_energy
@@ -683,11 +691,71 @@ def test_get_integration_weights_deprecated(si_pbesol: Phono3py):
     ise = ImagSelfEnergy(si_pbesol.phph_interaction)
     ise.set_grid_point(1)
     assert ise.integration_weights is None
-    ise.run_integration_weights()
+    frequencies = si_pbesol.phph_interaction.phonons.frequencies[1]
+    ise.integration_weights = compute_integration_weights(
+        si_pbesol.phph_interaction, frequencies, None
+    )
     with pytest.warns(DeprecationWarning, match="Use the integration_weights"):
         g, g_zero = ise.get_integration_weights()
     assert g is ise.integration_weights.g
     assert g_zero is ise.integration_weights.g_zero
+
+
+# REMOVE-AT-V5
+@pytest.mark.parametrize("sigma", [None, 0.5])
+def test_deprecated_methods_driving_interaction(
+    si_pbesol: Phono3py, sigma: float | None
+):
+    """The deprecated methods give the same result as the attributes."""
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    itr = si_pbesol.phph_interaction
+    ise = ImagSelfEnergy(itr)
+    ise.set_grid_point(1)
+    ise.temperature = 300
+    weights = compute_integration_weights(itr, itr.phonons.frequencies[1], sigma)
+    itr.run(g_zero=weights.g_zero)
+    ise.integration_weights = weights
+    ise.interaction_strength = itr.interaction_strength
+    ise.run()
+    gamma = ise.imag_self_energy.copy()
+    strength = itr.interaction_strength.copy()
+    assert gamma.max() > 1e-3
+
+    with pytest.warns(DeprecationWarning, match="set_sigma"):
+        ise.set_sigma(sigma)
+    assert ise.integration_weights is None
+    assert ise.interaction_strength is None
+    with pytest.warns(DeprecationWarning, match="run_integration_weights"):
+        ise.run_integration_weights()
+    with pytest.warns(DeprecationWarning, match="run_interaction"):
+        ise.run_interaction(is_full_pp=False)
+    ise.run()
+    np.testing.assert_array_equal(ise.imag_self_energy, gamma)
+    with pytest.warns(DeprecationWarning, match="set_interaction_strength"):
+        ise.set_interaction_strength(2 * strength)
+    ise.run()
+    np.testing.assert_allclose(ise.imag_self_energy, 2 * gamma, rtol=1e-12)
+    with pytest.warns(DeprecationWarning, match="delete_integration_weights"):
+        ise.delete_integration_weights()
+    assert ise.integration_weights is None
+
+
+@pytest.mark.parametrize("sigmas", [[None], [None, 0.5]])
+def test_imag_self_energy_runs_interaction_once(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch, sigmas: list
+):
+    """The interaction strengths are computed once at each grid point."""
+    num_runs = []
+    run = Interaction.run
+    monkeypatch.setattr(
+        Interaction, "run", lambda self, **kw: num_runs.append(1) or run(self, **kw)
+    )
+    monkeypatch.setattr(si_pbesol, "sigmas", sigmas)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    si_pbesol.run_imag_self_energy([0, 1], [300], num_frequency_points=5)
+    assert len(num_runs) == 2
 
 
 def test_imag_self_energy_gamma_detail_band_index(
@@ -1296,10 +1364,11 @@ def test_imag_self_energy_average_degenerate_weights(
     def run_gammas() -> np.ndarray:
         ise = ImagSelfEnergy(itr)
         ise.set_grid_point(grid_point)
-        ise.set_sigma(None)
         ise.temperature = 300.0
-        ise.run_integration_weights()
-        ise.run_interaction(is_full_pp=False)
+        weights = compute_integration_weights(itr, frequencies[grid_point], None)
+        itr.run(g_zero=weights.g_zero)
+        ise.integration_weights = weights
+        ise.interaction_strength = itr.interaction_strength
         ise.run()
         assert ise.imag_self_energy is not None
         return ise.imag_self_energy.copy()

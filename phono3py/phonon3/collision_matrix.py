@@ -68,7 +68,7 @@ class CollisionMatrix(ImagSelfEnergy):
 
     def run(self) -> None:
         """Calculate collision matrix at a grid point."""
-        if self._pp_strength is None:
+        if self._pp_strength is None:  # REMOVE-AT-V5
             self.run_interaction()
         assert self._pp_strength is not None
 

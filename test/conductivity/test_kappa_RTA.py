@@ -7,7 +7,10 @@ import numpy as np
 import pytest
 
 from phono3py import Phono3py
-from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
+from phono3py.phonon3.imag_self_energy import (
+    ImagSelfEnergy,
+    compute_integration_weights,
+)
 
 
 @pytest.mark.parametrize(
@@ -239,13 +242,18 @@ def _get_gamma_with_ave_pp(
     temperature: float,
 ) -> np.ndarray:
     """Return gamma at grid points computed with averaged ph-ph interaction."""
-    ise = ImagSelfEnergy(ph3.phph_interaction)
+    pp = ph3.phph_interaction
+    ise = ImagSelfEnergy(pp)
     gamma = np.zeros_like(ave_pp)
     for i, gp in enumerate(grid_points):
         ise.set_grid_point(gp)
-        ise.set_sigma(None)
-        ise.run_integration_weights()
-        ise.set_averaged_pp_interaction(ave_pp[i])
+        frequencies = pp.phonons.frequencies[gp]
+        ise.integration_weights = compute_integration_weights(pp, frequencies, None)
+        num_band = len(frequencies)
+        shape = (len(pp.triplets_at_q.triplets), num_band, num_band, num_band)
+        ise.interaction_strength = np.array(
+            np.broadcast_to(ave_pp[i][:, None, None], shape)
+        ) / np.prod(pp.mesh_numbers)
         ise.temperature = temperature
         ise.run()
         gamma[i] = ise.imag_self_energy

@@ -247,10 +247,11 @@ class SpectralFunction:
             print("Running ph-ph interaction calculation...")
             sys.stdout.flush()
 
-        ise.run_interaction()
+        pp.run()
+        ise.interaction_strength = pp.interaction_strength
 
         for sigma_i, sigma in enumerate(self._sigmas):
-            self._run_gamma(ise, self._gp_index, sigma, sigma_i)
+            self._run_gamma(pp, ise, self._gp_index, sigma, sigma_i)
             self._run_delta(self._gp_index, sigma_i)
             self._run_spectral_function(self._gp_index, sigma_i)
 
@@ -313,6 +314,7 @@ class SpectralFunction:
 
     def _run_gamma(
         self,
+        pp: Interaction,
         ise: ImagSelfEnergy,
         i: int,
         sigma: float | None,
@@ -324,11 +326,12 @@ class SpectralFunction:
         assert self._frequency_points is not None
         assert self._temperatures is not None
         assert self._gammas is not None
-        ise.set_sigma(sigma)
         run_ise_at_frequency_points_batch(
             i,
             sigma_i,
             self._frequency_points,
+            pp,
+            sigma,
             ise,
             self._temperatures,
             self._gammas,

@@ -114,8 +114,79 @@ def run_detailed_imag_self_energy_with_g_rust(
     )
 
 
+def compute_integration_weights(
+    interaction: Interaction,
+    frequency_points: NDArray[np.double],
+    sigma: float | None,
+    sigma_cutoff: float | None = None,
+    is_collision_matrix: bool = False,
+    scattering_event_class: Literal[1, 2] | None = None,
+) -> IntegrationWeights:
+    """Compute integration weights at the grid point set in interaction.
+
+    Parameters
+    ----------
+    interaction : Interaction
+        Interaction instance with the grid point set.
+    frequency_points : ndarray
+        Frequencies at which the weights are computed.
+        shape=(num_freq_points,), dtype='double'
+    sigma : float or None
+        Width of the Gaussian. None selects the tetrahedron method.
+    sigma_cutoff : float or None, optional
+        Cutoff of the Gaussian in units of sigma. Default is None.
+    is_collision_matrix : bool, optional
+        When True, g[2] is computed, too. Default is False.
+    scattering_event_class : int or None, optional
+        With 1 or 2, g[0] or g[1] is set to zero, respectively. Default is
+        None.
+
+    """
+    g, g_zero = get_triplets_integration_weights(
+        interaction,
+        np.array(frequency_points, dtype="double"),
+        sigma,
+        sigma_cutoff=sigma_cutoff,
+        is_collision_matrix=is_collision_matrix,
+        average_degenerate_weights=interaction.average_degenerate_weights,
+    )
+    if scattering_event_class in (1, 2):
+        g[scattering_event_class - 1] = 0
+    return IntegrationWeights(g=g, g_zero=g_zero)
+
+
+def _warn_deprecated_driving_method(name: str, instead: str) -> None:
+    """Warn of the methods by which ImagSelfEnergy drives Interaction.
+
+    REMOVE-AT-V5
+
+    """
+    warnings.warn(
+        f"ImagSelfEnergy.{name}() is deprecated and will be removed in v5.0. {instead}",
+        DeprecationWarning,
+        stacklevel=3,
+    )
+
+
 class ImagSelfEnergy:
-    """Class for imaginary-part of self-energy of bubble diagram."""
+    """Class for imaginary-part of self-energy of bubble diagram.
+
+    The integration weights and the ph-ph interaction strengths are computed
+    outside this class, and are given before run() is called.
+
+    ::
+
+        ise = ImagSelfEnergy(pp)
+        ise.set_grid_point(grid_point)
+        frequency_points = pp.phonons.frequencies[grid_point][pp.band_indices]
+        weights = compute_integration_weights(pp, frequency_points, sigma)
+        pp.run(g_zero=weights.g_zero)
+        ise.integration_weights = weights
+        ise.interaction_strength = pp.interaction_strength
+        ise.temperature = 300
+        ise.run()
+
+    """
 
     def __init__(
         self,
@@ -141,8 +212,8 @@ class ImagSelfEnergy:
 
         """
         self._pp = interaction
-        self._sigma: float | None = None
-        self._sigma_cutoff: float | None = None
+        self._sigma: float | None = None  # REMOVE-AT-V5
+        self._sigma_cutoff: float | None = None  # REMOVE-AT-V5
         self._temperature: float | None = None
         self._frequency_points: NDArray[np.double] | None = None
         self._grid_point: int | None = None
@@ -174,7 +245,7 @@ class ImagSelfEnergy:
 
     def run(self) -> None:
         """Calculate imaginary-part of self-energies."""
-        if self._pp_strength is None:
+        if self._pp_strength is None:  # REMOVE-AT-V5
             self.run_interaction()
         assert self._pp_strength is not None
 
@@ -202,8 +273,18 @@ class ImagSelfEnergy:
                 self._ise_U = np.zeros_like(self._imag_self_energy)
             self._run_with_frequency_points()
 
+    # REMOVE-AT-V5
     def run_interaction(self, is_full_pp: bool = True) -> None:
-        """Calculate ph-ph interaction."""
+        """Calculate ph-ph interaction.
+
+        This method is deprecated and will be removed in v5.0. Use
+        ``Interaction.run`` and the ``interaction_strength`` attribute.
+
+        """
+        _warn_deprecated_driving_method(
+            "run_interaction",
+            "Use Interaction.run() and the interaction_strength attribute.",
+        )
         if (
             is_full_pp
             or self._frequency_points is not None
@@ -214,10 +295,21 @@ class ImagSelfEnergy:
             self._pp.run(g_zero=self._integration_weights.g_zero)
         self._pp_strength = self._pp.interaction_strength
 
+    # REMOVE-AT-V5
     def run_integration_weights(
         self, scattering_event_class: Literal[1, 2] | None = None
     ) -> None:
-        """Compute integration weights at grid points."""
+        """Compute integration weights at grid points.
+
+        This method is deprecated and will be removed in v5.0. Use
+        ``compute_integration_weights`` and the ``integration_weights``
+        attribute.
+
+        """
+        _warn_deprecated_driving_method(
+            "run_integration_weights",
+            "Use compute_integration_weights() and the integration_weights attribute.",
+        )
         if self._frequency_points is None:
             assert self._frequencies is not None
             assert self._grid_point is not None
@@ -228,18 +320,14 @@ class ImagSelfEnergy:
 
         from phono3py.phonon3.collision_matrix import CollisionMatrix
 
-        g, g_zero = get_triplets_integration_weights(
+        self._integration_weights = compute_integration_weights(
             self._pp,
-            np.array(f_points, dtype="double"),
+            f_points,
             self._sigma,
-            self._sigma_cutoff,
+            sigma_cutoff=self._sigma_cutoff,
             is_collision_matrix=isinstance(self, CollisionMatrix),
-            average_degenerate_weights=self._pp.average_degenerate_weights,
+            scattering_event_class=scattering_event_class,
         )
-
-        if scattering_event_class == 1 or scattering_event_class == 2:
-            g[scattering_event_class - 1] = 0
-        self._integration_weights = IntegrationWeights(g=g, g_zero=g_zero)
 
     @property
     def imag_self_energy(self) -> NDArray[np.double] | None:
@@ -309,8 +397,28 @@ class ImagSelfEnergy:
 
     @property
     def integration_weights(self) -> IntegrationWeights | None:
-        """Return integration weights. None until they are computed."""
+        """Setter and getter of integration weights."""
         return self._integration_weights
+
+    @integration_weights.setter
+    def integration_weights(self, integration_weights: IntegrationWeights) -> None:
+        self._integration_weights = integration_weights
+
+    @property
+    def interaction_strength(self) -> NDArray[np.double] | None:
+        """Setter and getter of ph-ph interaction strengths.
+
+        shape=(num_triplets, num_specified_band, num_band, num_band),
+        dtype='double', order='C'
+
+        """
+        return self._pp_strength
+
+    @interaction_strength.setter
+    def interaction_strength(
+        self, interaction_strength: NDArray[np.double] | None
+    ) -> None:
+        self._pp_strength = interaction_strength
 
     # REMOVE-AT-V5
     def get_integration_weights(
@@ -359,6 +467,7 @@ class ImagSelfEnergy:
             self._grid_point = None
         else:
             self._pp.set_grid_point(grid_point)
+            self._integration_weights = None
             self._pp_strength = None
             self._triplets_at_q = self._pp.triplets_at_q
             self._grid_point = grid_point
@@ -366,8 +475,17 @@ class ImagSelfEnergy:
             self._frequencies = self._pp.phonons.frequencies
             self._eigenvectors = self._pp.phonons.eigenvectors
 
+    # REMOVE-AT-V5
     def set_sigma(self, sigma: float | None, sigma_cutoff: float | None = None) -> None:
-        """Set sigma value. None means tetrahedron method."""
+        """Set sigma value. None means tetrahedron method.
+
+        This method is deprecated and will be removed in v5.0. Give sigma to
+        ``compute_integration_weights``.
+
+        """
+        _warn_deprecated_driving_method(
+            "set_sigma", "Give sigma to compute_integration_weights()."
+        )
         if sigma is None:
             self._sigma = None
         else:
@@ -378,7 +496,8 @@ class ImagSelfEnergy:
         else:
             self._sigma_cutoff = float(sigma_cutoff)
 
-        self.delete_integration_weights()
+        self._integration_weights = None
+        self._pp_strength = None
 
     @property
     def frequency_points(self) -> NDArray[np.double] | None:
@@ -436,14 +555,17 @@ class ImagSelfEnergy:
         )
         self.temperature = temperature
 
+    # REMOVE-AT-V5
     def set_averaged_pp_interaction(self, ave_pp: NDArray[np.double]) -> None:
         """Set averaged ph-ph interactions.
 
-        This is used for analysis of the calculated results by introducing
-        averaged value as an approximation.
-        Setting this, ph-ph interaction calculation will not be executed.
+        This method is deprecated and will be removed in v5.0. Use the
+        ``interaction_strength`` attribute.
 
         """
+        _warn_deprecated_driving_method(
+            "set_averaged_pp_interaction", "Use the interaction_strength attribute."
+        )
         assert self._triplets_at_q is not None
         num_triplets = len(self._triplets_at_q.triplets)
         num_band = len(self._pp.primitive) * 3
@@ -456,12 +578,21 @@ class ImagSelfEnergy:
         for i, v_ave in enumerate(ave_pp):
             self._pp_strength[:, i, :, :] = v_ave / num_grid
 
+    # REMOVE-AT-V5
     def set_interaction_strength(
         self,
         pp_strength: NDArray[np.double],
         g_zero: NDArray[np.byte] | None = None,
     ) -> None:
-        """Set ph-ph interaction strengths."""
+        """Set ph-ph interaction strengths.
+
+        This method is deprecated and will be removed in v5.0. Use the
+        ``interaction_strength`` attribute.
+
+        """
+        _warn_deprecated_driving_method(
+            "set_interaction_strength", "Use the interaction_strength attribute."
+        )
         self._pp_strength = pp_strength
         if g_zero is not None and self._integration_weights is not None:
             self._integration_weights = replace(
@@ -469,8 +600,17 @@ class ImagSelfEnergy:
             )
         self._pp.set_interaction_strength(pp_strength, g_zero=g_zero)
 
+    # REMOVE-AT-V5
     def delete_integration_weights(self) -> None:
-        """Delete large ndarray's."""
+        """Delete large ndarray's.
+
+        This method is deprecated and will be removed in v5.0.
+
+        """
+        _warn_deprecated_driving_method(
+            "delete_integration_weights",
+            "The arrays are replaced when new ones are given.",
+        )
         self._integration_weights = None
         self._pp_strength = None
 
@@ -1085,7 +1225,8 @@ def get_imag_self_energy(
             print("Grid point: %d" % gp)
             print("Number of ir-triplets: %d / %d" % (len(weights), weights.sum()))
 
-        ise.run_interaction()
+        pp.run()
+        ise.interaction_strength = pp.interaction_strength
         assert pp.phonons is not None
         frequencies = pp.phonons.frequencies[gp]
 
@@ -1183,7 +1324,6 @@ def _get_imag_self_energy_at_gp(
             else:
                 print("Tetrahedron method is used for BZ integration.")
 
-        ise.set_sigma(sigma)
         _get_imag_self_energy_at_sigma(
             gamma,
             detailed_gamma_at_gp,
@@ -1193,6 +1333,9 @@ def _get_imag_self_energy_at_gp(
             frequency_points,
             scattering_event_class,
             num_points_in_batch,
+            gp,
+            interaction,
+            sigma,
             ise,
             write_gamma_detail,
             return_gamma_detail,
@@ -1234,6 +1377,9 @@ def _get_imag_self_energy_at_sigma(
     _frequency_points: NDArray[np.double] | None,
     scattering_event_class: Literal[1, 2] | None,
     num_points_in_batch: int | None,
+    grid_point: int,
+    interaction: Interaction,
+    sigma: float | None,
     ise: ImagSelfEnergy,
     write_gamma_detail: bool,
     return_gamma_detail: bool,
@@ -1246,7 +1392,14 @@ def _get_imag_self_energy_at_sigma(
         detailed_gamma_at_gp_at_j = detailed_gamma_at_gp[j]
 
     if _frequency_points is None:
-        ise.run_integration_weights(scattering_event_class=scattering_event_class)
+        assert interaction.phonons is not None
+        frequencies = interaction.phonons.frequencies[grid_point]
+        ise.integration_weights = compute_integration_weights(
+            interaction,
+            frequencies[interaction.band_indices],
+            sigma,
+            scattering_event_class=scattering_event_class,
+        )
         for k, t in enumerate(temperatures):
             ise.temperature = t
             ise.run()
@@ -1259,6 +1412,8 @@ def _get_imag_self_energy_at_sigma(
             i,
             j,
             _frequency_points,
+            interaction,
+            sigma,
             ise,
             temperatures,
             gamma,
@@ -1417,6 +1572,8 @@ def run_ise_at_frequency_points_batch(
     i: int,
     j: int,
     _frequency_points: NDArray[np.double],
+    interaction: Interaction,
+    sigma: float | None,
     ise: ImagSelfEnergy,
     temperatures: NDArray[np.double],
     gamma: NDArray[np.double],
@@ -1451,7 +1608,12 @@ def run_ise_at_frequency_points_batch(
             sys.stdout.flush()
 
         ise.frequency_points = _frequency_points[fpts_batch]
-        ise.run_integration_weights(scattering_event_class=scattering_event_class)
+        ise.integration_weights = compute_integration_weights(
+            interaction,
+            _frequency_points[fpts_batch],
+            sigma,
+            scattering_event_class=scattering_event_class,
+        )
         for ll, t in enumerate(temperatures):
             ise.temperature = t
             ise.run()
