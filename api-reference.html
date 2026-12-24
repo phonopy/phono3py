@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>API reference &#8212; Phono3py v.4.14.0</title>
+    <title>API reference &#8212; Phono3py v.4.15.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=c6e2cd0a"></script>
+    <script src="_static/documentation_options.js?v=3a38f8e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -51,7 +51,7 @@
     <link rel="prev" title="Phono3py API" href="phono3py-api.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.14" />
+  <meta name="docsearch:version" content="4.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -176,7 +176,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.14.0</p>
+    <p class="title logo__title">Phono3py v.4.15.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -427,6 +427,7 @@
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonon_forces"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonon_forces</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonon_supercell_energies"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonon_supercell_energies</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phph_interaction"><code class="docutils literal notranslate"><span class="pre">Phono3py.phph_interaction</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonons"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonons</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.detailed_gammas"><code class="docutils literal notranslate"><span class="pre">Phono3py.detailed_gammas</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.grid"><code class="docutils literal notranslate"><span class="pre">Phono3py.grid</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.init_phph_interaction"><code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction()</span></code></a></li>
@@ -631,9 +632,10 @@ False, only the first atom is used. <code class="docutils literal notranslate"><
 rough backward compatibility with v2.x results.</p></li>
 <li><p><strong>symprec</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – Tolerance used to find crystal symmetry. Default is <code class="docutils literal notranslate"><span class="pre">1e-5</span></code>.</p></li>
 <li><p><strong>log_level</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – Verbosity control. Default is <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p></li>
-<li><p><strong>lang</strong> (<em>Literal</em><em>[</em><em>&quot;C&quot;</em><em>, </em><em>&quot;Rust&quot;</em><em>]</em><em>, </em><em>optional</em>) – Backend implementation for compute-heavy kernels. <code class="docutils literal notranslate"><span class="pre">&quot;C&quot;</span></code>
-uses the existing C extension; <code class="docutils literal notranslate"><span class="pre">&quot;Rust&quot;</span></code> selects the
-experimental phonors backend. Default is <code class="docutils literal notranslate"><span class="pre">&quot;Rust&quot;</span></code>.</p></li>
+<li><p><strong>lang</strong> (<em>Literal</em><em>[</em><em>&quot;C&quot;</em><em>, </em><em>&quot;Rust&quot;</em><em>]</em><em>, </em><em>optional</em>) – Backend implementation for compute-heavy kernels. <code class="docutils literal notranslate"><span class="pre">&quot;Rust&quot;</span></code>
+uses the phonors backend. <code class="docutils literal notranslate"><span class="pre">&quot;C&quot;</span></code> uses the C extension; it is
+deprecated, will be removed in v5.0, and emits a
+<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. Default is <code class="docutils literal notranslate"><span class="pre">&quot;Rust&quot;</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -647,7 +649,7 @@ experimental phonors backend. Default is <code class="docutils literal notransla
 <h2><code class="docutils literal notranslate"><span class="pre">Phono3py</span></code> class<a class="headerlink" href="#phono3py-class" title="Link to this heading">#</a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="phono3py.Phono3py">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">phono3py.</span></span><span class="sig-name descname"><span class="pre">Phono3py</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">unitcell</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">supercell_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">primitive_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">phonon_supercell_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cutoff_frequency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0001</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frequency_factor_to_THz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_symmetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_mesh_symmetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_grg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">SNF_coordinates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reciprocal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">make_r0_average</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symprec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">calculator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lang</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Rust'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">phono3py.</span></span><span class="sig-name descname"><span class="pre">Phono3py</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">unitcell</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">supercell_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">primitive_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'auto'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">phonon_supercell_matrix</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cutoff_frequency</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frequency_factor_to_THz</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_symmetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_mesh_symmetry</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">use_grg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">SNF_coordinates</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'reciprocal'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">make_r0_average</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symprec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-05</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">calculator</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">log_level</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lang</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Rust'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Phono3py main API.</p>
 <p>A <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code> instance is created from a unit cell, a supercell
@@ -701,7 +703,7 @@ overview of the typical workflow.</p>
 <li><p><strong>supercell_matrix</strong> (<em>Sequence</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>] </em><em>| </em><em>Sequence</em><em>[</em><em>Sequence</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>] </em><em>| </em><em>NDArray</em><em>[</em><em>np.int64</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>primitive_matrix</strong> (<em>Literal</em><em>[</em><em>'P'</em><em>, </em><em>'F'</em><em>, </em><em>'I'</em><em>, </em><em>'A'</em><em>, </em><em>'C'</em><em>, </em><em>'R'</em><em>, </em><em>'auto'</em><em>] </em><em>| </em><em>Sequence</em><em>[</em><em>Sequence</em><em>[</em><em>float</em><em>]</em><em>] </em><em>| </em><em>NDArray</em><em>[</em><em>np.double</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>phonon_supercell_matrix</strong> (<em>Sequence</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>] </em><em>| </em><em>Sequence</em><em>[</em><em>Sequence</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>] </em><em>| </em><em>NDArray</em><em>[</em><em>np.int64</em><em>] </em><em>| </em><em>None</em>)</p></li>
-<li><p><strong>cutoff_frequency</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a>)</p></li>
+<li><p><strong>cutoff_frequency</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>frequency_factor_to_THz</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em> | </em><em>None</em>)</p></li>
 <li><p><strong>is_symmetry</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
 <li><p><strong>is_mesh_symmetry</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>)</p></li>
@@ -743,6 +745,9 @@ experimental phonors backend.</p>
 <code class="docutils literal notranslate"><span class="pre">(p,</span> <span class="pre">s,</span> <span class="pre">s,</span> <span class="pre">3,</span> <span class="pre">3,</span> <span class="pre">3)</span></code> (compact), where <code class="docutils literal notranslate"><span class="pre">s</span></code> and <code class="docutils literal notranslate"><span class="pre">p</span></code> are the
 numbers of atoms in the supercell and the primitive cell.
 <code class="docutils literal notranslate"><span class="pre">dtype='double'</span></code>, <code class="docutils literal notranslate"><span class="pre">order='C'</span></code>.</p>
+<p>Setting fc3 resets <a class="reference internal" href="#phono3py.Phono3py.fc3_nonzero_indices" title="phono3py.Phono3py.fc3_nonzero_indices"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc3_nonzero_indices</span></code></a> and
+<a class="reference internal" href="#phono3py.Phono3py.fc3_cutoff" title="phono3py.Phono3py.fc3_cutoff"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc3_cutoff</span></code></a> to <code class="docutils literal notranslate"><span class="pre">None</span></code> because they describe the previous
+fc3. Set <a class="reference internal" href="#phono3py.Phono3py.fc3_nonzero_indices" title="phono3py.Phono3py.fc3_nonzero_indices"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc3_nonzero_indices</span></code></a> after fc3 if it is needed.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -771,6 +776,8 @@ was specified; <code class="docutils literal notranslate"><span class="pre">None
 <p><code class="docutils literal notranslate"><span class="pre">shape=(s,</span> <span class="pre">s,</span> <span class="pre">3,</span> <span class="pre">3)</span></code> (full) or <code class="docutils literal notranslate"><span class="pre">(p,</span> <span class="pre">s,</span> <span class="pre">3,</span> <span class="pre">3)</span></code> (compact),
 where <code class="docutils literal notranslate"><span class="pre">s</span></code> and <code class="docutils literal notranslate"><span class="pre">p</span></code> are the numbers of atoms in the supercell
 and the primitive cell. <code class="docutils literal notranslate"><span class="pre">dtype='double'</span></code>, <code class="docutils literal notranslate"><span class="pre">order='C'</span></code>.</p>
+<p>Setting fc2 resets <a class="reference internal" href="#phono3py.Phono3py.fc2_cutoff" title="phono3py.Phono3py.fc2_cutoff"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc2_cutoff</span></code></a> to <code class="docutils literal notranslate"><span class="pre">None</span></code> because it
+describes the previous fc2.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -784,7 +791,8 @@ was specified; <code class="docutils literal notranslate"><span class="pre">None
 <dl class="py property">
 <dt class="sig sig-object py" id="phono3py.Phono3py.force_constants">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">force_constants</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">float64</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#phono3py.Phono3py.force_constants" title="Link to this definition">#</a></dt>
-<dd><p>Return fc2. Phonopy-compatible alias for <a class="reference internal" href="#phono3py.Phono3py.fc2" title="phono3py.Phono3py.fc2"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc2</span></code></a>.</p>
+<dd><p>Return fc2.</p>
+<p>Deprecated. Use <a class="reference internal" href="#phono3py.Phono3py.fc2" title="phono3py.Phono3py.fc2"><code class="xref py py-attr docutils literal notranslate"><span class="pre">fc2</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -839,7 +847,7 @@ be supplied (not just the symmetrically independent ones).</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="phono3py.Phono3py.unitcell">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unitcell</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.13)"><span class="pre">PhonopyAtoms</span></a></span><a class="headerlink" href="#phono3py.Phono3py.unitcell" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">unitcell</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.14)"><span class="pre">PhonopyAtoms</span></a></span><a class="headerlink" href="#phono3py.Phono3py.unitcell" title="Link to this definition">#</a></dt>
 <dd><p>Return input unit cell.</p>
 </dd></dl>
 
@@ -1036,14 +1044,16 @@ is an <code class="docutils literal notranslate"><span class="pre">NDArray[np.in
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">masses</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">float64</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#phono3py.Phono3py.masses" title="Link to this definition">#</a></dt>
 <dd><p>Setter and getter of atomic masses of the primitive cell.</p>
 <p><code class="docutils literal notranslate"><span class="pre">shape=(atoms</span> <span class="pre">in</span> <span class="pre">primitive,)</span></code>, <code class="docutils literal notranslate"><span class="pre">dtype='double'</span></code>. Setting
-propagates the new masses to the unit cell, supercell, phonon
-primitive cell, and phonon supercell so that the cells stay
-consistent.</p>
+replaces the unit cell, supercell, primitive cell, phonon
+supercell, and phonon primitive cell with new ones that have the
+new masses. The unit cell given by the user and the cells obtained
+before are not changed. The new masses are used without calling
+<a class="reference internal" href="#phono3py.Phono3py.init_phph_interaction" title="phono3py.Phono3py.init_phph_interaction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">init_phph_interaction()</span></code></a> again.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="phono3py.Phono3py.supercells_with_displacements">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">supercells_with_displacements</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.13)"><span class="pre">PhonopyAtoms</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#phono3py.Phono3py.supercells_with_displacements" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">supercells_with_displacements</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.14)"><span class="pre">PhonopyAtoms</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#phono3py.Phono3py.supercells_with_displacements" title="Link to this definition">#</a></dt>
 <dd><p>Return the fc3 supercells with displacements applied.</p>
 <p>Built from the displacement dataset generated by
 <a class="reference internal" href="#phono3py.Phono3py.generate_displacements" title="phono3py.Phono3py.generate_displacements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">generate_displacements()</span></code></a>. Pair displacements that fall
@@ -1052,7 +1062,7 @@ outside the cutoff distance appear as <code class="docutils literal notranslate"
 
 <dl class="py property">
 <dt class="sig sig-object py" id="phono3py.Phono3py.phonon_supercells_with_displacements">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">phonon_supercells_with_displacements</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.13)"><span class="pre">PhonopyAtoms</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#phono3py.Phono3py.phonon_supercells_with_displacements" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">phonon_supercells_with_displacements</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://phonopy.github.io/phonopy/api-reference.html#phonopy.structure.atoms.PhonopyAtoms" title="(in phonopy v4.14)"><span class="pre">PhonopyAtoms</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#phono3py.Phono3py.phonon_supercells_with_displacements" title="Link to this definition">#</a></dt>
 <dd><p>Return the fc2 supercells with displacements applied.</p>
 <p>Built from the phonon displacement dataset generated by
 <a class="reference internal" href="#phono3py.Phono3py.generate_displacements" title="phono3py.Phono3py.generate_displacements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">generate_displacements()</span></code></a> or <a class="reference internal" href="#phono3py.Phono3py.generate_fc2_displacements" title="phono3py.Phono3py.generate_fc2_displacements"><code class="xref py py-meth docutils literal notranslate"><span class="pre">generate_fc2_displacements()</span></code></a>.</p>
@@ -1161,6 +1171,19 @@ initialization.</p>
 </dd></dl>
 
 <dl class="py property">
+<dt class="sig sig-object py" id="phono3py.Phono3py.phonons">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">phonons</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Phonons</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#phono3py.Phono3py.phonons" title="Link to this definition">#</a></dt>
+<dd><p>Return the harmonic phonons on all points of the BZ grid (<code class="docutils literal notranslate"><span class="pre">Phonons</span></code>).</p>
+<p>The phonons are solved first if needed. The attributes of the returned
+instance are <code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">eigenvectors</span></code> and <code class="docutils literal notranslate"><span class="pre">degenerate_ids</span></code>. The
+grid points are those of <a class="reference internal" href="#phono3py.Phono3py.grid" title="phono3py.Phono3py.grid"><code class="xref py py-attr docutils literal notranslate"><span class="pre">grid</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> before
+<a class="reference internal" href="#phono3py.Phono3py.init_phph_interaction" title="phono3py.Phono3py.init_phph_interaction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">init_phph_interaction()</span></code></a>.</p>
+<p>The arrays are those used in the calculations, not copies. The phonons at
+Gamma are those without NAC, also when <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> is given to
+<a class="reference internal" href="#phono3py.Phono3py.init_phph_interaction" title="phono3py.Phono3py.init_phph_interaction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">init_phph_interaction()</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py property">
 <dt class="sig sig-object py" id="phono3py.Phono3py.detailed_gammas">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">detailed_gammas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">float64</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#phono3py.Phono3py.detailed_gammas" title="Link to this definition">#</a></dt>
 <dd><p>Return scattering-event-resolved imaginary self-energies.</p>
@@ -1180,7 +1203,7 @@ been called.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="phono3py.Phono3py.init_phph_interaction">
-<span class="sig-name descname"><span class="pre">init_phph_interaction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nac_q_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constant_averaged_interaction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frequency_scale_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetrize_fc3q</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lapack_zheev_uplo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">openmp_per_triplets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetrize_tetrahedra</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_gamma_acoustic</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">average_degenerate_weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py.init_phph_interaction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py.init_phph_interaction" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">init_phph_interaction</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nac_q_direction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constant_averaged_interaction</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">frequency_scale_factor</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetrize_fc3q</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lapack_zheev_uplo</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">openmp_per_triplets</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">symmetrize_tetrahedra</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude_gamma_acoustic</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">average_degenerate_weights</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_symmetry_adapted</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py.init_phph_interaction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py.init_phph_interaction" title="Link to this definition">#</a></dt>
 <dd><p>Initialize ph-ph interaction calculation.</p>
 <p>This method creates an instance of Interaction class, which
 is necessary to run ph-ph interaction calculation.
@@ -1205,16 +1228,13 @@ Default value is None, which means this feature is not used.</p></li>
 Default is None, which means this feature is not used.</p></li>
 <li><p><strong>frequency_scale_factor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>optional</em>) – All phonon frequencies are scaled by this value. Default is None,
 which means phonon frequencies are not scaled.</p></li>
-<li><p><strong>symmetrize_fc3q</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – fc3 in phonon space is symmetrized by permutation symmetry.
-Default is False.</p></li>
-<li><p><strong>lapack_zheev_uplo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Deprecated and will be removed in v5.0. ‘L’ or ‘U’ that was passed
-to the LAPACK zheev phonon solver. Default is None, which means
-‘L’ is used. Supplying this parameter raises a
-<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>.</p></li>
-<li><p><strong>openmp_per_triplets</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em> or </em><em>None</em><em>, </em><em>optional</em><em>, </em><em>default is None</em>) – Normally this parameter should not be touched.
-When <cite>True</cite>, ph-ph interaction strength calculation runs with
-OpenMP distribution over triplets, and over bands when <cite>False</cite>.
-<cite>None</cite> will choose one of them automatically.</p></li>
+<li><p><strong>symmetrize_fc3q</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – Ph-ph interaction strength is symmetrized by permutation of the
+three phonons. Not available with <code class="docutils literal notranslate"><span class="pre">lang='C'</span></code>. Default is False.</p></li>
+<li><p><strong>lapack_zheev_uplo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – Deprecated. It has no effect and will be removed in v5.0.</p></li>
+<li><p><strong>openmp_per_triplets</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em> or </em><em>None</em><em>, </em><em>optional</em><em>, </em><em>default is None</em>) – Deprecated and will be removed in v5.0. Used only with
+<code class="docutils literal notranslate"><span class="pre">lang='C'</span></code>. When <cite>True</cite>, ph-ph interaction strength calculation
+runs with OpenMP distribution over triplets, and over bands when
+<cite>False</cite>. <cite>None</cite> will choose one of them automatically.</p></li>
 <li><p><strong>symmetrize_tetrahedra</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – When True, the integration weights of the tetrahedron method are
 averaged over the 24 tetrahedra rotated by all the point-group
 operations. The 24 tetrahedra are cut along one main diagonal, so
@@ -1226,12 +1246,19 @@ smallest absolute values are set to zero after the phonons are
 solved. The acoustic modes at Gamma are then zero on every
 platform, instead of small nonzero values from rounding.
 Isotope scattering in the thermal conductivity follows this
-choice. Default is False.</p></li>
+choice. When True, the default of <code class="docutils literal notranslate"><span class="pre">cutoff_frequency</span></code> of
+<code class="docutils literal notranslate"><span class="pre">Phono3py</span></code> is 0. Default is False.</p></li>
 <li><p><strong>average_degenerate_weights</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – When True, the integration weights of the tetrahedron method are
 averaged over the degenerate bands at q’ and at q’’ of each
 triplet. Without the average, the imaginary part of the
 self-energy and the collision matrix depend on the choice of
 eigenvectors in the degenerate subspaces. Default is False.</p></li>
+<li><p><strong>is_symmetry_adapted</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – When True, the degenerate bands at each q-point are found from the
+symmetry of the q-point, not from how close the frequencies are,
+and they have the same frequency. Isotope scattering in the
+thermal conductivity follows this choice. It is not used, with a
+warning, with the NAC method of Wang or when the primitive cell is
+not primitive. Default is False.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -1248,6 +1275,8 @@ eigenvectors in the degenerate subspaces. Default is False.</p></li>
 example, this information store in a file is read and passed to
 Phono3py instance by using this method. The grid_address is used
 for the consistency check.</p>
+<p>The phonons at Gamma are recalculated here without NAC, because the
+given ones may have been calculated with NAC along a q-direction.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1273,6 +1302,8 @@ shape=(num_grid_points, 3), dtype=int</p></li>
 <dt class="sig sig-object py" id="phono3py.Phono3py.get_phonon_data">
 <span class="sig-name descname"><span class="pre">get_phonon_data</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py.get_phonon_data"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py.get_phonon_data" title="Link to this definition">#</a></dt>
 <dd><p>Return phonon frequencies, eigenvectors, and grid addresses.</p>
+<p>Deprecated and will be removed in v5.0. Use <a class="reference internal" href="#phono3py.Phono3py.phonons" title="phono3py.Phono3py.phonons"><code class="xref py py-attr docutils literal notranslate"><span class="pre">phonons</span></code></a>. The grid
+addresses are <code class="docutils literal notranslate"><span class="pre">Phono3py.grid.addresses</span></code>.</p>
 <p>Grid addresses give the q-point location with respect to the
 reciprocal basis vectors by integers, with:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">q_points</span> <span class="o">=</span> <span class="n">grid_address</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s1">'double'</span><span class="p">)</span>
@@ -1308,17 +1339,14 @@ included).
 <dl class="py method">
 <dt class="sig sig-object py" id="phono3py.Phono3py.run_phonon_solver">
 <span class="sig-name descname"><span class="pre">run_phonon_solver</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">grid_points</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py.run_phonon_solver"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py.run_phonon_solver" title="Link to this definition">#</a></dt>
-<dd><p>Run harmonic phonon calculation on grid points.</p>
+<dd><p>Run harmonic phonon calculation on all grid points.</p>
+<p>Deprecated and will be removed in v5.0. The phonons are solved
+automatically when they are needed. Use <a class="reference internal" href="#phono3py.Phono3py.phonons" title="phono3py.Phono3py.phonons"><code class="xref py py-attr docutils literal notranslate"><span class="pre">phonons</span></code></a> to obtain them.</p>
+<p>Nothing is done when the phonons have already been solved.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>grid_points</strong> (<em>array_like</em><em> or </em><em>None</em><em>, </em><em>optional</em>) – A list of grid point indices of Phono3py.grid.addresses.
-Specifying None runs all phonons on the grid points unless
-those phonons were already calculated. Normally phonons at
-[0, 0, 0] point is already calculated before calling this method.
-Phonon calculations are performed automatically when needed
-internally for ph-ph calculation. Therefore calling this method
-is not necessary in most cases.
-The phonon results are obtained by Phono3py.get_phonon_data().</p>
+<dd class="field-odd"><p><strong>grid_points</strong> (<em>array_like</em><em> or </em><em>None</em><em>, </em><em>optional</em>) – This parameter has no effect. The phonons on all grid points are
+solved even when it is given.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
@@ -1646,6 +1674,8 @@ distance in atom triplets larger than cutoff_distance are set zero.</p></li>
 <dt class="sig sig-object py" id="phono3py.Phono3py.set_permutation_symmetry">
 <span class="sig-name descname"><span class="pre">set_permutation_symmetry</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="_modules/phono3py/api_phono3py.html#Phono3py.set_permutation_symmetry"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phono3py.Phono3py.set_permutation_symmetry" title="Link to this definition">#</a></dt>
 <dd><p>Enforce permutation symmetry to fc2 and fc3.</p>
+<p>Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+constants are not supported.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>
@@ -1659,6 +1689,8 @@ distance in atom triplets larger than cutoff_distance are set zero.</p></li>
 <dd><p>Enforce translation invariance.</p>
 <p>This subtracts drift divided by number of elements in each row and
 column.</p>
+<p>Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+constants are not supported.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>None</p>
@@ -2267,6 +2299,7 @@ constants.</p>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonon_forces"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonon_forces</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonon_supercell_energies"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonon_supercell_energies</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phph_interaction"><code class="docutils literal notranslate"><span class="pre">Phono3py.phph_interaction</span></code></a></li>
+<li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.phonons"><code class="docutils literal notranslate"><span class="pre">Phono3py.phonons</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.detailed_gammas"><code class="docutils literal notranslate"><span class="pre">Phono3py.detailed_gammas</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.grid"><code class="docutils literal notranslate"><span class="pre">Phono3py.grid</span></code></a></li>
 <li class="toc-h4 nav-item toc-entry"><a class="reference internal nav-link" href="#phono3py.Phono3py.init_phph_interaction"><code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction()</span></code></a></li>

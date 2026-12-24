@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Migrating toward phono3py v5 &#8212; Phono3py v.4.14.0</title>
+    <title>Migrating toward phono3py v5 &#8212; Phono3py v.4.15.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=c6e2cd0a"></script>
+    <script src="_static/documentation_options.js?v=3a38f8e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -53,7 +53,7 @@
     <link rel="prev" title="Migrating from phono3py v3 to v4" href="migration-v4.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.14" />
+  <meta name="docsearch:version" content="4.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -178,7 +178,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.14.0</p>
+    <p class="title logo__title">Phono3py v.4.15.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -380,9 +380,33 @@
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero">Changed default: acoustic frequencies at Gamma set to zero</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-degenerate-modes-found-from-symmetry">Changed default: degenerate modes found from symmetry</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">Changed default: isotope tetrahedron weights from both sides of vertices</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons-and-the-old-set-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-setting-phonons-of-phono3pyisotope-and-isotope-after-creation">Deprecated API: setting phonons of <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> after creation</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-attributes-of-interaction">Deprecated API: attributes of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-triplets-at-q-of-interaction-and-jointdos">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_at_q</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-methods-of-imagselfenergy-that-compute-its-inputs">Deprecated API: methods of <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> that compute its inputs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-imagselfenergy-frequency-points">Deprecated API: <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy.frequency_points</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-triplets-integration-weights">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_integration_weights</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-parameter-openmp-per-triplets">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">openmp_per_triplets</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-interaction-init-dynamical-matrix">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.init_dynamical_matrix</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-behavior-changing-force-constants-nac-params-or-masses-after-init-phph-interaction">Changed behavior: changing force constants, <code class="docutils literal notranslate"><span class="pre">nac_params</span></code> or <code class="docutils literal notranslate"><span class="pre">masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-api-functions-in-phono3py-phonon-solver">Changed API: functions in <code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonon-data-and-run-phonon-solver-of-phono3py">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonon_data</span></code> and <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code> of <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#removed-api-nac-q-direction-of-interaction-and-jointdos">Removed API: <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-phonon-solver-with-rotated-eigenvectors">Deprecated API: phonon solver with rotated eigenvectors</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-parameter-grid-points-of-run-phonon-solver">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">grid_points</span></code> of <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-interaction-delete-interaction-strength">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.delete_interaction_strength</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-set-permutation-symmetry-and-set-translational-invariance">Deprecated API: <code class="docutils literal notranslate"><span class="pre">set_permutation_symmetry</span></code> and <code class="docutils literal notranslate"><span class="pre">set_translational_invariance</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-phono3py-force-constants">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Phono3py.force_constants</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-the-c-extension">Deprecated: the C extension</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-gruneisen-and-its-options">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> and its options</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-gv-delta-q">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-uplo-and-lapack-zheev-uplo">Deprecated: <code class="docutils literal notranslate"><span class="pre">--uplo</span></code> and <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-disp">Deprecated: <code class="docutils literal notranslate"><span class="pre">--disp</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-configuration-file-tags-compact-fc-and-mp">Deprecated configuration file tags: <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> and <code class="docutils literal notranslate"><span class="pre">MP</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-all-the-v5-0-defaults-now">Getting all the v5.0 defaults now</a></li>
 </ul>
             </nav>
@@ -413,10 +437,34 @@ final list.</p>
 <nav class="contents local" id="contents">
 <ul class="simple">
 <li><p><a class="reference internal" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero" id="id1">Changed default: acoustic frequencies at Gamma set to zero</a></p></li>
-<li><p><a class="reference internal" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes" id="id2">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></p></li>
-<li><p><a class="reference internal" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" id="id3">Changed default: isotope tetrahedron weights from both sides of vertices</a></p></li>
-<li><p><a class="reference internal" href="#deprecated-api-get-phonons-and-the-old-set-phonons" id="id4">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></p></li>
-<li><p><a class="reference internal" href="#getting-all-the-v5-0-defaults-now" id="id5">Getting all the v5.0 defaults now</a></p></li>
+<li><p><a class="reference internal" href="#changed-default-degenerate-modes-found-from-symmetry" id="id2">Changed default: degenerate modes found from symmetry</a></p></li>
+<li><p><a class="reference internal" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes" id="id3">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></p></li>
+<li><p><a class="reference internal" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" id="id4">Changed default: isotope tetrahedron weights from both sides of vertices</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-get-phonons" id="id5">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-setting-phonons-of-phono3pyisotope-and-isotope-after-creation" id="id6">Deprecated API: setting phonons of <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> after creation</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-attributes-of-interaction" id="id7">Deprecated API: attributes of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-get-triplets-at-q-of-interaction-and-jointdos" id="id8">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_at_q</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-methods-of-imagselfenergy-that-compute-its-inputs" id="id9">Deprecated API: methods of <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> that compute its inputs</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-imagselfenergy-frequency-points" id="id10">Deprecated API: <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy.frequency_points</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-get-triplets-integration-weights" id="id11">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_integration_weights</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-parameter-openmp-per-triplets" id="id12">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">openmp_per_triplets</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-interaction-init-dynamical-matrix" id="id13">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.init_dynamical_matrix</span></code></a></p></li>
+<li><p><a class="reference internal" href="#changed-behavior-changing-force-constants-nac-params-or-masses-after-init-phph-interaction" id="id14">Changed behavior: changing force constants, <code class="docutils literal notranslate"><span class="pre">nac_params</span></code> or <code class="docutils literal notranslate"><span class="pre">masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code></a></p></li>
+<li><p><a class="reference internal" href="#changed-api-functions-in-phono3py-phonon-solver" id="id15">Changed API: functions in <code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-get-phonon-data-and-run-phonon-solver-of-phono3py" id="id16">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonon_data</span></code> and <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code> of <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code></a></p></li>
+<li><p><a class="reference internal" href="#removed-api-nac-q-direction-of-interaction-and-jointdos" id="id17">Removed API: <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-phonon-solver-with-rotated-eigenvectors" id="id18">Deprecated API: phonon solver with rotated eigenvectors</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-parameter-grid-points-of-run-phonon-solver" id="id19">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">grid_points</span></code> of <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-interaction-delete-interaction-strength" id="id20">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.delete_interaction_strength</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-set-permutation-symmetry-and-set-translational-invariance" id="id21">Deprecated API: <code class="docutils literal notranslate"><span class="pre">set_permutation_symmetry</span></code> and <code class="docutils literal notranslate"><span class="pre">set_translational_invariance</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-api-phono3py-force-constants" id="id22">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Phono3py.force_constants</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-the-c-extension" id="id23">Deprecated: the C extension</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-gruneisen-and-its-options" id="id24">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> and its options</a></p></li>
+<li><p><a class="reference internal" href="#deprecated-gv-delta-q" id="id25">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-uplo-and-lapack-zheev-uplo" id="id26">Deprecated: <code class="docutils literal notranslate"><span class="pre">--uplo</span></code> and <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-disp" id="id27">Deprecated: <code class="docutils literal notranslate"><span class="pre">--disp</span></code></a></p></li>
+<li><p><a class="reference internal" href="#deprecated-configuration-file-tags-compact-fc-and-mp" id="id28">Deprecated configuration file tags: <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> and <code class="docutils literal notranslate"><span class="pre">MP</span></code></a></p></li>
+<li><p><a class="reference internal" href="#getting-all-the-v5-0-defaults-now" id="id29">Getting all the v5.0 defaults now</a></p></li>
 </ul>
 </nav>
 <section id="changed-default-acoustic-frequencies-at-gamma-set-to-zero">
@@ -430,6 +478,13 @@ point with the smallest absolute values to zero after the phonons are solved.
 The option is described under
 <a class="reference internal" href="command-options.html#exclude-gamma-acoustic-option"><span class="std std-ref">–exclude-gamma-acoustic</span></a>. It is off by
 default in v4.x and will be on by default in v5.0.</p>
+<p>This option also changes the default cutoff frequency. With the option, the
+default is 0. The option will be on by default in v5.0, so the default cutoff
+frequency will also be 0 in v5.0.</p>
+<p>Without the option, the default in v4.x is 0.01 THz in the command, and 0.0001
+THz in <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code> and <code class="docutils literal notranslate"><span class="pre">Phono3pyJointDos</span></code>. In v5.0, it will be 0.01 THz in all of
+them. To keep the v4.x value in Python after v5.0, pass <code class="docutils literal notranslate"><span class="pre">cutoff_frequency=1e-4</span></code>
+together with <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic=False</span></code>.</p>
 <p>To get the v5.0 result now, add <code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code> to the command, or
 <code class="docutils literal notranslate"><span class="pre">EXCLUDE_GAMMA_ACOUSTIC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> to the configuration file:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--exclude-gamma-acoustic
@@ -440,8 +495,33 @@ default in v4.x and will be on by default in v5.0.</p>
 keep the v4.x result after v5.0, use <code class="docutils literal notranslate"><span class="pre">--no-exclude-gamma-acoustic</span></code>,
 <code class="docutils literal notranslate"><span class="pre">EXCLUDE_GAMMA_ACOUSTIC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code> or <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic=False</span></code>.</p>
 </section>
+<section id="changed-default-degenerate-modes-found-from-symmetry">
+<h2><a class="toc-backref" href="#id2" role="doc-backlink">Changed default: degenerate modes found from symmetry</a><a class="headerlink" href="#changed-default-degenerate-modes-found-from-symmetry" title="Link to this heading">#</a></h2>
+<p>At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. In v4.x, two modes at a q-point are taken as degenerate when
+the difference of their frequencies is smaller than a threshold. The threshold
+is a small value chosen for convenience, such as 0.0001 THz, and it has no
+physical meaning. Two modes that are not degenerate by symmetry are also taken
+as degenerate when their frequencies happen to be close.</p>
+<p>The option <code class="docutils literal notranslate"><span class="pre">is_symmetry_adapted</span></code> finds the degenerate modes from the symmetry of
+the q-point. The modes of one degenerate set then have the same frequency. The
+calculated thermal conductivity can change slightly when the option is turned
+on, because the choice of the eigenvectors of degenerate modes changes. The
+option is described under
+<a class="reference internal" href="command-options.html#symmetry-adapted-option"><span class="std std-ref">–symmetry-adapted</span></a>. It is off by default in
+v4.x and will be on by default in v5.0.</p>
+<p>To get the v5.0 result now, add <code class="docutils literal notranslate"><span class="pre">--symmetry-adapted</span></code> to the command, or
+<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> to the configuration file:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--symmetry-adapted
+</pre></div>
+</div>
+<p>From Python, pass <code class="docutils literal notranslate"><span class="pre">is_symmetry_adapted=True</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">Phono3pyJointDos</span></code> or <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>. To
+keep the v4.x result after v5.0, use <code class="docutils literal notranslate"><span class="pre">--no-symmetry-adapted</span></code>,
+<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code> or <code class="docutils literal notranslate"><span class="pre">is_symmetry_adapted=False</span></code>.</p>
+</section>
 <section id="changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes">
-<h2><a class="toc-backref" href="#id2" role="doc-backlink">Changed default: triplet tetrahedron weights averaged over degenerate modes</a><a class="headerlink" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id3" role="doc-backlink">Changed default: triplet tetrahedron weights averaged over degenerate modes</a><a class="headerlink" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes" title="Link to this heading">#</a></h2>
 <p>At some q-points, two or three phonon modes have the same frequency. Any
 orthonormal combination of their eigenvectors is also a set of eigenvectors,
 and the combination returned by the eigenvalue solver depends on the linear
@@ -467,7 +547,7 @@ or <code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERA
 <code class="docutils literal notranslate"><span class="pre">average_degenerate_weights=False</span></code>.</p>
 </section>
 <section id="changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">
-<h2><a class="toc-backref" href="#id3" role="doc-backlink">Changed default: isotope tetrahedron weights from both sides of vertices</a><a class="headerlink" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id4" role="doc-backlink">Changed default: isotope tetrahedron weights from both sides of vertices</a><a class="headerlink" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices" title="Link to this heading">#</a></h2>
 <p>The isotope scattering rate of a phonon mode at <span class="math notranslate nohighlight">\(\mathbf{q}\)</span> is calculated with
 the integration weights of the tetrahedron method at the frequency of that mode.
 The vertices of the tetrahedra include <span class="math notranslate nohighlight">\(\mathbf{q}\)</span> itself and the grid points
@@ -493,15 +573,17 @@ by default in v4.x and will be on by default in v5.0.</p>
 <code class="docutils literal notranslate"><span class="pre">--no-isotope-two-sided-weights</span></code>, <code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>,
 <code class="docutils literal notranslate"><span class="pre">use_isotope_two_sided_weights=False</span></code> or <code class="docutils literal notranslate"><span class="pre">use_two_sided_weights=False</span></code>.</p>
 </section>
-<section id="deprecated-api-get-phonons-and-the-old-set-phonons">
-<h2><a class="toc-backref" href="#id4" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a><a class="headerlink" href="#deprecated-api-get-phonons-and-the-old-set-phonons" title="Link to this heading">#</a></h2>
+<section id="deprecated-api-get-phonons">
+<h2><a class="toc-backref" href="#id5" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code></a><a class="headerlink" href="#deprecated-api-get-phonons" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">Interaction.get_phonons()</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos.get_phonons()</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope.get_phonons()</span></code>
 return the tuple of frequencies, eigenvectors and <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code>. They emit a
-<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and will be removed in v5.0. Instead, the <code class="docutils literal notranslate"><span class="pre">phonons</span></code>
-property of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> returns a
-<code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver.PhononData</span></code> instance whose attributes are
-<code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">eigenvectors</span></code>, <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code> and <code class="docutils literal notranslate"><span class="pre">degenerate_ids</span></code>. The arrays
-are those used in the instance, not copies.</p>
+<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> and will be removed in v5.0. Use the <code class="docutils literal notranslate"><span class="pre">phonons</span></code> property
+instead.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">phonons</span></code> property of <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code>, <code class="docutils literal notranslate"><span class="pre">Interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code>
+returns a <code class="docutils literal notranslate"><span class="pre">phono3py.phonon.grid_phonons.Phonons</span></code> instance. Its attributes are
+<code class="docutils literal notranslate"><span class="pre">frequencies</span></code>, <code class="docutils literal notranslate"><span class="pre">eigenvectors</span></code> and <code class="docutils literal notranslate"><span class="pre">degenerate_ids</span></code>. The phonons on all grid
+points are solved first if needed, so <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code> is not included. The arrays
+are those used in the calculation, not copies.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
 <span class="n">frequencies</span><span class="p">,</span> <span class="n">eigenvectors</span><span class="p">,</span> <span class="n">phonon_done</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">get_phonons</span><span class="p">()</span>
 
@@ -509,16 +591,402 @@ are those used in the instance, not copies.</p>
 <span class="n">phonons</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">phonons</span>
 <span class="n">frequencies</span> <span class="o">=</span> <span class="n">phonons</span><span class="o">.</span><span class="n">frequencies</span>
 <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">phonons</span><span class="o">.</span><span class="n">eigenvectors</span>
-<span class="n">phonon_done</span> <span class="o">=</span> <span class="n">phonons</span><span class="o">.</span><span class="n">phonon_done</span>
 </pre></div>
 </div>
-<p>Passing frequencies, eigenvectors and <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code> to
-<code class="docutils literal notranslate"><span class="pre">Isotope.set_phonons(frequencies,</span> <span class="pre">eigenvectors,</span> <span class="pre">phonon_done,</span> <span class="pre">dm=None)</span></code> is
-deprecated in the same way. Pass a <code class="docutils literal notranslate"><span class="pre">PhononData</span></code> instance,
-<code class="docutils literal notranslate"><span class="pre">Isotope.set_phonons(phonons,</span> <span class="pre">dm=None)</span></code>. Pass <code class="docutils literal notranslate"><span class="pre">dm</span></code> by keyword.</p>
+<p><code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver.PhononData</span></code> will be removed in v5.0. Before phono3py
+v4.15, the <code class="docutils literal notranslate"><span class="pre">phonons</span></code> property of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code>
+returned it.</p>
+</section>
+<section id="deprecated-api-setting-phonons-of-phono3pyisotope-and-isotope-after-creation">
+<h2><a class="toc-backref" href="#id6" role="doc-backlink">Deprecated API: setting phonons of <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> after creation</a><a class="headerlink" href="#deprecated-api-setting-phonons-of-phono3pyisotope-and-isotope-after-creation" title="Link to this heading">#</a></h2>
+<p>This section is for scripts that create <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code> or <code class="docutils literal notranslate"><span class="pre">Isotope</span></code>. Scripts
+that use <code class="docutils literal notranslate"><span class="pre">Phono3py.run_thermal_conductivity</span></code> do not need to be changed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope.init_dynamical_matrix()</span></code> is deprecated and will be removed in
+v5.0. Pass the second-order force constants and their supercell to
+<code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">iso</span> <span class="o">=</span> <span class="n">Phono3pyIsotope</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">primitive</span><span class="p">)</span>
+<span class="n">iso</span><span class="o">.</span><span class="n">init_dynamical_matrix</span><span class="p">(</span><span class="n">fc2</span><span class="p">,</span> <span class="n">supercell</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span><span class="p">)</span>
+
+<span class="c1"># v5.0</span>
+<span class="n">iso</span> <span class="o">=</span> <span class="n">Phono3pyIsotope</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">fc2</span><span class="o">=</span><span class="n">fc2</span><span class="p">,</span> <span class="n">supercell</span><span class="o">=</span><span class="n">supercell</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Isotope.init_dynamical_matrix()</span></code>, <code class="docutils literal notranslate"><span class="pre">Isotope.set_phonons()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Isotope.set_nac__qdirection()</span></code> are deprecated and will be removed in v5.0. Pass
+the phonons to <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> as <code class="docutils literal notranslate"><span class="pre">phonons</span></code>, together with the grid as <code class="docutils literal notranslate"><span class="pre">bz_grid</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">isotope</span> <span class="o">=</span> <span class="n">Isotope</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="o">=</span><span class="n">bz_grid</span><span class="p">)</span>
+<span class="n">isotope</span><span class="o">.</span><span class="n">init_dynamical_matrix</span><span class="p">(</span><span class="n">fc2</span><span class="p">,</span> <span class="n">supercell</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span><span class="p">)</span>
+
+<span class="c1"># v5.0</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phono3py.phonon.grid_phonons</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridPhonons</span>
+
+<span class="n">grid_phonons</span> <span class="o">=</span> <span class="n">GridPhonons</span><span class="p">(</span><span class="n">fc2</span><span class="p">,</span> <span class="n">supercell</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span><span class="p">)</span>
+<span class="n">isotope</span> <span class="o">=</span> <span class="n">Isotope</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="o">=</span><span class="n">bz_grid</span><span class="p">,</span> <span class="n">phonons</span><span class="o">=</span><span class="n">grid_phonons</span><span class="o">.</span><span class="n">phonons</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>For the non-analytical term correction along a q-direction at <span class="math notranslate nohighlight">\(\Gamma\)</span>, pass
+<code class="docutils literal notranslate"><span class="pre">grid_phonons.copy_with_nac(nac_q_direction).phonons</span></code>.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">frequency_factor_to_THz</span></code> and <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic</span></code> parameters of <code class="docutils literal notranslate"><span class="pre">Isotope</span></code>
+will also be removed in v5.0. Pass them to <code class="docutils literal notranslate"><span class="pre">GridPhonons</span></code>. Passing them to <code class="docutils literal notranslate"><span class="pre">Isotope</span></code>
+together with <code class="docutils literal notranslate"><span class="pre">phonons</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope.set_sigma()</span></code> is deprecated and will be removed in v5.0. It has no
+effect. Pass <code class="docutils literal notranslate"><span class="pre">sigmas</span></code> to <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>.</p>
+</section>
+<section id="deprecated-api-attributes-of-interaction">
+<h2><a class="toc-backref" href="#id7" role="doc-backlink">Deprecated API: attributes of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code></a><a class="headerlink" href="#deprecated-api-attributes-of-interaction" title="Link to this heading">#</a></h2>
+<p>The following attributes of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> are deprecated and will be removed in
+v5.0.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">phonon_all_done</span></code>: It is not necessary to check whether the phonons have been
+solved. The <code class="docutils literal notranslate"><span class="pre">phonons</span></code> property solves them first if needed.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">nac_params</span></code>: Use <code class="docutils literal notranslate"><span class="pre">Phono3py.nac_params</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic</span></code>: There is no replacement.</p></li>
+</ul>
+</section>
+<section id="deprecated-api-get-triplets-at-q-of-interaction-and-jointdos">
+<h2><a class="toc-backref" href="#id8" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_at_q</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a><a class="headerlink" href="#deprecated-api-get-triplets-at-q-of-interaction-and-jointdos" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Interaction.get_triplets_at_q()</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos.get_triplets_at_q()</span></code> are deprecated
+and will be removed in v5.0. Use the <code class="docutils literal notranslate"><span class="pre">triplets_at_q</span></code> attribute, whose arrays are
+obtained by their names.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">grid_point</span><span class="p">,</span> <span class="n">store_triplets_map</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">triplets</span><span class="p">,</span> <span class="n">weights</span><span class="p">,</span> <span class="n">triplets_map</span><span class="p">,</span> <span class="n">ir_map</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">get_triplets_at_q</span><span class="p">()</span>
+
+<span class="c1"># v5.0</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">grid_point</span><span class="p">)</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">triplets_at_q</span><span class="o">.</span><span class="n">triplets</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">triplets_at_q</span><span class="o">.</span><span class="n">weights</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">triplets_at_q</span><span class="o">.</span><span class="n">triplets_map</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">triplets_at_q</span><span class="o">.</span><span class="n">q_map</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">store_triplets_map</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">Interaction.set_grid_point()</span></code> is also
+deprecated. It has no effect, and the maps are always stored. The function
+<code class="docutils literal notranslate"><span class="pre">phono3py.phonon3.triplets.get_triplets_at_q</span></code> is not changed.</p>
+</section>
+<section id="deprecated-api-methods-of-imagselfenergy-that-compute-its-inputs">
+<h2><a class="toc-backref" href="#id9" role="doc-backlink">Deprecated API: methods of <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> that compute its inputs</a><a class="headerlink" href="#deprecated-api-methods-of-imagselfenergy-that-compute-its-inputs" title="Link to this heading">#</a></h2>
+<p>The integration weights and the ph-ph interaction strengths are computed outside
+<code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> and given to it. The following methods of <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> and
+<code class="docutils literal notranslate"><span class="pre">CollisionMatrix</span></code> are deprecated and will be removed in v5.0:
+<code class="docutils literal notranslate"><span class="pre">set_sigma()</span></code>, <code class="docutils literal notranslate"><span class="pre">run_integration_weights()</span></code>, <code class="docutils literal notranslate"><span class="pre">run_interaction()</span></code>,
+<code class="docutils literal notranslate"><span class="pre">set_interaction_strength()</span></code>, <code class="docutils literal notranslate"><span class="pre">set_averaged_pp_interaction()</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">delete_integration_weights()</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">phono3py.phonon3.imag_self_energy</span><span class="w"> </span><span class="kn">import</span> <span class="n">ImagSelfEnergy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phono3py.phonon3.triplets</span><span class="w"> </span><span class="kn">import</span> <span class="n">compute_integration_weights</span>
+
+<span class="c1"># v4.x</span>
+<span class="n">ise</span> <span class="o">=</span> <span class="n">ImagSelfEnergy</span><span class="p">(</span><span class="n">interaction</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">grid_point</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">set_sigma</span><span class="p">(</span><span class="n">sigma</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">run_integration_weights</span><span class="p">()</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">run_interaction</span><span class="p">(</span><span class="n">is_full_pp</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">temperature</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+
+<span class="c1"># v5.0</span>
+<span class="n">ise</span> <span class="o">=</span> <span class="n">ImagSelfEnergy</span><span class="p">(</span><span class="n">interaction</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">grid_point</span><span class="p">)</span>
+<span class="n">frequencies_at</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">phonons</span><span class="o">.</span><span class="n">frequencies</span><span class="p">[</span><span class="n">grid_point</span><span class="p">][</span><span class="n">interaction</span><span class="o">.</span><span class="n">band_indices</span><span class="p">]</span>
+<span class="n">weights</span> <span class="o">=</span> <span class="n">compute_integration_weights</span><span class="p">(</span>
+    <span class="n">interaction</span><span class="o">.</span><span class="n">triplets_at_q</span><span class="p">,</span>
+    <span class="n">interaction</span><span class="o">.</span><span class="n">phonons</span><span class="p">,</span>
+    <span class="n">interaction</span><span class="o">.</span><span class="n">bz_grid</span><span class="p">,</span>
+    <span class="n">frequencies_at</span><span class="p">,</span>
+    <span class="n">sigma</span><span class="p">,</span>
+    <span class="n">symmetrize_tetrahedra</span><span class="o">=</span><span class="n">interaction</span><span class="o">.</span><span class="n">symmetrize_tetrahedra</span><span class="p">,</span>
+    <span class="n">average_degenerate_weights</span><span class="o">=</span><span class="n">interaction</span><span class="o">.</span><span class="n">average_degenerate_weights</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">g_zero</span><span class="o">=</span><span class="n">weights</span><span class="o">.</span><span class="n">g_zero</span><span class="p">)</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">integration_weights</span> <span class="o">=</span> <span class="n">weights</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">interaction_strength</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">interaction_strength</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">temperature</span> <span class="o">=</span> <span class="mi">300</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>For <code class="docutils literal notranslate"><span class="pre">CollisionMatrix</span></code>, <code class="docutils literal notranslate"><span class="pre">is_collision_matrix=True</span></code> is given to
+<code class="docutils literal notranslate"><span class="pre">compute_integration_weights</span></code>. In v5.0, <code class="docutils literal notranslate"><span class="pre">run()</span></code> no longer computes the
+interaction strengths when they are not given.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy.get_integration_weights()</span></code> is also deprecated. Use
+<code class="docutils literal notranslate"><span class="pre">integration_weights.g</span></code> and <code class="docutils literal notranslate"><span class="pre">integration_weights.g_zero</span></code>.</p>
+</section>
+<section id="deprecated-api-imagselfenergy-frequency-points">
+<h2><a class="toc-backref" href="#id10" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy.frequency_points</span></code></a><a class="headerlink" href="#deprecated-api-imagselfenergy-frequency-points" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">frequency_points</span></code> attribute and the <code class="docutils literal notranslate"><span class="pre">set_frequency_points()</span></code> method of
+<code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> are deprecated and will be removed in v5.0. To compute a
+spectrum, give the integration weights at the sampling frequency points, and give
+the index of a frequency point to <code class="docutils literal notranslate"><span class="pre">run()</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">frequency_points</span> <span class="o">=</span> <span class="n">frequency_points</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">integration_weights</span> <span class="o">=</span> <span class="n">weights</span>  <span class="c1"># computed at frequency_points</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="n">ise</span><span class="o">.</span><span class="n">imag_self_energy</span>
+
+<span class="c1"># v5.0</span>
+<span class="n">ise</span><span class="o">.</span><span class="n">integration_weights</span> <span class="o">=</span> <span class="n">weights</span>  <span class="c1"># computed at frequency_points</span>
+<span class="n">spectrum</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">frequency_points</span><span class="p">)):</span>
+    <span class="n">ise</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">frequency_point_index</span><span class="o">=</span><span class="n">i</span><span class="p">)</span>
+    <span class="n">spectrum</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ise</span><span class="o">.</span><span class="n">imag_self_energy</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="deprecated-api-get-triplets-integration-weights">
+<h2><a class="toc-backref" href="#id11" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_integration_weights</span></code></a><a class="headerlink" href="#deprecated-api-get-triplets-integration-weights" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">phono3py.phonon3.triplets.get_triplets_integration_weights()</span></code> is deprecated and
+will be removed in v5.0. Use <code class="docutils literal notranslate"><span class="pre">compute_integration_weights()</span></code> in the same module as
+above. It does not take <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> or <code class="docutils literal notranslate"><span class="pre">JointDos</span></code>, but the triplets, the phonons,
+and the grid, and it returns <code class="docutils literal notranslate"><span class="pre">IntegrationWeights</span></code> with the attributes <code class="docutils literal notranslate"><span class="pre">g</span></code> and
+<code class="docutils literal notranslate"><span class="pre">g_zero</span></code>.</p>
+</section>
+<section id="deprecated-parameter-openmp-per-triplets">
+<h2><a class="toc-backref" href="#id12" role="doc-backlink">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">openmp_per_triplets</span></code></a><a class="headerlink" href="#deprecated-parameter-openmp-per-triplets" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">openmp_per_triplets</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Interaction</span></code> is deprecated and will be removed in v5.0. It is used only by the C
+extension.</p>
+</section>
+<section id="deprecated-api-interaction-init-dynamical-matrix">
+<h2><a class="toc-backref" href="#id13" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.init_dynamical_matrix</span></code></a><a class="headerlink" href="#deprecated-api-interaction-init-dynamical-matrix" title="Link to this heading">#</a></h2>
+<p>This section is for scripts that create <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> directly. Scripts that use
+<code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code> do not need to be changed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Interaction.init_dynamical_matrix()</span></code> is deprecated and will be removed in v5.0.
+Make a <code class="docutils literal notranslate"><span class="pre">GridPhonons</span></code> instance from the second-order force constants, and pass it
+to <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> as <code class="docutils literal notranslate"><span class="pre">grid_phonons</span></code>. The phonons are solved when they are first
+needed.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">interaction</span> <span class="o">=</span> <span class="n">Interaction</span><span class="p">(</span><span class="n">primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="p">,</span> <span class="n">primitive_symmetry</span><span class="p">,</span> <span class="n">fc3</span><span class="o">=</span><span class="n">fc3</span><span class="p">)</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">init_dynamical_matrix</span><span class="p">(</span>
+    <span class="n">fc2</span><span class="p">,</span> <span class="n">phonon_supercell</span><span class="p">,</span> <span class="n">phonon_primitive</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span>
+<span class="p">)</span>
+
+<span class="c1"># v5.0</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phono3py.phonon.grid_phonons</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridPhonons</span>
+
+<span class="n">grid_phonons</span> <span class="o">=</span> <span class="n">GridPhonons</span><span class="p">(</span>
+    <span class="n">fc2</span><span class="p">,</span> <span class="n">phonon_supercell</span><span class="p">,</span> <span class="n">phonon_primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">nac_params</span>
+<span class="p">)</span>
+<span class="n">interaction</span> <span class="o">=</span> <span class="n">Interaction</span><span class="p">(</span>
+    <span class="n">primitive</span><span class="p">,</span> <span class="n">bz_grid</span><span class="p">,</span> <span class="n">primitive_symmetry</span><span class="p">,</span> <span class="n">fc3</span><span class="o">=</span><span class="n">fc3</span><span class="p">,</span> <span class="n">grid_phonons</span><span class="o">=</span><span class="n">grid_phonons</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">frequency_factor_to_THz</span></code>, <code class="docutils literal notranslate"><span class="pre">frequency_scale_factor</span></code> and
+<code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic</span></code> parameters of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> will also be removed in v5.0.
+Pass them to <code class="docutils literal notranslate"><span class="pre">GridPhonons</span></code>. Passing them to <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> together with
+<code class="docutils literal notranslate"><span class="pre">grid_phonons</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+</section>
+<section id="changed-behavior-changing-force-constants-nac-params-or-masses-after-init-phph-interaction">
+<h2><a class="toc-backref" href="#id14" role="doc-backlink">Changed behavior: changing force constants, <code class="docutils literal notranslate"><span class="pre">nac_params</span></code> or <code class="docutils literal notranslate"><span class="pre">masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code></a><a class="headerlink" href="#changed-behavior-changing-force-constants-nac-params-or-masses-after-init-phph-interaction" title="Link to this heading">#</a></h2>
+<p>In v5.0, changing <code class="docutils literal notranslate"><span class="pre">Phono3py.fc2</span></code>, <code class="docutils literal notranslate"><span class="pre">Phono3py.fc3</span></code>, <code class="docutils literal notranslate"><span class="pre">Phono3py.nac_params</span></code> or
+<code class="docutils literal notranslate"><span class="pre">Phono3py.masses</span></code> after <code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code> will discard the prepared
+calculation, as setting <code class="docutils literal notranslate"><span class="pre">Phono3py.mesh_numbers</span></code> does now. Call
+<code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code> again after the change. This works in the same way in v4.x
+and v5.0:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">ph3</span><span class="o">.</span><span class="n">nac_params</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">ph3</span><span class="o">.</span><span class="n">init_phph_interaction</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>In v4.x, <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code> does not need to be called again after a change of
+<code class="docutils literal notranslate"><span class="pre">nac_params</span></code>. This is also the case for <code class="docutils literal notranslate"><span class="pre">masses</span></code> since v4.15. In earlier versions,
+changing <code class="docutils literal notranslate"><span class="pre">masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code> gave wrong results or had no effect.
+After a change of <code class="docutils literal notranslate"><span class="pre">fc2</span></code> or <code class="docutils literal notranslate"><span class="pre">fc3</span></code>, including one by a method such as <code class="docutils literal notranslate"><span class="pre">produce_fc3</span></code> or
+<code class="docutils literal notranslate"><span class="pre">symmetrize_fc2</span></code>, call it again to use the new force constants. Since v4.15, a
+warning is shown when they are changed.</p>
+</section>
+<section id="changed-api-functions-in-phono3py-phonon-solver">
+<h2><a class="toc-backref" href="#id15" role="doc-backlink">Changed API: functions in <code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver</span></code></a><a class="headerlink" href="#changed-api-functions-in-phono3py-phonon-solver" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">run_phonon_solver_c</span></code>, <code class="docutils literal notranslate"><span class="pre">run_phonon_solver_rust</span></code> and <code class="docutils literal notranslate"><span class="pre">run_phonon_solver_py</span></code> were
+changed in phono3py v4.15. They return the frequencies and eigenvectors instead of
+writing them into the given arrays, and the <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_points</span></code>,
+<code class="docutils literal notranslate"><span class="pre">degenerate_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code> parameters were removed. The phonons at
+all the given grid addresses are solved. A call in the old form raises a
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before v4.15</span>
+<span class="n">run_phonon_solver_rust</span><span class="p">(</span>
+    <span class="n">dm</span><span class="p">,</span>
+    <span class="n">frequencies</span><span class="p">,</span>
+    <span class="n">eigenvectors</span><span class="p">,</span>
+    <span class="n">phonon_done</span><span class="p">,</span>
+    <span class="n">grid_points</span><span class="p">,</span>
+    <span class="n">bz_grid</span><span class="o">.</span><span class="n">addresses</span><span class="p">,</span>
+    <span class="n">bz_grid</span><span class="o">.</span><span class="n">QDinv</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># v4.15 and later</span>
+<span class="n">frequencies</span><span class="p">,</span> <span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">run_phonon_solver_rust</span><span class="p">(</span>
+    <span class="n">dm</span><span class="p">,</span> <span class="n">bz_grid</span><span class="o">.</span><span class="n">addresses</span><span class="p">[</span><span class="n">grid_points</span><span class="p">],</span> <span class="n">bz_grid</span><span class="o">.</span><span class="n">QDinv</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">phonon_done</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">zero_gamma_acoustic_frequencies</span></code> was also removed.</p>
+</section>
+<section id="deprecated-api-get-phonon-data-and-run-phonon-solver-of-phono3py">
+<h2><a class="toc-backref" href="#id16" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonon_data</span></code> and <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code> of <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code></a><a class="headerlink" href="#deprecated-api-get-phonon-data-and-run-phonon-solver-of-phono3py" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3py.get_phonon_data()</span></code> and <code class="docutils literal notranslate"><span class="pre">Phono3py.run_phonon_solver()</span></code> are deprecated and
+will be removed in v5.0. Use <code class="docutils literal notranslate"><span class="pre">Phono3py.phonons</span></code>, which solves the phonons first
+if needed. The grid addresses are <code class="docutils literal notranslate"><span class="pre">Phono3py.grid.addresses</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># v4.x</span>
+<span class="n">ph3</span><span class="o">.</span><span class="n">run_phonon_solver</span><span class="p">()</span>
+<span class="n">frequencies</span><span class="p">,</span> <span class="n">eigenvectors</span><span class="p">,</span> <span class="n">grid_address</span> <span class="o">=</span> <span class="n">ph3</span><span class="o">.</span><span class="n">get_phonon_data</span><span class="p">()</span>
+
+<span class="c1"># v5.0</span>
+<span class="n">phonons</span> <span class="o">=</span> <span class="n">ph3</span><span class="o">.</span><span class="n">phonons</span>
+<span class="n">frequencies</span> <span class="o">=</span> <span class="n">phonons</span><span class="o">.</span><span class="n">frequencies</span>
+<span class="n">eigenvectors</span> <span class="o">=</span> <span class="n">phonons</span><span class="o">.</span><span class="n">eigenvectors</span>
+<span class="n">grid_address</span> <span class="o">=</span> <span class="n">ph3</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">addresses</span>
+</pre></div>
+</div>
+</section>
+<section id="removed-api-nac-q-direction-of-interaction-and-jointdos">
+<h2><a class="toc-backref" href="#id17" role="doc-backlink">Removed API: <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a><a class="headerlink" href="#removed-api-nac-q-direction-of-interaction-and-jointdos" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> attribute and the <code class="docutils literal notranslate"><span class="pre">run_phonon_solver_at_gamma</span></code> method of
+<code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> were removed in phono3py v4.15, and using them raises
+an error. The <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> was also removed, and the
+parameters after <code class="docutils literal notranslate"><span class="pre">nac_params</span></code> are keyword-only.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">Interaction.get_interaction_at_gamma</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos.get_joint_dos_at_gamma</span></code>.
+They return an instance for the calculation at Gamma with NAC along the
+q-direction. The original instance is not changed.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Before v4.15</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">nac_q_direction</span> <span class="o">=</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">gp_Gamma</span><span class="p">)</span>
+<span class="n">interaction</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+
+<span class="c1"># v4.15 and later</span>
+<span class="n">interaction_at_gamma</span> <span class="o">=</span> <span class="n">interaction</span><span class="o">.</span><span class="n">get_interaction_at_gamma</span><span class="p">([</span><span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="n">interaction_at_gamma</span><span class="o">.</span><span class="n">set_grid_point</span><span class="p">(</span><span class="n">gp_Gamma</span><span class="p">)</span>
+<span class="n">interaction_at_gamma</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> parameters of <code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Phono3pyJointDos</span></code> are not changed. The calculations run from <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code> use the
+q-direction at Gamma. However, <code class="docutils literal notranslate"><span class="pre">Phono3py.phph_interaction</span></code> itself does not use
+it: a direct call of <code class="docutils literal notranslate"><span class="pre">Phono3py.phph_interaction.set_grid_point</span></code> for Gamma, which
+used it before v4.15, now gives the calculation without NAC at Gamma. After a
+calculation at Gamma with a q-direction, <code class="docutils literal notranslate"><span class="pre">Phono3py.phph_interaction</span></code> does not hold
+the triplets and the interaction strength of that calculation. In both cases, use
+<code class="docutils literal notranslate"><span class="pre">get_interaction_at_gamma</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3py.phonons</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope.phonons</span></code> always return the phonons without NAC at
+Gamma.</p>
+</section>
+<section id="deprecated-api-phonon-solver-with-rotated-eigenvectors">
+<h2><a class="toc-backref" href="#id18" role="doc-backlink">Deprecated API: phonon solver with rotated eigenvectors</a><a class="headerlink" href="#deprecated-api-phonon-solver-with-rotated-eigenvectors" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Interaction.run_phonon_solver_with_eigvec_rotation()</span></code> and the
+<code class="docutils literal notranslate"><span class="pre">solve_by_rotation</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">Interaction.run_phonon_solver</span></code> are deprecated
+and will be removed in v5.0. The function
+<code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver.run_phonon_solver_with_eigvec_rotation</span></code> returns the
+frequencies and eigenvectors.</p>
+</section>
+<section id="deprecated-parameter-grid-points-of-run-phonon-solver">
+<h2><a class="toc-backref" href="#id19" role="doc-backlink">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">grid_points</span></code> of <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code></a><a class="headerlink" href="#deprecated-parameter-grid-points-of-run-phonon-solver" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">grid_points</span></code> parameter of <code class="docutils literal notranslate"><span class="pre">Interaction.run_phonon_solver</span></code> and
+<code class="docutils literal notranslate"><span class="pre">JointDos.run_phonon_solver</span></code> is deprecated and will be removed in v5.0. It has
+no effect: the phonons on all grid points are solved. Remove it from the call.</p>
+</section>
+<section id="deprecated-api-interaction-delete-interaction-strength">
+<h2><a class="toc-backref" href="#id20" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.delete_interaction_strength</span></code></a><a class="headerlink" href="#deprecated-api-interaction-delete-interaction-strength" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Interaction.delete_interaction_strength()</span></code> is deprecated and will be removed in
+v5.0. There is no replacement.</p>
+</section>
+<section id="deprecated-api-set-permutation-symmetry-and-set-translational-invariance">
+<h2><a class="toc-backref" href="#id21" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">set_permutation_symmetry</span></code> and <code class="docutils literal notranslate"><span class="pre">set_translational_invariance</span></code></a><a class="headerlink" href="#deprecated-api-set-permutation-symmetry-and-set-translational-invariance" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3py.set_permutation_symmetry()</span></code> and <code class="docutils literal notranslate"><span class="pre">Phono3py.set_translational_invariance()</span></code>
+are deprecated and will be removed in v5.0. Use <code class="docutils literal notranslate"><span class="pre">Phono3py.symmetrize_fc2()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Phono3py.symmetrize_fc3()</span></code>. The resulting force constants are not the same,
+because the new methods apply both symmetries, three times alternately by default.</p>
+<p>The deprecated methods do not support compact force constants. Since v4.15, they
+raise a <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> for them. In earlier versions, <code class="docutils literal notranslate"><span class="pre">set_translational_invariance</span></code>
+gave wrong compact force constants without an error.</p>
+</section>
+<section id="deprecated-api-phono3py-force-constants">
+<h2><a class="toc-backref" href="#id22" role="doc-backlink">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Phono3py.force_constants</span></code></a><a class="headerlink" href="#deprecated-api-phono3py-force-constants" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">Phono3py.force_constants</span></code>, which returns fc2, is deprecated and will be removed in
+v5.0. Use <code class="docutils literal notranslate"><span class="pre">Phono3py.fc2</span></code>.</p>
+</section>
+<section id="deprecated-the-c-extension">
+<h2><a class="toc-backref" href="#id23" role="doc-backlink">Deprecated: the C extension</a><a class="headerlink" href="#deprecated-the-c-extension" title="Link to this heading">#</a></h2>
+<p>The C extension, the legacy backend of phono3py, is deprecated and will be
+removed in v5.0. The Rust backend, phonors, has been the default since v4.0.</p>
+<p>Remove <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> from the command, <code class="docutils literal notranslate"><span class="pre">USE_LEGACY_BACKEND</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> from
+the configuration file, and <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code> from <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code>, <code class="docutils literal notranslate"><span class="pre">phono3py.load</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Phono3pyJointDos</span></code> and <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>.</p>
+<p>The LAPACKE solvers, <code class="docutils literal notranslate"><span class="pre">--pinv-solver=1</span></code> and <code class="docutils literal notranslate"><span class="pre">--pinv-solver=2</span></code>, need the C
+extension and will be removed with it. Use <code class="docutils literal notranslate"><span class="pre">--pinv-solver=4</span></code>, the default, or
+<code class="docutils literal notranslate"><span class="pre">--pinv-solver=5</span></code> instead.</p>
+</section>
+<section id="deprecated-gruneisen-and-its-options">
+<h2><a class="toc-backref" href="#id24" role="doc-backlink">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> and its options</a><a class="headerlink" href="#deprecated-gruneisen-and-its-options" title="Link to this heading">#</a></h2>
+<p>The option <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> (<code class="docutils literal notranslate"><span class="pre">GRUNEISEN</span></code>) is deprecated and will be removed in
+v5.0. The options <code class="docutils literal notranslate"><span class="pre">--band</span></code>, <code class="docutils literal notranslate"><span class="pre">--band-points</span></code>, <code class="docutils literal notranslate"><span class="pre">--qpoints</span></code> and <code class="docutils literal notranslate"><span class="pre">--ion-clamped</span></code>
+(<code class="docutils literal notranslate"><span class="pre">BAND</span></code>, <code class="docutils literal notranslate"><span class="pre">BAND_POINTS</span></code>, <code class="docutils literal notranslate"><span class="pre">QPOINTS</span></code> and <code class="docutils literal notranslate"><span class="pre">ION_CLAMPED</span></code>) are used only with
+<code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> and will be removed with it.</p>
+<p>To calculate mode Gruneisen parameters, use the <code class="docutils literal notranslate"><span class="pre">Gruneisen</span></code> class from Python:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">phono3py</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phono3py.phonon3.gruneisen</span><span class="w"> </span><span class="kn">import</span> <span class="n">Gruneisen</span>
+
+<span class="n">ph3</span> <span class="o">=</span> <span class="n">phono3py</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"phono3py_params.yaml"</span><span class="p">)</span>
+<span class="n">gruneisen</span> <span class="o">=</span> <span class="n">Gruneisen</span><span class="p">(</span>
+    <span class="n">ph3</span><span class="o">.</span><span class="n">fc2</span><span class="p">,</span> <span class="n">ph3</span><span class="o">.</span><span class="n">fc3</span><span class="p">,</span> <span class="n">ph3</span><span class="o">.</span><span class="n">supercell</span><span class="p">,</span> <span class="n">ph3</span><span class="o">.</span><span class="n">primitive</span><span class="p">,</span> <span class="n">nac_params</span><span class="o">=</span><span class="n">ph3</span><span class="o">.</span><span class="n">nac_params</span>
+<span class="p">)</span>
+<span class="n">gruneisen</span><span class="o">.</span><span class="n">set_sampling_mesh</span><span class="p">([</span><span class="mi">11</span><span class="p">,</span> <span class="mi">11</span><span class="p">,</span> <span class="mi">11</span><span class="p">],</span> <span class="n">primitive_symmetry</span><span class="o">=</span><span class="n">ph3</span><span class="o">.</span><span class="n">primitive_symmetry</span><span class="p">)</span>
+<span class="n">gruneisen</span><span class="o">.</span><span class="n">run</span><span class="p">()</span>
+<span class="n">gruneisen</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="s2">"gruneisen"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Instead of <code class="docutils literal notranslate"><span class="pre">set_sampling_mesh</span></code>, use <code class="docutils literal notranslate"><span class="pre">set_band_structure</span></code> for band paths and
+<code class="docutils literal notranslate"><span class="pre">set_qpoints</span></code> for a list of q-points. <code class="docutils literal notranslate"><span class="pre">ion_clamped=True</span></code> of <code class="docutils literal notranslate"><span class="pre">Gruneisen</span></code>
+corresponds to <code class="docutils literal notranslate"><span class="pre">--ion-clamped</span></code>.</p>
+</section>
+<section id="deprecated-gv-delta-q">
+<h2><a class="toc-backref" href="#id25" role="doc-backlink">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code></a><a class="headerlink" href="#deprecated-gv-delta-q" title="Link to this heading">#</a></h2>
+<p>The option <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code> (<code class="docutils literal notranslate"><span class="pre">GV_DELTA_Q</span></code>) is deprecated and will be removed in
+v5.0. Without it, group velocities are calculated with the analytical derivative
+of the dynamical matrix.</p>
+<p>To calculate group velocities with finite differences, pass <code class="docutils literal notranslate"><span class="pre">gv_delta_q</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Phono3py.run_thermal_conductivity</span></code>. This parameter is not deprecated.</p>
+</section>
+<section id="deprecated-uplo-and-lapack-zheev-uplo">
+<h2><a class="toc-backref" href="#id26" role="doc-backlink">Deprecated: <code class="docutils literal notranslate"><span class="pre">--uplo</span></code> and <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code></a><a class="headerlink" href="#deprecated-uplo-and-lapack-zheev-uplo" title="Link to this heading">#</a></h2>
+<p>The option <code class="docutils literal notranslate"><span class="pre">--uplo</span></code> (<code class="docutils literal notranslate"><span class="pre">LAPACK_ZHEEV_UPLO</span></code>) and the <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code> parameter of
+<code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code>, <code class="docutils literal notranslate"><span class="pre">Interaction</span></code>, <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Isotope</span></code> are deprecated and will be removed in v5.0. They have had no effect since
+phono3py v4.15. The option selected the upper or lower triangle of the dynamical
+matrix used to solve the phonons. The matrix is Hermitian, so both give the same
+phonons. The attribute <code class="docutils literal notranslate"><span class="pre">Interaction.lapack_zheev_uplo</span></code> is also deprecated.</p>
+</section>
+<section id="deprecated-disp">
+<h2><a class="toc-backref" href="#id27" role="doc-backlink">Deprecated: <code class="docutils literal notranslate"><span class="pre">--disp</span></code></a><a class="headerlink" href="#deprecated-disp" title="Link to this heading">#</a></h2>
+<p>The option <code class="docutils literal notranslate"><span class="pre">--disp</span></code> is deprecated and will be removed in v5.0. Use <code class="docutils literal notranslate"><span class="pre">-d</span></code> or
+<code class="docutils literal notranslate"><span class="pre">--displacement</span></code> instead, as in phonopy.</p>
+</section>
+<section id="deprecated-configuration-file-tags-compact-fc-and-mp">
+<h2><a class="toc-backref" href="#id28" role="doc-backlink">Deprecated configuration file tags: <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> and <code class="docutils literal notranslate"><span class="pre">MP</span></code></a><a class="headerlink" href="#deprecated-configuration-file-tags-compact-fc-and-mp" title="Link to this heading">#</a></h2>
+<p>These tags are deprecated and will be removed in v5.0. Replace them as follows:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Deprecated</p></th>
+<th class="head"><p>Replacement</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code></p></td>
+<td><p>None. This is the default, so remove the tag.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MP</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">MESH</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="getting-all-the-v5-0-defaults-now">
-<h2><a class="toc-backref" href="#id5" role="doc-backlink">Getting all the v5.0 defaults now</a><a class="headerlink" href="#getting-all-the-v5-0-defaults-now" title="Link to this heading">#</a></h2>
+<h2><a class="toc-backref" href="#id29" role="doc-backlink">Getting all the v5.0 defaults now</a><a class="headerlink" href="#getting-all-the-v5-0-defaults-now" title="Link to this heading">#</a></h2>
 <p>To get the v5.0 result of a thermal conductivity calculation now, add <code class="docutils literal notranslate"><span class="pre">--v5</span></code> to
 the command, or <code class="docutils literal notranslate"><span class="pre">V5</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code> to the configuration file. They turn on all the
 options whose defaults change, described on this page:</p>
@@ -528,8 +996,9 @@ options whose defaults change, described on this page:</p>
 <p>An option given explicitly takes priority over <code class="docutils literal notranslate"><span class="pre">--v5</span></code>. For example,
 <code class="docutils literal notranslate"><span class="pre">--v5</span> <span class="pre">--no-average-degenerate-weights</span></code> turns on the other options and turns off
 the averaging over degenerate modes. See <a class="reference internal" href="command-options.html#v5-option"><span class="std std-ref">–v5</span></a>.</p>
-<p>From Python, pass each option. Pass <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic=True</span></code> and
-<code class="docutils literal notranslate"><span class="pre">average_degenerate_weights=True</span></code> to <code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code>, and
+<p>From Python, pass each option. Pass <code class="docutils literal notranslate"><span class="pre">exclude_gamma_acoustic=True</span></code>,
+<code class="docutils literal notranslate"><span class="pre">is_symmetry_adapted=True</span></code> and <code class="docutils literal notranslate"><span class="pre">average_degenerate_weights=True</span></code> to
+<code class="docutils literal notranslate"><span class="pre">Phono3py.init_phph_interaction</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">use_isotope_two_sided_weights=True</span></code> to <code class="docutils literal notranslate"><span class="pre">Phono3py.run_thermal_conductivity</span></code>.</p>
 <p>Tests that compare results with reference values made by v4.x will need new
 reference values after v5.0, or these options turned off.</p>
@@ -584,9 +1053,33 @@ reference values after v5.0, or these options turned off.</p>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-acoustic-frequencies-at-gamma-set-to-zero">Changed default: acoustic frequencies at Gamma set to zero</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-degenerate-modes-found-from-symmetry">Changed default: degenerate modes found from symmetry</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-triplet-tetrahedron-weights-averaged-over-degenerate-modes">Changed default: triplet tetrahedron weights averaged over degenerate modes</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-default-isotope-tetrahedron-weights-from-both-sides-of-vertices">Changed default: isotope tetrahedron weights from both sides of vertices</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons-and-the-old-set-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code> and the old <code class="docutils literal notranslate"><span class="pre">set_phonons</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonons">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonons</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-setting-phonons-of-phono3pyisotope-and-isotope-after-creation">Deprecated API: setting phonons of <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope</span></code> and <code class="docutils literal notranslate"><span class="pre">Isotope</span></code> after creation</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-attributes-of-interaction">Deprecated API: attributes of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-triplets-at-q-of-interaction-and-jointdos">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_at_q</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-methods-of-imagselfenergy-that-compute-its-inputs">Deprecated API: methods of <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy</span></code> that compute its inputs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-imagselfenergy-frequency-points">Deprecated API: <code class="docutils literal notranslate"><span class="pre">ImagSelfEnergy.frequency_points</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-triplets-integration-weights">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_triplets_integration_weights</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-parameter-openmp-per-triplets">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">openmp_per_triplets</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-interaction-init-dynamical-matrix">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.init_dynamical_matrix</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-behavior-changing-force-constants-nac-params-or-masses-after-init-phph-interaction">Changed behavior: changing force constants, <code class="docutils literal notranslate"><span class="pre">nac_params</span></code> or <code class="docutils literal notranslate"><span class="pre">masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#changed-api-functions-in-phono3py-phonon-solver">Changed API: functions in <code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-get-phonon-data-and-run-phonon-solver-of-phono3py">Deprecated API: <code class="docutils literal notranslate"><span class="pre">get_phonon_data</span></code> and <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code> of <code class="docutils literal notranslate"><span class="pre">Phono3py</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#removed-api-nac-q-direction-of-interaction-and-jointdos">Removed API: <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-phonon-solver-with-rotated-eigenvectors">Deprecated API: phonon solver with rotated eigenvectors</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-parameter-grid-points-of-run-phonon-solver">Deprecated parameter: <code class="docutils literal notranslate"><span class="pre">grid_points</span></code> of <code class="docutils literal notranslate"><span class="pre">run_phonon_solver</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-interaction-delete-interaction-strength">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Interaction.delete_interaction_strength</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-set-permutation-symmetry-and-set-translational-invariance">Deprecated API: <code class="docutils literal notranslate"><span class="pre">set_permutation_symmetry</span></code> and <code class="docutils literal notranslate"><span class="pre">set_translational_invariance</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-api-phono3py-force-constants">Deprecated API: <code class="docutils literal notranslate"><span class="pre">Phono3py.force_constants</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-the-c-extension">Deprecated: the C extension</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-gruneisen-and-its-options">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> and its options</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-gv-delta-q">Deprecated: <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-uplo-and-lapack-zheev-uplo">Deprecated: <code class="docutils literal notranslate"><span class="pre">--uplo</span></code> and <code class="docutils literal notranslate"><span class="pre">lapack_zheev_uplo</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-disp">Deprecated: <code class="docutils literal notranslate"><span class="pre">--disp</span></code></a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#deprecated-configuration-file-tags-compact-fc-and-mp">Deprecated configuration file tags: <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> and <code class="docutils literal notranslate"><span class="pre">MP</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#getting-all-the-v5-0-defaults-now">Getting all the v5.0 defaults now</a></li>
 </ul>
   </nav></div>

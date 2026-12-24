@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Change Log &#8212; Phono3py v.4.14.0</title>
+    <title>Change Log &#8212; Phono3py v.4.15.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=c6e2cd0a"></script>
+    <script src="_static/documentation_options.js?v=3a38f8e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -52,7 +52,7 @@
     <link rel="prev" title="Migrating toward phono3py v5" href="migration-v5.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.14" />
+  <meta name="docsearch:version" content="4.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -177,7 +177,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.14.0</p>
+    <p class="title logo__title">Phono3py v.4.15.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -378,6 +378,7 @@
             </div>
             <nav aria-label="Page">
                 <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-24-2026-version-4-15-0">Dec-24-2026: Version 4.15.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-6-2026-version-4-14-0">Dec-6-2026: Version 4.14.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-1-2026-version-4-13-0">Dec-1-2026: Version 4.13.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-30-2026-version-4-12-0">Nov-30-2026: Version 4.12.0</a></li>
@@ -532,6 +533,54 @@
                   
   <section class="tex2jax_ignore mathjax_ignore" id="changelog">
 <span id="change-log"></span><h1>Change Log<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<section id="dec-24-2026-version-4-15-0">
+<h2>Dec-24-2026: Version 4.15.0<a class="headerlink" href="#dec-24-2026-version-4-15-0" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Phono3py requires phonopy 4.15.0 or later and phonors 0.9.1 or later.</p></li>
+<li><p>New option <a class="reference internal" href="command-options.html#symmetry-adapted-option"><span class="std std-ref">–symmetry-adapted</span></a>
+(<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>, <code class="docutils literal notranslate"><span class="pre">is_symmetry_adapted</span></code> in Python). The
+degenerate modes at each q-point are found from the symmetry of the q-point,
+not from the differences of the frequencies. It is off by default in v4, and
+it will be on by default in v5.0. <a class="reference internal" href="command-options.html#v5-option"><span class="std std-ref">–v5</span></a> turns it on.</p></li>
+<li><p>With <a class="reference internal" href="command-options.html#exclude-gamma-acoustic-option"><span class="std std-ref">–exclude-gamma-acoustic</span></a>, and
+therefore with <code class="docutils literal notranslate"><span class="pre">--v5</span></code>, the default cutoff frequency is 0. It was 0.01 THz in
+the command and 0.0001 THz in Python. The results can change when a mode has
+a frequency between 0 and the previous default.</p></li>
+<li><p>Phonon frequencies with the Gonze-Lee NAC can change for some primitive cells
+whose basis vectors are not orthogonal, by a bug fix in phonopy 4.15.0.</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">phono3py</span></code> and <code class="docutils literal notranslate"><span class="pre">phono3py-init</span></code> commands no longer accept abbreviated
+options. Before, <code class="docutils literal notranslate"><span class="pre">--sym-fc</span></code> was taken for <code class="docutils literal notranslate"><span class="pre">--sym-fc3q</span></code> without an error.</p></li>
+<li><p>The C extension is deprecated, and it will be removed in v5.0. This includes
+<code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> and <code class="docutils literal notranslate"><span class="pre">USE_LEGACY_BACKEND</span></code>.</p></li>
+<li><p>The following options and tags are deprecated, and they will be removed in
+v5.0: <code class="docutils literal notranslate"><span class="pre">--gruneisen</span></code> with <code class="docutils literal notranslate"><span class="pre">--band</span></code>, <code class="docutils literal notranslate"><span class="pre">--band-points</span></code>, <code class="docutils literal notranslate"><span class="pre">--qpoints</span></code> and
+<code class="docutils literal notranslate"><span class="pre">--ion-clamped</span></code>, <code class="docutils literal notranslate"><span class="pre">--gv-delta-q</span></code>, <code class="docutils literal notranslate"><span class="pre">--uplo</span></code>, <code class="docutils literal notranslate"><span class="pre">--disp</span></code> (use <code class="docutils literal notranslate"><span class="pre">-d</span></code> or
+<code class="docutils literal notranslate"><span class="pre">--displacement</span></code>), <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> (use <code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span></code>) and <code class="docutils literal notranslate"><span class="pre">MP</span></code> (use
+<code class="docutils literal notranslate"><span class="pre">MESH</span></code>).</p></li>
+<li><p>The <code class="docutils literal notranslate"><span class="pre">nac_q_direction</span></code> attribute and the <code class="docutils literal notranslate"><span class="pre">run_phonon_solver_at_gamma</span></code> method
+of <code class="docutils literal notranslate"><span class="pre">Interaction</span></code> and <code class="docutils literal notranslate"><span class="pre">JointDos</span></code> are removed, and the functions in
+<code class="docutils literal notranslate"><span class="pre">phono3py.phonon.solver</span></code> have new parameters and return values. Many other
+methods and attributes are deprecated. The replacements are described in
+<a class="reference internal" href="migration-v5.html#migration-v5"><span class="std std-ref">Migrating toward phono3py v5</span></a>.</p></li>
+<li><p>New property <code class="docutils literal notranslate"><span class="pre">Phono3py.phonons</span></code>, which solves the phonons on the grid if
+needed and returns the frequencies, eigenvectors and degenerate bands.</p></li>
+<li><p>Bug fix: Setting <code class="docutils literal notranslate"><span class="pre">Phono3py.masses</span></code> after <code class="docutils literal notranslate"><span class="pre">init_phph_interaction</span></code> gave wrong
+ph-ph interaction strengths.</p></li>
+<li><p>Bug fix: When <code class="docutils literal notranslate"><span class="pre">Phono3py.fc3</span></code> was replaced, the nonzero indices of the previous
+fc3 were still used, and elements of the new fc3 could be ignored.</p></li>
+<li><p>Bug fix: <code class="docutils literal notranslate"><span class="pre">Phono3py.set_translational_invariance</span></code> gave wrong values for compact
+force constants. It now raises an error for them.</p></li>
+<li><p>Bug fix: With <code class="docutils literal notranslate"><span class="pre">frequency_points_at_bands=True</span></code>, the detailed imaginary part of
+the self-energy was wrong with several sigmas.</p></li>
+<li><p>Bug fix: The detailed imaginary part of the self-energy at frequency points
+(<code class="docutils literal notranslate"><span class="pre">--ise</span></code> with <code class="docutils literal notranslate"><span class="pre">--write-gamma-detail</span></code>) failed without the C extension.</p></li>
+<li><p>Bug fix: <code class="docutils literal notranslate"><span class="pre">--rse</span></code> without <code class="docutils literal notranslate"><span class="pre">--sigma</span></code> failed when it wrote text files.</p></li>
+<li><p>Bug fix: <code class="docutils literal notranslate"><span class="pre">Phono3pyIsotope.run</span></code> failed when only some of the bands were
+selected.</p></li>
+<li><p>Bug fix: <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span></code> in a configuration file and <code class="docutils literal notranslate"><span class="pre">--cutoff-frequency</span> <span class="pre">0</span></code> were
+ignored.</p></li>
+</ul>
+</section>
 <section id="dec-6-2026-version-4-14-0">
 <h2>Dec-6-2026: Version 4.14.0<a class="headerlink" href="#dec-6-2026-version-4-14-0" title="Link to this heading">#</a></h2>
 <ul class="simple">
@@ -814,7 +863,7 @@ backend out of the box. The C extension is still built and remains
 selectable per call via <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">--rust</span></code> is a deprecated no-op (the Rust backend is already active)
 and emits a <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>. <code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> opts back into
-the C kernels; the conf-file equivalent is <code class="docutils literal notranslate"><span class="pre">LEGACY_BACKEND</span> <span class="pre">=</span> <span class="pre">.true.</span></code>.</p></li>
+the C kernels; the conf-file equivalent is <code class="docutils literal notranslate"><span class="pre">USE_LEGACY_BACKEND</span> <span class="pre">=</span> <span class="pre">.true.</span></code>.</p></li>
 <li><p>LAPACKE-based pseudo-inversion solvers (<code class="docutils literal notranslate"><span class="pre">--pinv-solver=1</span></code>,
 <code class="docutils literal notranslate"><span class="pre">--pinv-solver=2</span></code>) are deprecated and remain available only on the
 legacy C-extension backend (<code class="docutils literal notranslate"><span class="pre">--legacy-backend</span></code> / <code class="docutils literal notranslate"><span class="pre">lang=&quot;C&quot;</span></code>). The
@@ -1511,7 +1560,7 @@ values as linewidths in <code class="docutils literal notranslate"><span class="
 <section id="may-17-2018-version-1-13-1">
 <h2>May-17-2018: version 1.13.1<a class="headerlink" href="#may-17-2018-version-1-13-1" title="Link to this heading">#</a></h2>
 <ul class="simple">
-<li><p>Compact force constants are implemented (See <a class="reference internal" href="command-options.html#compact-fc-option"><span class="std std-ref">--cfc or --compact-fc (COMPACT_FC = .TRUE.) (deprecated)</span></a>).</p></li>
+<li><p>Compact force constants are implemented (See <a class="reference internal" href="command-options.html#compact-fc-option"><span class="std std-ref">--cfc or --compact-fc (removed in v4)</span></a>).</p></li>
 </ul>
 </section>
 <section id="mar-16-2018-version-1-12-9">
@@ -1858,6 +1907,7 @@ a mesh number is an even number, it is more carefully treated.</p></li>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-24-2026-version-4-15-0">Dec-24-2026: Version 4.15.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-6-2026-version-4-14-0">Dec-6-2026: Version 4.14.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#dec-1-2026-version-4-13-0">Dec-1-2026: Version 4.13.0</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#nov-30-2026-version-4-12-0">Nov-30-2026: Version 4.12.0</a></li>

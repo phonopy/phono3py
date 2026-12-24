@@ -8,7 +8,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
-    <title>Command options / Setting tags &#8212; Phono3py v.4.14.0</title>
+    <title>Command options / Setting tags &#8212; Phono3py v.4.15.0</title>
   
   
   
@@ -39,7 +39,7 @@
   <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
 <link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
 
-    <script src="_static/documentation_options.js?v=c6e2cd0a"></script>
+    <script src="_static/documentation_options.js?v=3a38f8e6"></script>
     <script src="_static/doctools.js?v=fd6eb6e6"></script>
     <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/scripts/sphinx-book-theme.js?v=fab101a9"></script>
@@ -53,7 +53,7 @@
     <link rel="prev" title="LAMMPS &amp; phono3py calculation" href="lammps.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="4.14" />
+  <meta name="docsearch:version" content="4.15" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -178,7 +178,7 @@
   
   
   
-    <p class="title logo__title">Phono3py v.4.14.0</p>
+    <p class="title logo__title">Phono3py v.4.15.0</p>
   
 </a></div>
         <div class="sidebar-primary-item">
@@ -409,7 +409,7 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#displacement-creation">Displacement creation</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#create-displacements-option"><code class="docutils literal notranslate"><span class="pre">-d</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#create-displacements-option"><code class="docutils literal notranslate"><span class="pre">-d</span></code> or <code class="docutils literal notranslate"><span class="pre">--displacement</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#random-displacements-option"><code class="docutils literal notranslate"><span class="pre">--rd</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_DISPLACEMENTS</span></code>), <code class="docutils literal notranslate"><span class="pre">--rd-fc2</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_DISPLACEMENTS_FC2</span></code>) and <code class="docutils literal notranslate"><span class="pre">--random-seed</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_SEED</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#rd-number-estimation-factor-option"><code class="docutils literal notranslate"><span class="pre">--rd-auto-factor</span></code> (<code class="docutils literal notranslate"><span class="pre">RD_NUMBER_ESTIMATION_FACTOR</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#amplitude-option"><code class="docutils literal notranslate"><span class="pre">--amplitude</span></code> (<code class="docutils literal notranslate"><span class="pre">DISPLACEMENT_DISTANCE</span></code>)</a></li>
@@ -422,8 +422,8 @@
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#force-constants">Force constants</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#full-fc-option"><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>)</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#compact-fc-option"><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>) (deprecated)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#full-fc-option"><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#compact-fc-option"><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (removed in v4)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetrization-option"><code class="docutils literal notranslate"><span class="pre">--fc-symmetry</span></code> (<code class="docutils literal notranslate"><span class="pre">FC_SYMMETRY</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symfc-projector-use-symfc-projector-true"><code class="docutils literal notranslate"><span class="pre">--symfc-projector</span></code> (<code class="docutils literal notranslate"><span class="pre">USE_SYMFC_PROJECTOR</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#cutoff-fc3-or-cutoff-fc3-distance-cutoff-fc3-distance"><code class="docutils literal notranslate"><span class="pre">--cutoff-fc3</span></code> or <code class="docutils literal notranslate"><span class="pre">--cutoff-fc3-distance</span></code> (<code class="docutils literal notranslate"><span class="pre">CUTOFF_FC3_DISTANCE</span></code>)</a></li>
@@ -444,6 +444,7 @@
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#thm-option"><code class="docutils literal notranslate"><span class="pre">--thm</span></code> (<code class="docutils literal notranslate"><span class="pre">TETRAHEDRON</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetrize-tetrahedra-option"><code class="docutils literal notranslate"><span class="pre">--symmetrize-tetrahedra</span></code> (<code class="docutils literal notranslate"><span class="pre">SYMMETRIZE_TETRAHEDRA</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#exclude-gamma-acoustic-option"><code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code> (<code class="docutils literal notranslate"><span class="pre">EXCLUDE_GAMMA_ACOUSTIC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetry-adapted-option"><code class="docutils literal notranslate"><span class="pre">--symmetry-adapted</span></code> (<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#average-degenerate-weights-option"><code class="docutils literal notranslate"><span class="pre">--average-degenerate-weights</span></code> (<code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERATE_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#isotope-two-sided-weights-option"><code class="docutils literal notranslate"><span class="pre">--isotope-two-sided-weights</span></code> (<code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v5-option"><code class="docutils literal notranslate"><span class="pre">--v5</span></code> (<code class="docutils literal notranslate"><span class="pre">V5</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
@@ -769,7 +770,7 @@ web page</a>.</p>
 <section id="displacement-creation">
 <h2>Displacement creation<a class="headerlink" href="#displacement-creation" title="Link to this heading">#</a></h2>
 <section id="create-displacements-option">
-<span id="d-create-displacements-true"></span><h3><code class="docutils literal notranslate"><span class="pre">-d</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#create-displacements-option" title="Link to this heading">#</a></h3>
+<span id="d-or-displacement-create-displacements-true"></span><h3><code class="docutils literal notranslate"><span class="pre">-d</span></code> or <code class="docutils literal notranslate"><span class="pre">--displacement</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#create-displacements-option" title="Link to this heading">#</a></h3>
 <p><strong><code class="docutils literal notranslate"><span class="pre">phono3py</span></code> doesn’t have this option.</strong></p>
 <p>Supercells with displacements and <code class="docutils literal notranslate"><span class="pre">phono3py_disp.yaml</span></code> are created. Using with
 <code class="docutils literal notranslate"><span class="pre">--amplitude</span></code> option, atomic displacement distances are controlled. With this
@@ -862,8 +863,8 @@ separately using the options for fc2 (before <code class="docutils literal notra
 <section id="symfc-and-alm">
 <h3><code class="docutils literal notranslate"><span class="pre">--symfc</span></code> and <code class="docutils literal notranslate"><span class="pre">--alm</span></code><a class="headerlink" href="#symfc-and-alm" title="Link to this heading">#</a></h3>
 <p>These are shortcuts of <code class="docutils literal notranslate"><span class="pre">--fc-calc</span> <span class="pre">symfc</span></code> and <code class="docutils literal notranslate"><span class="pre">--fc-calc</span> <span class="pre">alm</span></code>, respectively.</p>
-<p>Please be careful that <code class="docutils literal notranslate"><span class="pre">--symfc</span></code> and <code class="docutils literal notranslate"><span class="pre">--sym-fc</span></code> (deprecated) are similar, but
-different.</p>
+<p>The option <code class="docutils literal notranslate"><span class="pre">--sym-fc</span></code> of earlier versions, which symmetrized force constants, is
+different from <code class="docutils literal notranslate"><span class="pre">--symfc</span></code>. It is no longer accepted.</p>
 <p>Refer to the <a class="reference external" href="https://phonopy.github.io/phonopy/setting-tags.html#symfc">symfc</a>
 and <a class="reference external" href="https://phonopy.github.io/phonopy/setting-tags.html#alm">alm</a> sections in
 the Phonopy documentation for additional details.</p>
@@ -872,7 +873,7 @@ the Phonopy documentation for additional details.</p>
 <section id="force-constants">
 <h2>Force constants<a class="headerlink" href="#force-constants" title="Link to this heading">#</a></h2>
 <section id="full-fc-option">
-<span id="full-fc-compact-fc-false"></span><h3><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>)<a class="headerlink" href="#full-fc-option" title="Link to this heading">#</a></h3>
+<span id="full-fc-full-force-constants-true"></span><h3><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#full-fc-option" title="Link to this heading">#</a></h3>
 <p>When creating force constants from <code class="docutils literal notranslate"><span class="pre">FORCES_FC3</span></code> and/or <code class="docutils literal notranslate"><span class="pre">FORCES_FC2</span></code>, the
 compact-array format is used by default. The shape of the data array is
 <code class="docutils literal notranslate"><span class="pre">(num_patom,</span> <span class="pre">num_satom)</span></code> for fc2 and <code class="docutils literal notranslate"><span class="pre">(num_patom,</span> <span class="pre">num_satom,</span> <span class="pre">num_satom)</span></code> for
@@ -889,13 +890,14 @@ phono3py employs.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--full-fc
 </pre></div>
 </div>
+<p>The tag <code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>, which is the same as
+<code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>, is deprecated and will be removed in v5.0.</p>
 </section>
 <section id="compact-fc-option">
-<span id="cfc-or-compact-fc-compact-fc-true-deprecated"></span><h3><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>) (deprecated)<a class="headerlink" href="#compact-fc-option" title="Link to this heading">#</a></h3>
-<p>Compact force constants are now the default, so this option has no effect and
-is retained only for backward compatibility. Specifying <code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or
-<code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> on the command line emits a deprecation notice. Use <code class="docutils literal notranslate"><span class="pre">--full-fc</span></code>
-to opt back into the full-array format.</p>
+<span id="cfc-or-compact-fc-removed-in-v4"></span><h3><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (removed in v4)<a class="headerlink" href="#compact-fc-option" title="Link to this heading">#</a></h3>
+<p>These options were removed in v4, because compact force constants are the
+default. Phono3py stops with an error message when one of them is given. Use
+<code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> to calculate force constants in the full-array format.</p>
 </section>
 <section id="symmetrization-option">
 <span id="fc-symmetry-fc-symmetry-true"></span><h3><code class="docutils literal notranslate"><span class="pre">--fc-symmetry</span></code> (<code class="docutils literal notranslate"><span class="pre">FC_SYMMETRY</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#symmetrization-option" title="Link to this heading">#</a></h3>
@@ -1071,8 +1073,47 @@ theory. In a calculation, they have small nonzero values from rounding, and
 these values depend on the linear algebra library. With this option, the three
 frequencies at the Gamma point with the smallest absolute values are set to
 zero after the phonons are solved.</p>
+<p>This option changes the default cutoff frequency. Phonon modes with frequencies
+below the cutoff frequency are excluded from the calculation. The cutoff
+frequency is given in THz by <code class="docutils literal notranslate"><span class="pre">--cutoff-frequency</span></code> (<code class="docutils literal notranslate"><span class="pre">CUTOFF_FREQUENCY</span></code>).</p>
+<ul class="simple">
+<li><p>Without <code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code>, the default cutoff frequency is 0.01 THz.
+The acoustic modes at the Gamma point are excluded, because their frequencies
+are normally much smaller than 0.01 THz.</p></li>
+<li><p>With <code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code>, the default cutoff frequency is 0. The
+frequencies of the acoustic modes at the Gamma point are set to zero, and a
+positive cutoff frequency is not needed for these modes.</p></li>
+</ul>
+<p>Imaginary modes have negative frequencies, and they are excluded with both
+default values. A mode with a frequency between 0 and 0.01 THz is excluded with
+the default of 0.01 THz and included with the default of 0. To exclude such
+modes together with <code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code>, give the cutoff frequency
+explicitly, for example <code class="docutils literal notranslate"><span class="pre">--cutoff-frequency</span> <span class="pre">0.01</span></code>.</p>
 <p>The option is off by default, and <code class="docutils literal notranslate"><span class="pre">--no-exclude-gamma-acoustic</span></code> turns it off
 explicitly.</p>
+</section>
+<section id="symmetry-adapted-option">
+<span id="symmetry-adapted-symmetry-adapted-true"></span><h3><code class="docutils literal notranslate"><span class="pre">--symmetry-adapted</span></code> (<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#symmetry-adapted-option" title="Link to this heading">#</a></h3>
+<p>At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. These modes are degenerate. Several quantities, such as the
+imaginary part of the self energy, are averaged over each set of degenerate
+modes, so phono3py has to find these sets.</p>
+<p>Without this option, two modes at a q-point are taken as degenerate when the
+difference of their frequencies is smaller than a threshold. The threshold is a
+small value chosen for convenience, such as 0.0001 THz, and it has no physical
+meaning. Two modes that are not degenerate by symmetry are also taken as
+degenerate when their frequencies happen to be close. With this option, no
+threshold of frequency is used. The degenerate modes are found from the symmetry
+of the q-point, and the modes of one degenerate set have the same frequency. The
+method is described in the
+<a class="reference external" href="https://phonopy.github.io/phonopy/symmetry-adapted-modes.html">phonopy documentation</a>.</p>
+<p>The option is used for the phonons on the sampling mesh of the ph-ph
+interaction, the joint density of states and the isotope scattering. It is not
+used with <code class="docutils literal notranslate"><span class="pre">--nac-method</span> <span class="pre">wang</span></code>, with <a class="reference internal" href="#read-phonon-option"><span class="std std-ref">–read-phonon</span></a>,
+or when the cell given by <a class="reference internal" href="#pa-option"><span class="std std-ref">–pa</span></a> is not primitive. These
+settings are normally not recommended.</p>
+<p>The option is off by default, and <code class="docutils literal notranslate"><span class="pre">--no-symmetry-adapted</span></code> turns it off
+explicitly. It will be on by default in v5.0, see <a class="reference internal" href="migration-v5.html#migration-v5"><span class="std std-ref">Migrating toward phono3py v5</span></a>.</p>
 </section>
 <section id="average-degenerate-weights-option">
 <span id="average-degenerate-weights-average-degenerate-weights-true"></span><h3><code class="docutils literal notranslate"><span class="pre">--average-degenerate-weights</span></code> (<code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERATE_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)<a class="headerlink" href="#average-degenerate-weights-option" title="Link to this heading">#</a></h3>
@@ -1147,12 +1188,15 @@ off explicitly. It will be on by default in v5.0, see <a class="reference intern
 option <code class="docutils literal notranslate"><span class="pre">--v5</span></code> turns on all of them:</p>
 <ul class="simple">
 <li><p><a class="reference internal" href="#exclude-gamma-acoustic-option"><span class="std std-ref">–exclude-gamma-acoustic</span></a></p></li>
+<li><p><a class="reference internal" href="#symmetry-adapted-option"><span class="std std-ref">–symmetry-adapted</span></a></p></li>
 <li><p><a class="reference internal" href="#average-degenerate-weights-option"><span class="std std-ref">–average-degenerate-weights</span></a></p></li>
 <li><p><a class="reference internal" href="#isotope-two-sided-weights-option"><span class="std std-ref">–isotope-two-sided-weights</span></a></p></li>
 </ul>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span><span class="m">19</span><span class="w"> </span>--br<span class="w"> </span>--isotope<span class="w"> </span>--v5
 </pre></div>
 </div>
+<p>Because <code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code> is turned on, the default cutoff frequency
+becomes 0 instead of 0.01 THz.</p>
 <p>An option in this list that is given explicitly takes priority over <code class="docutils literal notranslate"><span class="pre">--v5</span></code>. For
 example, <code class="docutils literal notranslate"><span class="pre">--v5</span> <span class="pre">--no-average-degenerate-weights</span></code> turns on the other options in
 the list and turns off the averaging over degenerate modes. In a configuration
@@ -1482,6 +1526,9 @@ principal value as <span class="math notranslate nohighlight">\(\varepsilon\)</s
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>%<span class="w"> </span>phono3py<span class="w"> </span>--mesh<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="m">16</span><span class="w"> </span>--q-direction<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">0</span><span class="w"> </span>--gp<span class="w"> </span><span class="m">0</span><span class="w"> </span>--rse<span class="w"> </span>--sigma<span class="w"> </span><span class="m">0</span>.1<span class="w"> </span>--bi<span class="w"> </span><span class="s2">"4 5, 6"</span>
 </pre></div>
 </div>
+<p>The value is 0 at frequency points below the cutoff frequency. With
+<a class="reference internal" href="#exclude-gamma-acoustic-option"><span class="std std-ref">–exclude-gamma-acoustic</span></a>, the default
+cutoff frequency is 0, and the value at <span class="math notranslate nohighlight">\(\omega = 0\)</span> is calculated.</p>
 </section>
 </section>
 <section id="spectral-function-option">
@@ -1805,7 +1852,7 @@ This is equivalent to setting `-i` and `-o` simultaneously. -->
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#displacement-creation">Displacement creation</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#create-displacements-option"><code class="docutils literal notranslate"><span class="pre">-d</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#create-displacements-option"><code class="docutils literal notranslate"><span class="pre">-d</span></code> or <code class="docutils literal notranslate"><span class="pre">--displacement</span></code> (<code class="docutils literal notranslate"><span class="pre">CREATE_DISPLACEMENTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#random-displacements-option"><code class="docutils literal notranslate"><span class="pre">--rd</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_DISPLACEMENTS</span></code>), <code class="docutils literal notranslate"><span class="pre">--rd-fc2</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_DISPLACEMENTS_FC2</span></code>) and <code class="docutils literal notranslate"><span class="pre">--random-seed</span></code> (<code class="docutils literal notranslate"><span class="pre">RANDOM_SEED</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#rd-number-estimation-factor-option"><code class="docutils literal notranslate"><span class="pre">--rd-auto-factor</span></code> (<code class="docutils literal notranslate"><span class="pre">RD_NUMBER_ESTIMATION_FACTOR</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#amplitude-option"><code class="docutils literal notranslate"><span class="pre">--amplitude</span></code> (<code class="docutils literal notranslate"><span class="pre">DISPLACEMENT_DISTANCE</span></code>)</a></li>
@@ -1818,8 +1865,8 @@ This is equivalent to setting `-i` and `-o` simultaneously. -->
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#force-constants">Force constants</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#full-fc-option"><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.FALSE.</span></code>)</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#compact-fc-option"><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">COMPACT_FC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>) (deprecated)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#full-fc-option"><code class="docutils literal notranslate"><span class="pre">--full-fc</span></code> (<code class="docutils literal notranslate"><span class="pre">FULL_FORCE_CONSTANTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#compact-fc-option"><code class="docutils literal notranslate"><span class="pre">--cfc</span></code> or <code class="docutils literal notranslate"><span class="pre">--compact-fc</span></code> (removed in v4)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetrization-option"><code class="docutils literal notranslate"><span class="pre">--fc-symmetry</span></code> (<code class="docutils literal notranslate"><span class="pre">FC_SYMMETRY</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symfc-projector-use-symfc-projector-true"><code class="docutils literal notranslate"><span class="pre">--symfc-projector</span></code> (<code class="docutils literal notranslate"><span class="pre">USE_SYMFC_PROJECTOR</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#cutoff-fc3-or-cutoff-fc3-distance-cutoff-fc3-distance"><code class="docutils literal notranslate"><span class="pre">--cutoff-fc3</span></code> or <code class="docutils literal notranslate"><span class="pre">--cutoff-fc3-distance</span></code> (<code class="docutils literal notranslate"><span class="pre">CUTOFF_FC3_DISTANCE</span></code>)</a></li>
@@ -1840,6 +1887,7 @@ This is equivalent to setting `-i` and `-o` simultaneously. -->
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#thm-option"><code class="docutils literal notranslate"><span class="pre">--thm</span></code> (<code class="docutils literal notranslate"><span class="pre">TETRAHEDRON</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetrize-tetrahedra-option"><code class="docutils literal notranslate"><span class="pre">--symmetrize-tetrahedra</span></code> (<code class="docutils literal notranslate"><span class="pre">SYMMETRIZE_TETRAHEDRA</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#exclude-gamma-acoustic-option"><code class="docutils literal notranslate"><span class="pre">--exclude-gamma-acoustic</span></code> (<code class="docutils literal notranslate"><span class="pre">EXCLUDE_GAMMA_ACOUSTIC</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#symmetry-adapted-option"><code class="docutils literal notranslate"><span class="pre">--symmetry-adapted</span></code> (<code class="docutils literal notranslate"><span class="pre">SYMMETRY_ADAPTED</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#average-degenerate-weights-option"><code class="docutils literal notranslate"><span class="pre">--average-degenerate-weights</span></code> (<code class="docutils literal notranslate"><span class="pre">AVERAGE_DEGENERATE_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#isotope-two-sided-weights-option"><code class="docutils literal notranslate"><span class="pre">--isotope-two-sided-weights</span></code> (<code class="docutils literal notranslate"><span class="pre">ISOTOPE_TWO_SIDED_WEIGHTS</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#v5-option"><code class="docutils literal notranslate"><span class="pre">--v5</span></code> (<code class="docutils literal notranslate"><span class="pre">V5</span> <span class="pre">=</span> <span class="pre">.TRUE.</span></code>)</a></li>
