@@ -14,7 +14,7 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy._lang import rust_rayon_max_threads
 from phonopy.api_phonopy import Phonopy
-from phonopy.cui.phonopy_argparse import show_deprecated_option_warnings
+from phonopy.cui.common_options import show_deprecated_option_warnings
 from phonopy.cui.phonopy_script import (
     file_exists,
     print_end,
@@ -79,6 +79,7 @@ from phono3py.cui.settings import (
     Phono3pySettings,
 )
 from phono3py.cui.show_log import (
+    show_deprecated_settings,
     show_general_settings,
     show_phono3py_cells,
     show_phono3py_settings,
@@ -96,6 +97,7 @@ from phono3py.interface.fc_calculator import (
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.other.isotope import get_isotope_symbol
+from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.fc3 import show_drift_fc3
 from phono3py.phonon3.gruneisen import run_gruneisen_parameters
@@ -129,7 +131,7 @@ def print_end_phono3py() -> None:
 RunMode: TypeAlias = Literal[
     "write_grid_info",
     "show_triplets_info",
-    "gruneisen",
+    "gruneisen",  # REMOVE-AT-V5
     "jdos",
     "isotope",
     "imag_self_energy",
@@ -211,7 +213,7 @@ def _get_run_mode(settings: Phono3pySettings, args: argparse.Namespace) -> RunMo
         run_mode = "write_grid_info"
     elif getattr(args, "show_num_triplets", False):
         run_mode = "show_triplets_info"
-    elif settings.is_gruneisen:
+    elif settings.is_gruneisen:  # REMOVE-AT-V5
         run_mode = "gruneisen"
     elif settings.is_joint_dos:
         run_mode = "jdos"
@@ -281,7 +283,20 @@ def _start_phono3py(**argparse_control: Any) -> tuple[argparse.Namespace, int]:
             print("Spglib version %d.%d.%d" % spglib.get_version())  # type: ignore
 
         if deprecated:
-            show_deprecated_option_warnings(deprecated)
+            show_deprecated_option_warnings(deprecated, prog="phono3py")
+
+        # REMOVE-AT-V5
+        if getattr(args, "use_rust", False):
+            print(
+                "WARNING: --rust is deprecated and will be removed in phono3py v5.0.\n"
+                "It has no effect, because the Rust backend is the default. Remove\n"
+                "--rust from the command."
+            )
+        if "--disp" in (getattr(args, "deprecated_aliases", None) or []):
+            print(
+                "WARNING: --disp is deprecated and will be removed in phono3py v5.0.\n"
+                "Use -d or --displacement instead. It works the same."
+            )
 
     return args, log_level
 
@@ -391,10 +406,9 @@ def _get_default_values(settings: Phono3pySettings) -> dict:
     else:
         frequency_scale_factor = settings.frequency_scale_factor
 
-    if settings.cutoff_frequency is None:
-        cutoff_frequency = 1e-2
-    else:
-        cutoff_frequency = settings.cutoff_frequency
+    cutoff_frequency = resolve_cutoff_frequency(
+        settings.cutoff_frequency, settings.exclude_gamma_acoustic, default=1e-2
+    )
 
     params: dict = {}
     params["sigmas"] = sigmas
@@ -841,6 +855,7 @@ def _produce_force_constants(
             print('fc2 was written into "fc2.hdf5".')
 
 
+# REMOVE-AT-V5
 def _run_gruneisen_then_exit(
     phono3py: Phono3py,
     settings: Phono3pySettings,
@@ -928,6 +943,7 @@ def _run_jdos_then_exit(
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         lang=phono3py.lang,
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
 
     if log_level > 0:
@@ -958,6 +974,7 @@ def _run_isotope_then_exit(
     else:
         band_indices = None
     assert settings.mesh_numbers is not None
+    assert phono3py.fc2 is not None
     iso = Phono3pyIsotope(
         settings.mesh_numbers,
         phono3py.phonon_primitive,
@@ -968,20 +985,16 @@ def _run_isotope_then_exit(
         use_grg=settings.use_grg,
         symprec=phono3py.symmetry.tolerance,
         cutoff_frequency=settings.cutoff_frequency,
-        lapack_zheev_uplo=settings.lapack_zheev_uplo,
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         average_degenerate_weights=settings.average_degenerate_weights,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         use_two_sided_weights=settings.use_isotope_two_sided_weights,
         lang=phono3py.lang,
-    )
-    assert phono3py.fc2 is not None
-    iso.init_dynamical_matrix(
-        phono3py.fc2,
-        phono3py.phonon_supercell,
-        phono3py.phonon_primitive,
+        fc2=phono3py.fc2,
+        supercell=phono3py.phonon_supercell,
         nac_params=phono3py.nac_params,
         frequency_scale_factor=updated_settings["frequency_scale_factor"],
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
     if log_level > 0:
         dm = iso.dynamical_matrix
@@ -1026,6 +1039,8 @@ def _init_phph_interaction(
             print("Tetrahedron weights averaged over point group: True")
         if settings.exclude_gamma_acoustic:
             print("Acoustic frequencies at Gamma set to zero: True")
+        if settings.is_symmetry_adapted:
+            print("Degenerate bands found from symmetry of q-points: True")
         if settings.average_degenerate_weights:
             print("Tetrahedron weights averaged over degenerate bands: True")
         if settings.use_isotope_two_sided_weights:
@@ -1053,10 +1068,10 @@ def _init_phph_interaction(
         constant_averaged_interaction=ave_pp,
         frequency_scale_factor=updated_settings["frequency_scale_factor"],
         symmetrize_fc3q=settings.is_symmetrize_fc3_q,
-        lapack_zheev_uplo=settings.lapack_zheev_uplo,
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         average_degenerate_weights=settings.average_degenerate_weights,
+        is_symmetry_adapted=settings.is_symmetry_adapted,
     )
 
     if log_level:
@@ -1069,16 +1084,16 @@ def _init_phph_interaction(
                 dm.show_nac_message()  # type: ignore[union-attr]
             print("Running harmonic phonon calculations...")
             sys.stdout.flush()
-        phono3py.run_phonon_solver()
+        phonons = phono3py.phonons  # Phonons are solved here.
+        assert phonons is not None
 
         if settings.write_phonon:
-            freqs, eigvecs, grid_address = phono3py.get_phonon_data()
             ir_grid_points, ir_grid_weights, _ = get_ir_grid_points(bz_grid)
             ir_grid_points = np.array(bz_grid.grg2bzg[ir_grid_points], dtype="int64")
             filename = write_phonon_to_hdf5(
-                freqs,
-                eigvecs,
-                grid_address,
+                phonons.frequencies,
+                phonons.eigenvectors,
+                bz_grid.addresses,
                 phono3py.mesh_numbers,
                 bz_grid=bz_grid,
                 ir_grid_points=ir_grid_points,
@@ -1094,16 +1109,19 @@ def _init_phph_interaction(
                     print_error()
                 sys.exit(1)
     else:
-        phonons = read_phonon_from_hdf5(phono3py.mesh_numbers, verbose=(log_level > 0))
-        if phonons is None:
+        phonon_data = read_phonon_from_hdf5(
+            phono3py.mesh_numbers, verbose=(log_level > 0)
+        )
+        if phonon_data is None:
             print("Reading phonons failed.")
             if log_level:
                 print_error()
             sys.exit(1)
 
         try:
-            phono3py.set_phonon_data(*phonons)
-        except RuntimeError:
+            phono3py.set_phonon_data(*phonon_data)
+        except RuntimeError as e:
+            print_error_message(str(e))
             if log_level:
                 print_error()
             sys.exit(1)
@@ -1377,6 +1395,7 @@ def main(**argparse_control: Any) -> None:
             unitcell_filename,
             interface_mode,
         )
+        show_deprecated_settings(settings, confs_dict)  # REMOVE-AT-V5
 
         if ph3py.supercell.magnetic_moments is None:
             print("Spacegroup: %s" % ph3py.symmetry.get_international_table())
@@ -1547,7 +1566,7 @@ def main(**argparse_control: Any) -> None:
     ############################################
     # Phonon Gruneisen parameter and then exit #
     ############################################
-    if settings.is_gruneisen:
+    if settings.is_gruneisen:  # REMOVE-AT-V5
         _run_gruneisen_then_exit(ph3py, settings, log_level)
 
     #################
@@ -1664,7 +1683,7 @@ def main(**argparse_control: Any) -> None:
                 use_ave_pp=settings.use_ave_pp,
                 is_reducible_collision_matrix=settings.is_reducible_collision_matrix,  # noqa E501
                 is_kappa_star=settings.is_kappa_star,
-                gv_delta_q=settings.group_velocity_delta_q,
+                gv_delta_q=settings.group_velocity_delta_q,  # REMOVE-AT-V5
                 is_full_pp=(settings.is_full_pp or settings.is_symmetrize_fc3_q),
                 pinv_cutoff=settings.pinv_cutoff,
                 pinv_solver=settings.pinv_solver,

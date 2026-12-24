@@ -37,6 +37,7 @@ def run_spectral_function(
     write_hdf5: bool = False,
     output_filename: str | os.PathLike | None = None,
     log_level: int = 0,
+    nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
 ) -> SpectralFunction:
     """Spectral function of self energy at frequency points.
 
@@ -80,6 +81,10 @@ def run_spectral_function(
         Lists of list. Each list in list contains band indices.
     log_level: int
         Log level. Default is 0.
+    nac_q_direction : array_like, optional
+        q-direction in reduced coordinates for NAC at Gamma. It is used only
+        for Gamma in grid_points. Default is None, which means no NAC at Gamma.
+        shape=(3,)
 
     Returns
     -------
@@ -99,13 +104,11 @@ def run_spectral_function(
         sigmas=sigmas,
         temperatures=temperatures,
         log_level=log_level,
+        nac_q_direction=nac_q_direction,
     )
     assert temperatures is not None
     assert band_indices is not None
     for i, gp in enumerate(spf):
-        assert interaction.phonons is not None
-        frequencies = interaction.phonons.frequencies
-        assert frequencies is not None
         assert spf.spectral_functions is not None
         for sigma_i, sigma in enumerate(spf.sigmas):
             for t, spf_at_t in zip(
@@ -127,8 +130,8 @@ def run_spectral_function(
                             filename=output_filename,
                             is_mesh_symmetry=interaction.is_mesh_symmetry,
                         )
-                    if log_level:
-                        print(f'Spectral functions were written to "{filename}".')
+                        if log_level:
+                            print(f'Spectral functions were written to "{filename}".')
 
             if write_hdf5:
                 assert spf.shifts is not None
@@ -144,14 +147,13 @@ def run_spectral_function(
                     interaction.bz_grid,
                     sigma=sigma,
                     frequency_points=spf.frequency_points,
-                    frequencies=frequencies[gp],
+                    frequencies=spf.frequencies,
                     all_band_exist=all_bands_exist(interaction),
                     filename=output_filename,
                 )
-
-            if log_level:
-                print(f'Spectral functions were stored in "{filename}".')
-                sys.stdout.flush()
+                if log_level:
+                    print(f'Spectral functions were stored in "{filename}".')
+                    sys.stdout.flush()
 
     return spf
 
@@ -170,6 +172,7 @@ class SpectralFunction:
         sigmas: Sequence[float | None] | None = None,
         temperatures: Sequence[float] | NDArray[np.double] | None = None,
         log_level: int = 0,
+        nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
     ) -> None:
         """Init method."""
         self._pp = interaction
@@ -188,12 +191,14 @@ class SpectralFunction:
             else None
         )
         self._log_level = log_level
+        self._nac_q_direction = nac_q_direction
 
         if sigmas is None:
             self._sigmas: list[float | None] = [None]
         else:
             self._sigmas = list(sigmas)
         self._frequency_points: NDArray[np.double] | None = None
+        self._frequencies: NDArray[np.double] | None = None
         self._gammas: NDArray[np.double] | None = None
         self._deltas: NDArray[np.double] | None = None
         self._spectral_functions: NDArray[np.double] | None = None
@@ -230,19 +235,25 @@ class SpectralFunction:
             )
             print("q-point: (%5.2f %5.2f %5.2f)" % tuple(qpoint))
 
-        ise = ImagSelfEnergy(self._pp)
+        pp = self._pp
+        if self._nac_q_direction is not None and gp == pp.bz_grid.gp_Gamma:
+            pp = pp.get_interaction_at_gamma(self._nac_q_direction)
+        ise = ImagSelfEnergy(pp)
         ise.set_grid_point(gp)
+        assert pp.phonons is not None
+        self._frequencies = pp.phonons.frequencies[gp]
 
         if self._log_level:
             print("Running ph-ph interaction calculation...")
             sys.stdout.flush()
 
-        ise.run_interaction()
+        pp.run()
+        ise.interaction_strength = pp.interaction_strength
 
         for sigma_i, sigma in enumerate(self._sigmas):
-            self._run_gamma(ise, self._gp_index, sigma, sigma_i)
+            self._run_gamma(pp, ise, self._gp_index, sigma, sigma_i)
             self._run_delta(self._gp_index, sigma_i)
-            self._run_spectral_function(self._gp_index, gp, sigma_i)
+            self._run_spectral_function(self._gp_index, sigma_i)
 
         self._gp_index += 1
         return gp
@@ -266,6 +277,11 @@ class SpectralFunction:
     def frequency_points(self) -> NDArray[np.double] | None:
         """Return frequency points."""
         return self._frequency_points
+
+    @property
+    def frequencies(self) -> NDArray[np.double] | None:
+        """Return phonon frequencies at the grid point calculated last."""
+        return self._frequencies
 
     @property
     def grid_points(self) -> NDArray[np.int64]:
@@ -298,6 +314,7 @@ class SpectralFunction:
 
     def _run_gamma(
         self,
+        pp: Interaction,
         ise: ImagSelfEnergy,
         i: int,
         sigma: float | None,
@@ -309,11 +326,12 @@ class SpectralFunction:
         assert self._frequency_points is not None
         assert self._temperatures is not None
         assert self._gammas is not None
-        ise.set_sigma(sigma)
         run_ise_at_frequency_points_batch(
             i,
             sigma_i,
             self._frequency_points,
+            pp,
+            sigma,
             ise,
             self._temperatures,
             self._gammas,
@@ -338,7 +356,7 @@ class SpectralFunction:
                 self._deltas[sigma_i, j, i, k] = -re_part
         assert (np.abs(self._frequency_points - fpoints) < 1e-8).all()
 
-    def _run_spectral_function(self, i: int, grid_point: int, sigma_i: int) -> None:
+    def _run_spectral_function(self, i: int, sigma_i: int) -> None:
         """Compute spectral functions from self-energies.
 
         Note
@@ -360,12 +378,10 @@ class SpectralFunction:
         assert self._gammas is not None
         assert self._deltas is not None
         assert self._spectral_functions is not None
-        assert self._pp.phonons is not None
-        frequencies = self._pp.phonons.frequencies
-        assert frequencies is not None
+        assert self._frequencies is not None
         for j, _ in enumerate(self._temperatures):
             for k, bi in enumerate(self._pp.band_indices):
-                freq = frequencies[grid_point, bi]
+                freq = self._frequencies[bi]
                 gammas = self._gammas[sigma_i, j, i, k]
                 deltas = self._deltas[sigma_i, j, i, k]
                 vals = self._get_spectral_function(gammas, deltas, freq)
@@ -388,19 +404,7 @@ class SpectralFunction:
 
     def _set_frequency_points(self) -> None:
         assert self._pp.phonons is not None
-        phonon_done = self._pp.phonons.phonon_done
-        assert phonon_done is not None
-        if (phonon_done == 0).any():
-            if self._log_level:
-                print("Running harmonic phonon calculations...")
-            self._pp.run_phonon_solver()
-
-        # Set phonon at Gamma without NAC for finding max_phonon_freq.
-        self._pp.run_phonon_solver_at_gamma()
-        phonons = self._pp.phonons.frequencies
-        assert phonons is not None
-        max_phonon_freq = np.amax(phonons)
-        self._pp.run_phonon_solver_at_gamma(is_nac=True)
+        max_phonon_freq = np.amax(self._pp.phonons.frequencies)
 
         self._frequency_points = get_frequency_points(
             max_phonon_freq=max_phonon_freq,

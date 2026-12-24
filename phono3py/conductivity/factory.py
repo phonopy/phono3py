@@ -85,14 +85,6 @@ _REMOVED_METHODS: dict[str, str] = {
 }
 
 
-def _run_phonon_solver(interaction: Interaction) -> None:
-    """Ensure phonons are solved (idempotent)."""
-    interaction.nac_q_direction = None
-    interaction.run_phonon_solver_at_gamma()
-    if not interaction.phonon_all_done:
-        interaction.run_phonon_solver()
-
-
 def _build_rta_calculator(
     interaction: Interaction,
     config: CalculatorConfig,
@@ -101,7 +93,7 @@ def _build_rta_calculator(
     make_rta_kappa_solver: Callable[[VariantContext], Any],
 ) -> RTACalculator:
     """Build an RTACalculator from variant component factories."""
-    _run_phonon_solver(interaction)
+    interaction.run_phonon_solver()
     kappa_settings = build_rta_kappa_settings(interaction, config)
     scattering_solver = RTAScatteringSolver(
         interaction,
@@ -158,7 +150,7 @@ def _build_lbte_calculator(
     make_lbte_kappa_solver: Callable[[VariantContext], Any],
 ) -> LBTECalculator:
     """Build an LBTECalculator from variant component factories."""
-    _run_phonon_solver(interaction)
+    interaction.run_phonon_solver()
     kappa_settings = build_lbte_kappa_settings(interaction, config)
     grid_point_indices = _get_lbte_grid_point_indices(
         kappa_settings.grid_points, config.grid_points
@@ -372,7 +364,7 @@ def conductivity_calculator(
     Parameters
     ----------
     interaction : Interaction
-        Interaction instance.  init_dynamical_matrix must have been called.
+        Interaction instance made with grid_phonons.
     temperatures : ndarray of double
         Temperatures in Kelvin, shape (num_temp,).
     sigmas : sequence of (float or None)

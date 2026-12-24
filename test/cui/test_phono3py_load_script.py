@@ -13,10 +13,11 @@ import numpy as np
 import pytest
 
 import phono3py
-from phono3py.cui.phono3py_argparse import Phono3pyMockArgs
+from phono3py.cui.phono3py_argparse import Phono3pyMockArgs, get_run_parser
 from phono3py.cui.phono3py_script import main
 from phono3py.cui.settings import Phono3pySettings
 from phono3py.file_IO import write_FORCES_FC2, write_FORCES_FC3
+from phono3py.phonon.grid_phonons import GridPhonons
 
 cwd = pathlib.Path(__file__).parent
 
@@ -182,6 +183,37 @@ def test_phono3py_load_exclude_gamma_acoustic():
 
         finally:
             os.chdir(original_cwd)
+
+
+@pytest.mark.parametrize("mode", ["--br", "--jdos", "--isotope"])
+@pytest.mark.parametrize("option", [None, "--symmetry-adapted"])
+def test_phono3py_load_symmetry_adapted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path, mode: str, option: str
+):
+    """--symmetry-adapted reaches GridPhonons in the three calculations."""
+    flags = []
+    init = GridPhonons.__init__
+
+    def _init(self, *args, **kwargs):
+        flags.append(kwargs["is_symmetry_adapted"])
+        init(self, *args, **kwargs)
+
+    monkeypatch.setattr(GridPhonons, "__init__", _init)
+    monkeypatch.chdir(tmp_path)
+    options = [str(cwd / ".." / "phono3py_params_Si-111-222.yaml"), mode]
+    options += ["--mesh", "3", "3", "3", "--gp", "1", "--ts", "300", "--loglevel", "1"]
+    if option is not None:
+        options.append(option)
+    parser, _ = get_run_parser()
+    with pytest.raises(SystemExit) as excinfo:
+        main(
+            fc_symmetry=True,
+            is_nac=True,
+            load_phono3py_yaml=True,
+            args=parser.parse_args(options),
+        )
+    assert excinfo.value.code == 0
+    assert flags == [option is not None]
 
 
 def test_phono3py_load_isotope_two_sided_weights(monkeypatch: pytest.MonkeyPatch):
@@ -795,6 +827,30 @@ def test_phono3py_load_write_phonon():
 
             _check_no_files()
 
+        finally:
+            os.chdir(original_cwd)
+
+
+def test_phono3py_load_write_phonon_with_q_direction():
+    """The phonons at Gamma are written without NAC although q-direction is given."""
+    with tempfile.TemporaryDirectory() as temp_dir:
+        original_cwd = pathlib.Path.cwd()
+        os.chdir(temp_dir)
+
+        try:
+            argparse_control = _get_phono3py_load_args(
+                cwd / ".." / "phono3py_params_NaCl222.yaml.xz",
+                write_phonon=True,
+                nac_q_direction=["1", "0", "0"],
+                mesh_numbers=["5", "5", "5"],
+            )
+            with pytest.raises(SystemExit) as excinfo:
+                main(**argparse_control)
+            assert excinfo.value.code == 0
+
+            with h5py.File("phonon-m555.hdf5") as f:
+                assert (f["grid_address"][0] == 0).all()
+                np.testing.assert_allclose(f["frequency"][0, 3:], 4.59488262, atol=1e-5)
         finally:
             os.chdir(original_cwd)
 
@@ -1635,6 +1691,7 @@ def _get_phono3py_load_args(
     is_lbte: bool | None = None,
     mesh_numbers: Sequence | None = None,
     mlp_params: str | None = None,
+    nac_q_direction: Sequence | None = None,
     phonon_supercell_dimension: Sequence | None = None,
     random_displacements: int | str | None = None,
     rd_number_estimation_factor: float | None = None,
@@ -1677,6 +1734,7 @@ def _get_phono3py_load_args(
             log_level=1,
             mesh_numbers=mesh_numbers,
             mlp_params=mlp_params,
+            nac_q_direction=nac_q_direction,
             phonon_supercell_dimension=phonon_supercell_dimension,
             random_displacements=random_displacements,
             read_gamma=read_gamma,
@@ -1712,6 +1770,7 @@ def _get_phono3py_load_args(
             is_lbte=is_lbte,
             mesh_numbers=mesh_numbers,
             mlp_params=mlp_params,
+            nac_q_direction=nac_q_direction,
             phonon_supercell_dimension=phonon_supercell_dimension,
             random_displacements=random_displacements,
             rd_number_estimation_factor=rd_number_estimation_factor,

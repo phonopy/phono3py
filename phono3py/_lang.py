@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import os
+import warnings
 from typing import Literal
 
 _logger = logging.getLogger("phono3py.lang")
@@ -80,6 +81,26 @@ def c_default_colmat_solver() -> int:
     except ImportError:
         return 4
     return int(phono3c.default_colmat_solver())
+
+
+# REMOVE-AT-V5
+C_DEPRECATION_MESSAGE = (
+    'lang="C" is deprecated, and the C extension will be removed in phono3py '
+    'v5.0. Use lang="Rust", the default.'
+)
+
+
+# REMOVE-AT-V5
+def warn_if_lang_c(lang: str) -> None:
+    """Emit a ``DeprecationWarning`` when a user selects ``lang="C"``.
+
+    This is called directly from the public entry points that take ``lang``, so
+    that the warning points to the line of the user's code that calls them. The
+    internal routines that take ``lang`` do not call this.
+
+    """
+    if lang == "C":
+        warnings.warn(C_DEPRECATION_MESSAGE, DeprecationWarning, stacklevel=3)
 
 
 _fallback_warned = False

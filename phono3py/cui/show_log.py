@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import sys
+import textwrap
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -63,6 +64,72 @@ def show_general_settings(
             print("Primitive matrix:")
         for v in primitive_matrix:
             print(f"  {v}")
+
+
+def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
+    """Show warnings for deprecated settings given by options or tags.
+
+    They are printed, because the command does not show DeprecationWarning by
+    default.
+
+    Parameters
+    ----------
+    settings : Phono3pySettings
+        Settings read from the configuration file and the command options.
+    confs : dict
+        Tags as written in the configuration file, in lower case, and those set
+        by the command options. MP and COMPACT_FC are found here, because they
+        are set only in the configuration file.
+
+    """
+    # REMOVE-AT-V5
+    messages = []
+    if settings.use_legacy_backend:
+        messages.append(
+            "WARNING: The legacy C-extension backend (--legacy-backend, "
+            "USE_LEGACY_BACKEND) is deprecated, and the C extension will be "
+            "removed in phono3py v5.0. Remove the option to use the Rust backend, "
+            "the default."
+        )
+    if (
+        settings.is_gruneisen
+        or settings.ion_clamped
+        or settings.band_paths is not None
+        or settings.band_points is not None
+        or settings.qpoints is not None
+    ):
+        messages.append(
+            "WARNING: --gruneisen (GRUNEISEN) is deprecated and will be removed in "
+            "phono3py v5.0, together with --band, --band-points, --qpoints and "
+            "--ion-clamped, which are used only with it. Use the Gruneisen class "
+            "in phono3py.phonon3.gruneisen from Python."
+        )
+    if settings.group_velocity_delta_q is not None:
+        messages.append(
+            "WARNING: --gv-delta-q (GV_DELTA_Q) is deprecated and will be removed "
+            "in phono3py v5.0. Group velocities are calculated with the analytical "
+            "derivative of the dynamical matrix by default. To use finite "
+            "differences, pass gv_delta_q to Phono3py.run_thermal_conductivity "
+            "from Python."
+        )
+    if settings.lapack_zheev_uplo is not None:
+        messages.append(
+            "WARNING: --uplo (LAPACK_ZHEEV_UPLO) is deprecated and will be removed "
+            "in phono3py v5.0. It has no effect."
+        )
+    if "compact_fc" in confs:
+        messages.append(
+            "WARNING: COMPACT_FC is deprecated and will be removed in phono3py "
+            "v5.0. Use FULL_FORCE_CONSTANTS = .TRUE. instead of "
+            "COMPACT_FC = .FALSE."
+        )
+    if "mp" in confs:
+        messages.append(
+            "WARNING: MP is deprecated and will be removed in phono3py v5.0. Use "
+            "MESH instead. It works the same."
+        )
+    for message in messages:
+        print(textwrap.fill(message, width=76, break_on_hyphens=False))
 
 
 def print_supercell_matrix(
@@ -193,8 +260,16 @@ def show_phono3py_settings(
         if settings.scattering_event_class is not None:
             print("Scattering event class: %s" % settings.scattering_event_class)
 
-    if cutoff_frequency:
-        print("Cutoff frequency: %s" % cutoff_frequency)
+    print("Cutoff frequency: %s" % cutoff_frequency)
+    if cutoff_frequency == 0 and not settings.exclude_gamma_acoustic:
+        message = (
+            "WARNING: With a cutoff frequency of 0, the acoustic modes at Gamma, "
+            "whose frequencies are small nonzero values from rounding, are included "
+            "in the calculation, and the results can be meaningless. Use "
+            "--exclude-gamma-acoustic (EXCLUDE_GAMMA_ACOUSTIC = .TRUE.) or a "
+            "positive cutoff frequency."
+        )
+        print(textwrap.fill(message, width=76, break_on_hyphens=False))
 
     if settings.use_ave_pp and (settings.is_bterta or settings.is_lbte):
         print("Use averaged ph-ph interaction")

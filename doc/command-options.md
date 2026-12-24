@@ -310,7 +310,7 @@ web page](https://phonopy.github.io/phonopy/setting-tags.html#magmom).
 
 (create_displacements_option)=
 
-### `-d` (`CREATE_DISPLACEMENTS = .TRUE.`)
+### `-d` or `--displacement` (`CREATE_DISPLACEMENTS = .TRUE.`)
 
 **`phono3py` doesn't have this option.**
 
@@ -429,8 +429,8 @@ uses the penalty only in the fit of fc3, and fc2 is solved without it.
 
 These are shortcuts of `--fc-calc symfc` and `--fc-calc alm`, respectively.
 
-Please be careful that `--symfc` and `--sym-fc` (deprecated) are similar, but
-different.
+The option `--sym-fc` of earlier versions, which symmetrized force constants, is
+different from `--symfc`. It is no longer accepted.
 
 Refer to the [symfc](https://phonopy.github.io/phonopy/setting-tags.html#symfc)
 and [alm](https://phonopy.github.io/phonopy/setting-tags.html#alm) sections in
@@ -440,7 +440,7 @@ the Phonopy documentation for additional details.
 
 (full_fc_option)=
 
-### `--full-fc` (`COMPACT_FC = .FALSE.`)
+### `--full-fc` (`FULL_FORCE_CONSTANTS = .TRUE.`)
 
 When creating force constants from `FORCES_FC3` and/or `FORCES_FC2`, the
 compact-array format is used by default. The shape of the data array is
@@ -460,14 +460,16 @@ phono3py employs.
 % phono3py --full-fc
 ```
 
+The tag `COMPACT_FC = .FALSE.`, which is the same as
+`FULL_FORCE_CONSTANTS = .TRUE.`, is deprecated and will be removed in v5.0.
+
 (compact_fc_option)=
 
-### `--cfc` or `--compact-fc` (`COMPACT_FC = .TRUE.`) (deprecated)
+### `--cfc` or `--compact-fc` (removed in v4)
 
-Compact force constants are now the default, so this option has no effect and
-is retained only for backward compatibility. Specifying `--cfc` or
-`--compact-fc` on the command line emits a deprecation notice. Use `--full-fc`
-to opt back into the full-array format.
+These options were removed in v4, because compact force constants are the
+default. Phono3py stops with an error message when one of them is given. Use
+`--full-fc` to calculate force constants in the full-array format.
 
 (symmetrization_option)=
 
@@ -678,8 +680,53 @@ these values depend on the linear algebra library. With this option, the three
 frequencies at the Gamma point with the smallest absolute values are set to
 zero after the phonons are solved.
 
+This option changes the default cutoff frequency. Phonon modes with frequencies
+below the cutoff frequency are excluded from the calculation. The cutoff
+frequency is given in THz by `--cutoff-frequency` (`CUTOFF_FREQUENCY`).
+
+- Without `--exclude-gamma-acoustic`, the default cutoff frequency is 0.01 THz.
+  The acoustic modes at the Gamma point are excluded, because their frequencies
+  are normally much smaller than 0.01 THz.
+- With `--exclude-gamma-acoustic`, the default cutoff frequency is 0. The
+  frequencies of the acoustic modes at the Gamma point are set to zero, and a
+  positive cutoff frequency is not needed for these modes.
+
+Imaginary modes have negative frequencies, and they are excluded with both
+default values. A mode with a frequency between 0 and 0.01 THz is excluded with
+the default of 0.01 THz and included with the default of 0. To exclude such
+modes together with `--exclude-gamma-acoustic`, give the cutoff frequency
+explicitly, for example `--cutoff-frequency 0.01`.
+
 The option is off by default, and `--no-exclude-gamma-acoustic` turns it off
 explicitly.
+
+(symmetry_adapted_option)=
+
+### `--symmetry-adapted` (`SYMMETRY_ADAPTED = .TRUE.`)
+
+At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. These modes are degenerate. Several quantities, such as the
+imaginary part of the self energy, are averaged over each set of degenerate
+modes, so phono3py has to find these sets.
+
+Without this option, two modes at a q-point are taken as degenerate when the
+difference of their frequencies is smaller than a threshold. The threshold is a
+small value chosen for convenience, such as 0.0001 THz, and it has no physical
+meaning. Two modes that are not degenerate by symmetry are also taken as
+degenerate when their frequencies happen to be close. With this option, no
+threshold of frequency is used. The degenerate modes are found from the symmetry
+of the q-point, and the modes of one degenerate set have the same frequency. The
+method is described in the
+[phonopy documentation](https://phonopy.github.io/phonopy/symmetry-adapted-modes.html).
+
+The option is used for the phonons on the sampling mesh of the ph-ph
+interaction, the joint density of states and the isotope scattering. It is not
+used with `--nac-method wang`, with {ref}`--read-phonon <read_phonon_option>`,
+or when the cell given by {ref}`--pa <pa_option>` is not primitive. These
+settings are normally not recommended.
+
+The option is off by default, and `--no-symmetry-adapted` turns it off
+explicitly. It will be on by default in v5.0, see {ref}`migration_v5`.
 
 (average_degenerate_weights_option)=
 
@@ -770,12 +817,16 @@ Some options are off by default in v4.x and will be on by default in v5.0. The
 option `--v5` turns on all of them:
 
 - {ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`
+- {ref}`--symmetry-adapted <symmetry_adapted_option>`
 - {ref}`--average-degenerate-weights <average_degenerate_weights_option>`
 - {ref}`--isotope-two-sided-weights <isotope_two_sided_weights_option>`
 
 ```bash
 % phono3py --mesh 19 19 19 --br --isotope --v5
 ```
+
+Because `--exclude-gamma-acoustic` is turned on, the default cutoff frequency
+becomes 0 instead of 0.01 THz.
 
 An option in this list that is given explicitly takes priority over `--v5`. For
 example, `--v5 --no-average-degenerate-weights` turns on the other options in
@@ -1181,6 +1232,10 @@ $\Delta_\lambda(\omega)$ is written to `deltas-mxxx-gx-sx-tx-bx.dat` in THz
 ```bash
 % phono3py --mesh 16 16 16 --q-direction 1 0 0 --gp 0 --rse --sigma 0.1 --bi "4 5, 6"
 ```
+
+The value is 0 at frequency points below the cutoff frequency. With
+{ref}`--exclude-gamma-acoustic <exclude_gamma_acoustic_option>`, the default
+cutoff frequency is 0, and the value at $\omega = 0$ is calculated.
 
 (spectral_function_option)=
 

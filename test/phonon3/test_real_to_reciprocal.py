@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.fc3 import compact_fc3_to_full_fc3
 from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.real_to_reciprocal import run_real_to_reciprocal_rust
@@ -28,8 +29,13 @@ def _make_itr(ph3: Phono3py, mesh=(4, 4, 4)) -> Interaction:
         fc3=ph3.fc3,
         make_r0_average=False,
         cutoff_frequency=1e-4,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+        ),
     )
-    itr.init_dynamical_matrix(ph3.fc2, ph3.phonon_supercell, ph3.phonon_primitive)
     return itr
 
 
@@ -85,7 +91,7 @@ def test_real_to_reciprocal_rust_vs_python_si(si_pbesol_no_r0avg: Phono3py):
     """Rust fc3_reciprocal matches a C-semantics Python reference."""
     itr = _make_itr(si_pbesol_no_r0avg, mesh=(4, 4, 4))
     itr.set_grid_point(1)
-    triplets, _, _, _ = itr.get_triplets_at_q()
+    triplets = itr.triplets_at_q.triplets
     triplet = itr.bz_grid.addresses[triplets[1]]  # pick a non-trivial triplet
 
     mesh = np.asarray(itr.mesh_numbers, dtype="int64")

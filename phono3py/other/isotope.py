@@ -9,7 +9,7 @@ from typing import Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, get_dynamical_matrix
+from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
 from phonopy.phonon.degeneracy import get_degenerate_ids
 from phonopy.phonon.grid import BZGrid
 from phonopy.phonon.tetrahedron_method import (
@@ -18,6 +18,7 @@ from phonopy.phonon.tetrahedron_method import (
     get_tetrahedra_frequencies,
     get_tetrahedra_relative_gr_grid_address,
 )
+from phonopy.physical_units import get_physical_units
 from phonopy.structure.atomic_data import get_atomic_data
 from phonopy.structure.atoms import PhonopyAtoms, split_symbol_and_index
 from phonopy.structure.cells import Primitive
@@ -26,18 +27,14 @@ from phonopy.structure.symmetry import Symmetry
 from phono3py._lang import log_dispatch, resolve_lang
 from phono3py.phonon.degeneracy import average_over_degenerate_sets
 from phono3py.phonon.func import gaussian
-from phono3py.phonon.solver import (
-    PhononData,
-    run_phonon_solver_c,
-    run_phonon_solver_py,
-    run_phonon_solver_rust,
-    zero_gamma_acoustic_frequencies,
-)
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
+from phono3py.phonon.solver import PhononData, zero_gamma_acoustic_frequencies
 
 # Shift of frequency points in THz, see use_two_sided_weights of Isotope.
 _FREQUENCY_POINT_SHIFT = 1e-12
 
 
+# REMOVE-AT-V5
 def get_unique_grid_points(
     grid_points: NDArray[np.int64],
     bz_grid: BZGrid,
@@ -158,7 +155,12 @@ def get_mass_variances(
 
 
 class Isotope:
-    """Isotope scattering calculation class."""
+    """Isotope scattering calculation class.
+
+    The phonons on all grid points are given by ``phonons``. The scattering rate
+    at a grid point is calculated by set_grid_point() and run().
+
+    """
 
     def __init__(
         self,
@@ -171,16 +173,17 @@ class Isotope:
         band_indices: Sequence[int] | NDArray[np.int64] | None = None,
         sigma: float | None = None,
         bz_grid: BZGrid | None = None,
-        frequency_factor_to_THz: float | None = None,
+        frequency_factor_to_THz: float | None = None,  # REMOVE-AT-V5
         use_grg: bool = False,
         symprec: float = 1e-5,
         cutoff_frequency: float | None = None,
-        lapack_zheev_uplo: Literal["L", "U"] = "L",
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         average_degenerate_weights: bool = False,
-        exclude_gamma_acoustic: bool = False,
+        exclude_gamma_acoustic: bool = False,  # REMOVE-AT-V5
         use_two_sided_weights: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
+        phonons: Phonons | None = None,  # CHANGE-AT-V5: required
     ):
         """Init method.
 
@@ -212,8 +215,8 @@ class Isotope:
             Grid in reciprocal space. If None, built from ``mesh`` and the
             symmetry of ``primitive``.
         frequency_factor_to_THz : float, optional
-            Factor that converts the phonon frequencies to THz. If None,
-            ``get_physical_units().DefaultToTHz``.
+            Used only by the deprecated init_dynamical_matrix(), and will be
+            removed in v5.0. Give it to GridPhonons.
         use_grg : bool, optional, default=False
             Use a generalized regular grid when ``bz_grid`` is built here.
         symprec : float, optional, default=1e-5
@@ -221,8 +224,8 @@ class Isotope:
         cutoff_frequency : float, optional
             Phonon modes with frequency below this value in THz are left out.
             If None, 0.
-        lapack_zheev_uplo : str, optional, default='L'
-            'L' or 'U' passed to the LAPACK zheev phonon solver.
+        lapack_zheev_uplo : str, optional
+            Deprecated. It has no effect and will be removed in v5.0.
         symmetrize_tetrahedra : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -246,10 +249,8 @@ class Isotope:
             ``cutoff_frequency`` to remove the dependence on the eigenvectors
             of the acoustic modes at Gamma.
         exclude_gamma_acoustic : bool, optional, default=False
-            When True, the frequencies of the three modes at Gamma with the
-            smallest absolute values are set to zero after the phonons are
-            solved or set. The acoustic modes at Gamma are then zero on every
-            platform, instead of small nonzero values from rounding.
+            Used only by the deprecated init_dynamical_matrix() and
+            set_phonons(), and will be removed in v5.0. Give it to GridPhonons.
         use_two_sided_weights : bool, optional, default=False
             When True, the integration weights of the tetrahedron method are
             the mean of those at the frequency points shifted by -1e-12 and
@@ -261,8 +262,33 @@ class Isotope:
             tetrahedron method (``sigma=None``).
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'.
+        phonons : Phonons, optional
+            Phonons on all grid points of ``bz_grid``, e.g.,
+            ``GridPhonons.phonons``. The arrays are used as they are, not
+            copied. For NAC along a q-direction at Gamma, give
+            ``GridPhonons.copy_with_nac(nac_q_direction).phonons``. It will be
+            required in v5.0.
 
         """
+        if phonons is not None:
+            if bz_grid is None:
+                raise ValueError("bz_grid of the phonons is required.")
+            # REMOVE-AT-V5
+            if frequency_factor_to_THz is not None or exclude_gamma_acoustic:
+                raise ValueError(
+                    "Give frequency_factor_to_THz and exclude_gamma_acoustic to "
+                    "GridPhonons, not to Isotope."
+                )
+
+        # REMOVE-AT-V5
+        if lapack_zheev_uplo is not None:
+            warnings.warn(
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self._mesh = mesh
         if mass_variances is None:
             self._mass_variances = get_mass_variances(
@@ -277,8 +303,10 @@ class Isotope:
             self._cutoff_frequency = 0.0
         else:
             self._cutoff_frequency = cutoff_frequency
-        self._frequency_factor_to_THz = frequency_factor_to_THz
-        self._lapack_zheev_uplo: Literal["L", "U"] = lapack_zheev_uplo
+        if frequency_factor_to_THz is None:
+            self._frequency_factor_to_THz = get_physical_units().DefaultToTHz
+        else:
+            self._frequency_factor_to_THz = frequency_factor_to_THz
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._average_degenerate_weights = average_degenerate_weights
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
@@ -289,9 +317,10 @@ class Isotope:
         log_dispatch(lang, "Isotope.__init__")
         self._nac_q_direction: NDArray[np.double] | None = None
 
-        self._grid_points: NDArray[np.int64] | None = None
-        self._phonons: PhononData | None = None
-        self._dm: DynamicalMatrix | None = None
+        self._grid_phonons: GridPhonons | None = None
+        self._given_phonons: Phonons | None = phonons
+        # REMOVE-AT-V5: used only in run() at Gamma with the q-direction.
+        self._phonons_with_nac: Phonons | None = None
         self._gamma: NDArray[np.double] | None = None
         self._integration_weights: NDArray[np.double] | None = None
 
@@ -315,12 +344,8 @@ class Isotope:
             self._bz_grid = bz_grid
 
     def set_grid_point(self, grid_point: int) -> None:
-        """Initialize grid points."""
+        """Set grid point at which isotope scattering is calculated."""
         self._grid_point = grid_point
-        self._grid_points = np.arange(len(self._bz_grid.addresses), dtype="int64")  # type: ignore[assignment]
-
-        if self._phonons is None:
-            self._allocate_phonon()
 
     def run(self) -> None:
         """Run isotope scattering calculation.
@@ -328,12 +353,14 @@ class Isotope:
         The backend is selected by ``self._lang`` set at construction.
 
         """
+        self._set_phonons_with_nac()
         if self._lang == "C":
             self._run_c()
         elif self._lang == "Rust":
             self._run_rust()
         else:
             self._run_py()
+        self._phonons_with_nac = None
 
     @property
     def sigma(self) -> float | None:
@@ -347,10 +374,17 @@ class Isotope:
         else:
             self._sigma = float(sigma)
 
+    # REMOVE-AT-V5
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
-        """Return DynamicalMatrix* class instance."""
-        return self._dm
+        """Return DynamicalMatrix* class instance.
+
+        None unless the deprecated init_dynamical_matrix() was called.
+
+        """
+        if self._grid_phonons is None:
+            return None
+        return self._grid_phonons.dynamical_matrix
 
     @property
     def band_indices(self) -> NDArray[np.int64]:
@@ -377,9 +411,10 @@ class Isotope:
         """Return whether tetrahedron weights are averaged over degenerate bands."""
         return self._average_degenerate_weights
 
+    # REMOVE-AT-V5
     @property
     def exclude_gamma_acoustic(self) -> bool:
-        """Return whether the acoustic frequencies at Gamma are set to zero."""
+        """Return the parameter used by the deprecated methods to set phonons."""
         return self._exclude_gamma_acoustic
 
     @property
@@ -388,14 +423,18 @@ class Isotope:
         return self._mass_variances
 
     @property
-    def phonons(self) -> PhononData | None:
-        """Return phonons on grid.
+    def phonons(self) -> Phonons | None:
+        """Return phonons on all grid points.
 
-        None before phonons are allocated or set. The arrays in the returned
-        PhononData are those used in this instance, not copies.
+        The arrays in the returned Phonons are those used in this instance, not
+        copies. None if the phonons were not given.
 
         """
-        return self._phonons
+        if self._given_phonons is not None:
+            return self._given_phonons
+        if self._grid_phonons is not None:
+            return self._grid_phonons.phonons
+        return None
 
     # REMOVE-AT-V5
     def get_phonons(
@@ -415,74 +454,72 @@ class Isotope:
             DeprecationWarning,
             stacklevel=2,
         )
-        if self._phonons is None:
+        phonons = self.phonons
+        if phonons is None:
             return None, None, None
-        return (
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
-        )
+        phonon_done = np.ones(len(phonons.frequencies), dtype="byte")
+        return phonons.frequencies, phonons.eigenvectors, phonon_done
 
+    # REMOVE-AT-V5
     def set_phonons(
         self,
-        phonons: PhononData | NDArray[np.double],
+        phonons: Phonons | PhononData | NDArray[np.double],
         eigenvectors: NDArray[np.cdouble] | None = None,
         phonon_done: NDArray[np.byte] | None = None,
         dm: DynamicalMatrix | None = None,
     ) -> None:
-        """Set phonons on grid.
+        """Set phonons on all grid points instead of solving them.
 
-        The arrays in ``phonons`` are used as they are, not copied.
+        Deprecated. Give phonons to Isotope when it is created.
 
-        Passing frequencies, eigenvectors and phonon_done as separate arrays
-        is deprecated and will be removed in v5.0. Pass a PhononData instance.
+        The arrays in ``phonons`` are used as they are, not copied. When
+        ``exclude_gamma_acoustic`` is True, ``frequencies`` and
+        ``degenerate_ids`` are copied before the acoustic modes at Gamma are set
+        to zero.
 
         Parameters
         ----------
-        phonons : PhononData
-            Phonons on the BZ grid of this instance. Frequencies when the
-            deprecated form is used.
+        phonons : Phonons, PhononData or ndarray
+            Phonons on the BZ grid of this instance, or their frequencies.
         eigenvectors : ndarray, optional
-            Deprecated. Eigenvectors on the BZ grid.
+            Eigenvectors on the BZ grid, when ``phonons`` is the frequencies.
         phonon_done : ndarray, optional
-            Deprecated. 1 where phonons are calculated, otherwise 0.
+            It has to be 1 at all grid points. Given with ``eigenvectors``.
         dm : DynamicalMatrix, optional
-            Dynamical matrix used when phonons are solved later. Pass it by
-            keyword.
+            It has no effect.
 
         """
-        # REMOVE-AT-V5
-        if not isinstance(phonons, PhononData):
+        warnings.warn(
+            "Isotope.set_phonons() is deprecated and will be removed in v5.0. Give "
+            "phonons to Isotope when it is created.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        if isinstance(phonons, PhononData):
+            _check_all_phonons_solved(phonons.phonon_done)
+            phonons = Phonons(
+                frequencies=phonons.frequencies,
+                eigenvectors=phonons.eigenvectors,
+                degenerate_ids=phonons.degenerate_ids,
+            )
+        elif not isinstance(phonons, Phonons):
             if eigenvectors is None or phonon_done is None:
                 raise TypeError(
-                    "set_phonons() takes a PhononData instance, or frequencies, "
+                    "set_phonons() takes a Phonons instance, or frequencies, "
                     "eigenvectors and phonon_done."
                 )
-            warnings.warn(
-                "set_phonons(frequencies, eigenvectors, phonon_done) is deprecated "
-                "and will be removed in v5.0. Pass a PhononData instance.",
-                DeprecationWarning,
-                stacklevel=2,
-            )
-            phonons = PhononData(
+            _check_all_phonons_solved(phonon_done)
+            phonons = Phonons(
                 frequencies=phonons,
                 eigenvectors=eigenvectors,
-                phonon_done=phonon_done,
                 degenerate_ids=get_degenerate_ids(phonons),
             )
-        self._phonons = phonons
-        if dm is not None:
-            self._dm = dm
-        if self._exclude_gamma_acoustic:
-            gp_Gamma = self._bz_grid.gp_Gamma
-            zero_gamma_acoustic_frequencies(
-                phonons.frequencies, phonons.phonon_done, gp_Gamma
-            )
-            if gp_Gamma is not None:
-                phonons.degenerate_ids[gp_Gamma] = get_degenerate_ids(
-                    phonons.frequencies[[gp_Gamma]]
-                )[0]
 
+        if self._exclude_gamma_acoustic:
+            phonons = self._exclude_gamma_acoustic_modes(phonons)
+        self._given_phonons = phonons
+
+    # REMOVE-AT-V5
     def init_dynamical_matrix(
         self,
         fc2: NDArray[np.double],
@@ -492,38 +529,109 @@ class Isotope:
         frequency_scale_factor: float | None = None,
         decimals: int | None = None,
     ) -> None:
-        """Initialize dynamical matrix."""
+        """Initialize dynamical matrix.
+
+        Deprecated. Give phonons to Isotope when it is created. Phonons solved
+        or set before are discarded. They are solved again when they are needed.
+
+        """
+        warnings.warn(
+            "Isotope.init_dynamical_matrix() is deprecated and will be removed in "
+            "v5.0. Give phonons to Isotope when it is created.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self._primitive = primitive
-        self._dm = get_dynamical_matrix(  # type: ignore[assignment]
+        self._given_phonons = None
+        self._grid_phonons = GridPhonons(
             fc2,
             supercell,
             primitive,
+            self._bz_grid,
             nac_params=nac_params,
+            frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
             decimals=decimals,
-            lang="Rust" if self._lang == "Rust" else "C",
+            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            lang=self._lang,
         )
 
+    # REMOVE-AT-V5
     def set_nac__qdirection(
         self, nac_q_direction: Sequence[float] | NDArray[np.double] | None = None
     ) -> None:
-        """Set q-direction at q->0 used for NAC."""
+        """Set q-direction at q->0 used for NAC.
+
+        Deprecated. Give GridPhonons.copy_with_nac(nac_q_direction).phonons to
+        Isotope as phonons. The q-direction is used only when Gamma is the grid
+        point and the phonons are solved by init_dynamical_matrix().
+
+        """
+        warnings.warn(
+            "Isotope.set_nac__qdirection() is deprecated and will be removed in "
+            "v5.0. Give GridPhonons.copy_with_nac(nac_q_direction).phonons to "
+            "Isotope as phonons.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self._nac_q_direction = (
             np.array(nac_q_direction, dtype="double")
             if nac_q_direction is not None
             else None
         )
 
-    def _run_c(self) -> None:
-        assert self._grid_points is not None
+    def _get_phonons(self) -> Phonons:
+        """Return phonons used in run(), or raise if they can not be obtained."""
+        phonons = self._phonons_with_nac or self.phonons
+        if phonons is None:
+            raise RuntimeError("Phonons were not given to Isotope.")
+        return phonons
 
-        self._run_phonon_solver_on_grid(self._grid_points)
-        assert self._phonons is not None
+    # REMOVE-AT-V5
+    def _set_phonons_with_nac(self) -> None:
+        """Make the phonons with NAC at Gamma, or discard them if not needed.
+
+        NAC along the q-direction is used only when Gamma is the grid point,
+        and not for the given phonons.
+
+        """
+        self._phonons_with_nac = None
+        if (
+            self._given_phonons is None
+            and self._grid_phonons is not None
+            and self._nac_q_direction is not None
+            and self._grid_point == self._bz_grid.gp_Gamma
+        ):
+            grid_phonons = self._grid_phonons.copy_with_nac(self._nac_q_direction)
+            self._phonons_with_nac = grid_phonons.phonons
+
+    # REMOVE-AT-V5
+    def _exclude_gamma_acoustic_modes(self, phonons: Phonons) -> Phonons:
+        """Return phonons whose acoustic frequencies at Gamma are zero.
+
+        The eigenvectors are shared with the given phonons.
+
+        """
+        gp_Gamma = self._bz_grid.gp_Gamma
+        assert gp_Gamma is not None
+        frequencies = phonons.frequencies.copy()
+        degenerate_ids = phonons.degenerate_ids.copy()
+        zero_gamma_acoustic_frequencies(frequencies, gp_Gamma)
+        degenerate_ids[gp_Gamma] = get_degenerate_ids(frequencies[[gp_Gamma]])[0]
+        return Phonons(
+            frequencies=frequencies,
+            eigenvectors=phonons.eigenvectors,
+            degenerate_ids=degenerate_ids,
+        )
+
+    # REMOVE-AT-V5
+    def _run_c(self) -> None:
+        phonons = self._get_phonons()
         import phono3py._phono3py as phono3c  # type: ignore
 
         calc_band_indices = self._get_calc_band_indices()
         gamma = np.zeros(len(calc_band_indices), dtype="double")
-        weights_in_bzgp = np.ones(len(self._grid_points), dtype="double")
+        weights_in_bzgp = np.ones(len(self._bz_grid.addresses), dtype="double")
         if self._sigma is None:
             self._set_integration_weights(lang=self._lang)
             phono3c.thm_isotope_strength(
@@ -532,8 +640,8 @@ class Isotope:
                 self._bz_grid.grg2bzg,
                 weights_in_bzgp,
                 self._mass_variances,
-                self._phonons.frequencies,
-                self._phonons.eigenvectors,
+                phonons.frequencies,
+                phonons.eigenvectors,
                 calc_band_indices,
                 self._integration_weights,
                 self._cutoff_frequency,
@@ -545,8 +653,8 @@ class Isotope:
                 self._bz_grid.grg2bzg,
                 weights_in_bzgp,
                 self._mass_variances,
-                self._phonons.frequencies,
-                self._phonons.eigenvectors,
+                phonons.frequencies,
+                phonons.eigenvectors,
                 calc_band_indices,
                 self._sigma,
                 self._cutoff_frequency,
@@ -560,15 +668,12 @@ class Isotope:
         Mirrors ``_run_c`` but dispatches to ``phonors``.
 
         """
-        assert self._grid_points is not None
-
-        self._run_phonon_solver_on_grid(self._grid_points)
-        assert self._phonons is not None
+        phonons = self._get_phonons()
         import phonors  # type: ignore
 
         calc_band_indices = self._get_calc_band_indices()
         gamma = np.zeros(len(calc_band_indices), dtype="double")
-        weights_in_bzgp = np.ones(len(self._grid_points), dtype="double")
+        weights_in_bzgp = np.ones(len(self._bz_grid.addresses), dtype="double")
         if self._sigma is None:
             self._set_integration_weights(lang=self._lang)
             phonors.thm_isotope_strength(
@@ -577,8 +682,8 @@ class Isotope:
                 self._bz_grid.grg2bzg,
                 weights_in_bzgp,
                 self._mass_variances,
-                self._phonons.frequencies,
-                self._phonons.eigenvectors,
+                phonons.frequencies,
+                phonons.eigenvectors,
                 calc_band_indices,
                 self._integration_weights,
                 self._cutoff_frequency,
@@ -590,8 +695,8 @@ class Isotope:
                 self._bz_grid.grg2bzg,
                 weights_in_bzgp,
                 self._mass_variances,
-                self._phonons.frequencies,
-                self._phonons.eigenvectors,
+                phonons.frequencies,
+                phonons.eigenvectors,
                 calc_band_indices,
                 self._sigma,
                 self._cutoff_frequency,
@@ -612,34 +717,24 @@ class Isotope:
     ) -> None:
         """Set tetrahedron method integration weights.
 
-        The frequencies are those on all BZ-grid. So all those grid points in
-        BZ-grid, i.e., self._grid_points, are passed to get_integration_weights.
+        The weights are calculated at all BZ-grid points.
 
         With use_two_sided_weights, the weights are the mean of those at the
         shifted frequency points (see ``__init__``).
 
         """
-        assert self._phonons is not None
-        assert self._grid_points is not None
-
-        unique_grid_points = get_unique_grid_points(
-            self._grid_points,
-            self._bz_grid,
-            symmetrize_tetrahedra=self._symmetrize_tetrahedra,
-            lang=lang,
-        )
-        self._run_phonon_solver_on_grid(unique_grid_points)
+        phonons = self._get_phonons()
         freq_points = np.array(
-            self._phonons.frequencies[self._grid_point, self._get_calc_band_indices()],
+            phonons.frequencies[self._grid_point, self._get_calc_band_indices()],
             dtype="double",
             order="C",
         )
         integration_weights = [
             get_integration_weights(
                 freq_points + shift,
-                self._phonons.frequencies,
+                phonons.frequencies,
                 self._bz_grid,
-                grid_points=self._grid_points,
+                grid_points=np.arange(len(self._bz_grid.addresses), dtype="int64"),
                 lang=lang,
                 symmetrize_tetrahedra=self._symmetrize_tetrahedra,
             )
@@ -655,33 +750,32 @@ class Isotope:
         Python implementation corresponding to _set_integration_weights_native.
 
         """
-        assert self._grid_points is not None
-        assert self._phonons is not None
+        phonons = self._get_phonons()
 
         relative_grid_address = get_tetrahedra_relative_gr_grid_address(
             self._bz_grid, symmetrize_tetrahedra=self._symmetrize_tetrahedra
         )
         thm = TetrahedronMethod(None, relative_grid_address=relative_grid_address)
 
-        num_grid_points = len(self._grid_points)
+        num_grid_points = len(self._bz_grid.addresses)
         num_band = len(self._primitive) * 3
         calc_band_indices = self._get_calc_band_indices()
         integration_weights = np.zeros(
             (num_grid_points, len(calc_band_indices), num_band), dtype="double"
         )
 
-        freq_points = self._phonons.frequencies[self._grid_point, calc_band_indices]
+        freq_points = phonons.frequencies[self._grid_point, calc_band_indices]
         shifts = self._frequency_point_shifts
-        for i, gp in enumerate(self._grid_points):
+        for gp in range(num_grid_points):
             tfreqs = get_tetrahedra_frequencies(
-                gp, self._bz_grid, relative_grid_address, self._phonons.frequencies
+                gp, self._bz_grid, relative_grid_address, phonons.frequencies
             )
 
             for bi, frequencies in enumerate(tfreqs):
                 thm.set_tetrahedra_omegas(frequencies)
                 for shift in shifts:
                     thm.run(freq_points + shift)
-                    integration_weights[i, :, bi] += thm.get_integration_weight()
+                    integration_weights[gp, :, bi] += thm.get_integration_weight()
 
         integration_weights /= len(shifts)
 
@@ -708,8 +802,7 @@ class Isotope:
         its smallest band index, which is the value of degenerate_ids.
 
         """
-        assert self._phonons is not None
-        degenerate_ids = self._phonons.degenerate_ids[self._grid_point]
+        degenerate_ids = self._get_phonons().degenerate_ids[self._grid_point]
         set_sizes = np.bincount(degenerate_ids)[degenerate_ids[self._band_indices]]
         return bool((set_sizes > 1).any())
 
@@ -740,9 +833,7 @@ class Isotope:
         if not self._averaging:
             return integration_weights
 
-        assert self._phonons is not None
-        assert self._grid_points is not None
-        degenerate_ids = self._phonons.degenerate_ids
+        degenerate_ids = self._get_phonons().degenerate_ids
 
         # Degenerate sets of the given grid point.
         if self._average_over_initial_bands():
@@ -750,9 +841,9 @@ class Isotope:
                 integration_weights, degenerate_ids[self._grid_point], 1
             )
         # Degenerate sets at every q'.
-        for i, gp in enumerate(self._grid_points):
-            integration_weights[i] = average_over_degenerate_sets(
-                integration_weights[i], degenerate_ids[gp], 1
+        for gp, ids in enumerate(degenerate_ids):
+            integration_weights[gp] = average_over_degenerate_sets(
+                integration_weights[gp], ids, 1
             )
         return integration_weights
 
@@ -771,32 +862,32 @@ class Isotope:
         if not self._average_over_initial_bands():
             return gamma
 
-        assert self._phonons is not None
         gamma = average_over_degenerate_sets(
-            gamma, self._phonons.degenerate_ids[self._grid_point], 0
+            gamma, self._get_phonons().degenerate_ids[self._grid_point], 0
         )
         return np.array(gamma[self._band_indices])
 
     def _run_py(self) -> None:
-        assert self._grid_points is not None
-        assert self._phonons is not None
+        """Run isotope scattering in Python.
 
-        for gp in self._grid_points:
-            self._run_phonon_solver_py(gp)
+        This is the reference implementation of _run_rust, and it is slow.
+
+        """
+        phonons = self._get_phonons()
 
         if self._sigma is None:
             self._set_integration_weights(lang=self._lang)
 
         t_inv = []
         for ib, bi in enumerate(self._get_calc_band_indices()):
-            vec0 = self._phonons.eigenvectors[self._grid_point][:, bi].conj()
-            f0 = self._phonons.frequencies[self._grid_point][bi]
+            vec0 = phonons.eigenvectors[self._grid_point][:, bi].conj()
+            f0 = phonons.frequencies[self._grid_point][bi]
             ti_sum = 0.0
             for gp in self._bz_grid.grg2bzg:
                 for j, (f, vec) in enumerate(
                     zip(
-                        self._phonons.frequencies[gp],
-                        self._phonons.eigenvectors[gp].T,
+                        phonons.frequencies[gp],
+                        phonons.eigenvectors[gp].T,
                         strict=True,
                     )
                 ):
@@ -815,43 +906,9 @@ class Isotope:
 
         self._gamma = self._finalize_gamma(np.array(t_inv, dtype="double") / 2)
 
-    def _run_phonon_solver_on_grid(self, grid_points: NDArray[np.int64]) -> None:
-        assert self._dm is not None
-        assert self._phonons is not None
-        solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
-        solver(
-            self._dm,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._phonons.phonon_done,
-            grid_points,
-            self._bz_grid.addresses,
-            self._bz_grid.QDinv,
-            self._frequency_factor_to_THz,
-            self._nac_q_direction,
-            self._lapack_zheev_uplo,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonons.degenerate_ids,
-        )
 
-    def _run_phonon_solver_py(self, grid_point: int) -> None:
-        assert self._phonons is not None
-        assert self._dm is not None
-        run_phonon_solver_py(
-            grid_point,
-            self._phonons.phonon_done,
-            self._phonons.frequencies,
-            self._phonons.eigenvectors,
-            self._bz_grid.addresses,
-            self._bz_grid.QDinv,
-            self._dm,
-            self._frequency_factor_to_THz,
-            self._lapack_zheev_uplo,
-            exclude_gamma_acoustic=self._exclude_gamma_acoustic,
-            degenerate_ids=self._phonons.degenerate_ids,
-        )
-
-    def _allocate_phonon(self) -> None:
-        self._phonons = PhononData.allocate(
-            len(self._bz_grid.addresses), len(self._primitive) * 3
-        )
+# REMOVE-AT-V5
+def _check_all_phonons_solved(phonon_done: NDArray[np.byte]) -> None:
+    """Raise ValueError when phonons are not solved at some grid points."""
+    if (np.asarray(phonon_done) == 0).any():
+        raise ValueError("Phonons have to be solved at all grid points.")

@@ -16,8 +16,9 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.cells import Primitive, Supercell
 from phonopy.structure.symmetry import Symmetry
 
-from phono3py._lang import resolve_lang
+from phono3py._lang import resolve_lang, warn_if_lang_c
 from phono3py.file_IO import write_joint_dos_at_t
+from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon3.imag_self_energy import (
     get_freq_points_batches,
     get_frequency_points,
@@ -41,7 +42,7 @@ class Phono3pyJointDos:
         nac_params: dict | None = None,
         nac_q_direction: NDArray[np.double] | None = None,
         sigmas: Sequence[float | None] | None = None,
-        cutoff_frequency: float = 1e-4,
+        cutoff_frequency: float | None = None,
         frequency_step: float | None = None,
         num_frequency_points: int | None = None,
         num_points_in_batch: int | None = None,
@@ -58,6 +59,7 @@ class Phono3pyJointDos:
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
+        is_symmetry_adapted: bool = False,
     ) -> None:
         """Init method.
 
@@ -83,8 +85,9 @@ class Phono3pyJointDos:
         sigmas : list of float or None, optional
             Widths of the Gaussian smearing in THz, one calculation for each.
             None in the list means the tetrahedron method. If None, [None].
-        cutoff_frequency : float, optional, default=1e-4
+        cutoff_frequency : float, optional
             Phonon modes with frequency below this value in THz are left out.
+            If None, 0 with ``exclude_gamma_acoustic=True`` and 1e-4 otherwise.
         frequency_step : float, optional
             Spacing of the frequency points in THz. Used when
             ``num_frequency_points`` is None.
@@ -135,9 +138,17 @@ class Phono3pyJointDos:
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
         lang : str, optional, default='Rust'
-            Backend, 'C', 'Python' or 'Rust'.
+            Backend, 'C', 'Python' or 'Rust'. 'C' is deprecated, will be
+            removed in v5.0, and emits a ``DeprecationWarning``.
+        is_symmetry_adapted : bool, optional, default=False
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. It is not used, with
+            a warning, with the NAC method of Wang or when the primitive cell is
+            not primitive.
 
         """
+        warn_if_lang_c(lang)  # REMOVE-AT-V5
         self._primitive = primitive
         self._supercell = supercell
         self._fc2 = fc2
@@ -151,7 +162,11 @@ class Phono3pyJointDos:
             self._sigmas: list[float | None] = [None]
         else:
             self._sigmas = list(sigmas)
-        self._cutoff_frequency = cutoff_frequency
+        self._cutoff_frequency = resolve_cutoff_frequency(
+            cutoff_frequency,
+            exclude_gamma_acoustic,
+            default=1e-4,  # CHANGE-AT-V5: default 1e-2
+        )
         # REMOVE-AT-V5
         if frequency_factor_to_THz is None:
             self._frequency_factor_to_THz: float = get_physical_units().DefaultToTHz
@@ -174,6 +189,7 @@ class Phono3pyJointDos:
         self._log_level = log_level
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        self._is_symmetry_adapted = is_symmetry_adapted
         if lang in ("C", "Rust"):
             lang = resolve_lang(lang)
         self._lang: Literal["C", "Python", "Rust"] = lang
@@ -265,6 +281,8 @@ class Phono3pyJointDos:
             log_level=self._log_level,
             symmetrize_tetrahedra=self._symmetrize_tetrahedra,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            primitive_symmetry=self._primitive_symmetry,
+            is_symmetry_adapted=self._is_symmetry_adapted,
             lang=self._lang,
         )
         if self._log_level:
@@ -301,13 +319,8 @@ class Phono3pyJointDos:
             )
             print("Running harmonic phonon calculations...", flush=True)
 
-        self._jdos.run_phonon_solver()
         assert self._jdos.phonons is not None
-        frequencies = self._jdos.phonons.frequencies
-        assert frequencies is not None
-        self._jdos.run_phonon_solver_at_gamma()
-        max_phonon_freq = np.max(frequencies)
-        self._jdos.run_phonon_solver_at_gamma(is_nac=True)
+        max_phonon_freq = np.max(self._jdos.phonons.frequencies)
 
         self._frequency_points = get_frequency_points(
             max_phonon_freq=max_phonon_freq,
@@ -331,35 +344,33 @@ class Phono3pyJointDos:
         )
 
         for i, gp in enumerate(grid_points):
-            if (self._bz_grid.addresses[gp] == 0).all():
-                self._jdos.nac_q_direction = self._nac_q_direction
-            else:
-                self._jdos.nac_q_direction = None
-            self._jdos.set_grid_point(gp)
+            jdos = self._jdos
+            if self._nac_q_direction is not None and gp == self._bz_grid.gp_Gamma:
+                jdos = jdos.get_joint_dos_at_gamma(self._nac_q_direction)
+            jdos.set_grid_point(gp)
 
             if self._log_level:
-                weights = self._jdos.get_triplets_at_q()[1]
+                assert jdos.triplets_at_q is not None
+                weights = jdos.triplets_at_q.weights
                 print(
                     "======================= "
                     "Grid point %d (%d/%d) "
                     "=======================" % (gp, i + 1, len(grid_points))
                 )
-                adrs = self._jdos.bz_grid.addresses[gp]
+                adrs = jdos.bz_grid.addresses[gp]
                 q = np.dot(adrs, self._bz_grid.QDinv.T)
                 print("q-point: (%5.2f %5.2f %5.2f)" % tuple(q))
-                assert weights is not None
                 print("Number of triplets: %d" % len(weights))
                 print("Frequency")
-                _freqs = self._jdos.phonons.frequencies
-                assert _freqs is not None
-                for f in _freqs[gp]:
+                assert jdos.phonons is not None
+                for f in jdos.phonons.frequencies[gp]:
                     print("%8.3f" % f)
 
             if not self._sigmas:
                 raise RuntimeError("sigma or tetrahedron method has to be set.")
 
             for i_s, sigma in enumerate(self._sigmas):
-                self._jdos.sigma = sigma
+                jdos.sigma = sigma
                 if self._log_level:
                     if sigma is None:
                         print("Tetrahedron method is used.")
@@ -370,7 +381,7 @@ class Phono3pyJointDos:
                         f"frequency points are divided into {len(batches)} batches."
                     )
                 for i_t, temperature in enumerate(self._temperatures):
-                    self._jdos.temperature = temperature
+                    jdos.temperature = temperature
 
                     for ib, freq_indices in enumerate(batches):
                         if self._log_level:
@@ -378,11 +389,9 @@ class Phono3pyJointDos:
                                 f"{ib + 1}/{len(batches)}: {freq_indices + 1}",
                                 flush=True,
                             )
-                        self._jdos.frequency_points = self._frequency_points[
-                            freq_indices
-                        ]
-                        self._jdos.run()
-                        self._joint_dos[i_s, i_t, freq_indices] = self._jdos.joint_dos
+                        jdos.frequency_points = self._frequency_points[freq_indices]
+                        jdos.run()
+                        self._joint_dos[i_s, i_t, freq_indices] = jdos.joint_dos
 
                     if write_jdos:
                         filename = write_joint_dos_at_t(

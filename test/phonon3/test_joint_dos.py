@@ -426,7 +426,7 @@ def test_jdos_get_phonons_deprecated(si_pbesol: Phono3py):
     assert jdos.phonons is not None
     assert frequencies is jdos.phonons.frequencies
     assert eigenvectors is jdos.phonons.eigenvectors
-    assert phonon_done is jdos.phonons.phonon_done
+    assert (phonon_done == 1).all()
 
 
 def test_jdos_nac_direction_phonon_NaCl(nacl_pbe: Phono3py):
@@ -436,52 +436,32 @@ def test_jdos_nac_direction_phonon_NaCl(nacl_pbe: Phono3py):
         [7, 7, 7],
         nac_params=nacl_pbe.nac_params,
     )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    frequencies = jdos.phonons.frequencies
+    jdos_gamma = jdos.get_joint_dos_at_gamma([1, 0, 0])
+    jdos_gamma.set_grid_point(0)
+    np.testing.assert_allclose(jdos.phonons.frequencies[0, 5], 4.59488262, atol=1e-6)
+    frequencies = jdos_gamma.phonons.frequencies
     np.testing.assert_allclose(
         frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 7.41183870], rtol=0, atol=1e-6
     )
 
 
-def test_jdos_nac_direction_phonon_NaCl_second_error(nacl_pbe: Phono3py):
-    """Test JDOS of NaCl with nac_q_direction.
-
-    Second setting non-gamma grid point must raise exception.
-
-    """
-    jdos = _get_jdos(
-        nacl_pbe,
-        [7, 7, 7],
-        nac_params=nacl_pbe.nac_params,
-    )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    with pytest.raises(RuntimeError):
-        jdos.set_grid_point(1)
+def test_joint_dos_at_gamma_rejects_other_grid_points(nacl_pbe: Phono3py):
+    """Only Gamma can be set in the instance for Gamma."""
+    jdos = _get_jdos(nacl_pbe, [5, 5, 5], nac_params=nacl_pbe.nac_params)
+    with pytest.raises(RuntimeError, match="only Gamma"):
+        jdos.get_joint_dos_at_gamma([1, 0, 0]).set_grid_point(1)
 
 
-def test_jdos_nac_direction_phonon_NaCl_second_no_error(nacl_pbe: Phono3py):
-    """Test JDOS of NaCl with nac_q_direction.
-
-    Second setting non-gamma grid point should not raise exception because
-    nac_q_direction = None is set, but the phonons at Gamma is updated to those without
-    NAC.
-
-    """
-    jdos = _get_jdos(
-        nacl_pbe,
-        [7, 7, 7],
-        nac_params=nacl_pbe.nac_params,
-    )
-    jdos.nac_q_direction = [1, 0, 0]
-    jdos.set_grid_point(0)
-    jdos.nac_q_direction = None
-    jdos.set_grid_point(1)
-    frequencies = jdos.phonons.frequencies
-    np.testing.assert_allclose(
-        frequencies[0], [0, 0, 0, 4.59488262, 4.59488262, 4.59488262], rtol=0, atol=1e-6
-    )
+# REMOVE-AT-V5
+def test_jdos_removed_nac_q_direction(nacl_pbe: Phono3py):
+    """The removed attribute and method raise an error naming the replacement."""
+    jdos = _get_jdos(nacl_pbe, [4, 4, 4], nac_params=nacl_pbe.nac_params)
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        jdos.nac_q_direction = [1, 0, 0]
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        _ = jdos.nac_q_direction
+    with pytest.raises(AttributeError, match="get_joint_dos_at_gamma"):
+        jdos.run_phonon_solver_at_gamma(is_nac=True)
 
 
 def test_jdos_nac_NaCl_300K_C(nacl_pbe: Phono3py):
@@ -574,3 +554,14 @@ def _get_jdos(ph3: Phono3py, mesh, nac_params=None, exclude_gamma_acoustic=False
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     )
     return jdos
+
+
+# REMOVE-AT-V5
+def test_jdos_run_phonon_solver_grid_points_deprecated(si_pbesol: Phono3py):
+    """grid_points is deprecated, and all grid points are solved."""
+    jdos = _get_jdos(si_pbesol, [4, 4, 4])
+    with pytest.warns(DeprecationWarning, match="grid_points"):
+        jdos.run_phonon_solver(grid_points=np.array([1], dtype="int64"))
+    with pytest.warns(DeprecationWarning, match="get_phonons"):
+        _, _, phonon_done = jdos.get_phonons()
+    assert (phonon_done == 1).all()

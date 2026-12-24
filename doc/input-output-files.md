@@ -460,6 +460,7 @@ information.
 | gamma_detail for `--br`     | (temperature, symmetry reduced set of triplets at gvien grid point, band1, band2, band3) in THz (without $2\pi$)                           |
 | mesh                        | Numbers of sampling mesh along reciprocal axes.                                                                                            |
 | frequency_point for `--ise` | Sampling frequency points in THz (without $2\pi$), i.e., $\omega$ in $\Gamma_\lambda(\omega)$                                              |
+| band_index for `--ise`      | (band1,), Band indices of band1, counted from 0                                                                                            |
 | temperature                 | (temperature,), Temperatures in K                                                                                                          |
 | triplet                     | (symmetry reduced set of triplets at given grid point, 3), Triplets are given by the grid point indices (see below).                       |
 | weight                      | (symmetry reduced set of triplets at given grid point,), Weight of each triplet to imaginary part of self energy                           |

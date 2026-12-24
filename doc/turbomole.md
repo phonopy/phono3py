@@ -72,7 +72,7 @@ so the `-c control` parameter is not needed.
    % phono3py --turbomole --dim="2 2 2" --dim-fc2="3 3 3" --fc-symmetry
    ```
 
-   `--sym-fc` is used to symmetrize second- and third-order force constants.
+   `--fc-symmetry` is used to symmetrize second- and third-order force constants.
 
 5) Thermal conductivity calculation:
 

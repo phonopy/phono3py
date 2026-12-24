@@ -81,7 +81,7 @@ distances_NaCl = [
 
 @pytest.mark.parametrize(
     "is_plusminus,distance,number_of_snapshots",
-    itertools.product([False, True], [None, 0.06], [8, "auto"]),
+    list(itertools.product([False, True], [None, 0.06], [8, "auto"])),
 )
 def test_random_disps_agno2(
     agno2_cell: PhonopyAtoms,

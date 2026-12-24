@@ -227,8 +227,7 @@ class GroupVelocitySolver:
     Parameters
     ----------
     pp : Interaction
-        Interaction instance.  ``init_dynamical_matrix()`` must have been
-        called beforehand.
+        Interaction instance made with ``grid_phonons``.
     is_kappa_star : bool, optional
         When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
@@ -250,7 +249,7 @@ class GroupVelocitySolver:
     ):
         """Init method."""
         if pp.dynamical_matrix is None:
-            raise RuntimeError("Interaction.init_dynamical_matrix() must be called.")
+            raise RuntimeError("grid_phonons was not given to Interaction.")
         self._pp = pp
         self._is_kappa_star = is_kappa_star
         self._gv_delta_q = gv_delta_q
@@ -359,7 +358,7 @@ class VelocityMatrixSolver:
     Parameters
     ----------
     pp : Interaction
-        Interaction instance. ``init_dynamical_matrix()`` must have been called.
+        Interaction instance made with ``grid_phonons``.
     is_kappa_star : bool, optional
         When True, sum the products over the star. Default True.
     gv_delta_q : float or None, optional
@@ -391,7 +390,7 @@ class VelocityMatrixSolver:
     ):
         """Init method."""
         if pp.dynamical_matrix is None:
-            raise RuntimeError("Interaction.init_dynamical_matrix() must be called.")
+            raise RuntimeError("grid_phonons was not given to Interaction.")
         if degenerate_intraband not in get_args(DegenerateIntraband):
             raise ValueError(
                 f"degenerate_intraband='{degenerate_intraband}' is not one of "
@@ -449,9 +448,6 @@ class VelocityMatrixSolver:
         if len(grid_points) > 0:
             phonons = self._pp.phonons
             assert phonons is not None
-            unsolved = grid_points[phonons.phonon_done[grid_points] == 0]
-            if len(unsolved) > 0:
-                self._pp.run_phonon_solver(grid_points=unsolved)
             qpoints = get_qpoints_from_bz_grid_points(grid_points, self._pp.bz_grid)
             self._velocity_obj.run(
                 qpoints,

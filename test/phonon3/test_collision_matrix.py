@@ -7,8 +7,10 @@ import importlib.util
 import numpy as np
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.collision_matrix import CollisionMatrix
 from phono3py.phonon3.interaction import Interaction
+from phono3py.phonon3.triplets import compute_integration_weights
 
 _HAS_RUST = importlib.util.find_spec("phonors") is not None
 _LANGS: tuple[str, ...] = ("C", "Python", "Rust") if _HAS_RUST else ("C", "Python")
@@ -23,11 +25,12 @@ def _get_interaction(ph3: Phono3py, mesh: list[int]) -> Interaction:
         ph3.primitive_symmetry,
         fc3=ph3.fc3,
         cutoff_frequency=1e-4,
-    )
-    itr.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+        ),
     )
     itr.run_phonon_solver()
     return itr
@@ -44,7 +47,16 @@ def test_collision_matrix_py_vs_c_reducible(si_pbesol: Phono3py):
         cm = CollisionMatrix(itr, lang=lang)
         cm.set_grid_point(grid_point)
         cm.temperature = temperature
-        cm.run_integration_weights()
+        cm.integration_weights = compute_integration_weights(
+            itr.triplets_at_q,
+            itr.phonons,
+            itr.bz_grid,
+            itr.phonons.frequencies[grid_point],
+            None,
+            is_collision_matrix=True,
+        )
+        itr.run()
+        cm.interaction_strength = itr.interaction_strength
         cm.run()
         results[lang] = cm.get_collision_matrix().copy()
 
@@ -76,7 +88,16 @@ def test_collision_matrix_py_vs_c_irreducible(si_pbesol: Phono3py):
         cm = CollisionMatrix(itr, rot_grid_points=rot_grid_points, lang=lang)
         cm.set_grid_point(grid_point)
         cm.temperature = temperature
-        cm.run_integration_weights()
+        cm.integration_weights = compute_integration_weights(
+            itr.triplets_at_q,
+            itr.phonons,
+            itr.bz_grid,
+            itr.phonons.frequencies[grid_point],
+            None,
+            is_collision_matrix=True,
+        )
+        itr.run()
+        cm.interaction_strength = itr.interaction_strength
         cm.run()
         results[lang] = cm.get_collision_matrix().copy()
 
@@ -102,6 +123,6 @@ def test_get_gp2tp_map_shapes(si_pbesol: Phono3py):
     assert gp2tp.dtype == np.int64
     assert tp2s.dtype == np.int64
     # All entries must point to valid triplet indices
-    num_triplets = len(cm._triplets_at_q)
+    num_triplets = len(cm._triplets_at_q.triplets)
     assert (gp2tp >= 0).all()
     assert (gp2tp < num_triplets).all()

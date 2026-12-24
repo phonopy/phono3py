@@ -9,134 +9,33 @@ import os
 import sys
 from collections.abc import Sequence
 
-from phonopy.cui.phonopy_argparse import fix_deprecated_option_names
-
-from phono3py.interface.calculator import calculator_info
-
-_CALCULATOR_DESTS = frozenset(f"{name}_mode" for name in calculator_info)
-
-
-class _SortedHelpFormatter(argparse.HelpFormatter):
-    """Help formatter that orders options independently of definition order.
-
-    The options are split across shared / init helper functions, so their
-    definition order does not give a tidy ``--help`` listing. This formatter
-    sorts the display instead: ``-h`` first, then the calculator interface
-    flags (alphabetically), then the remaining options alphabetically.
-
-    """
-
-    def add_arguments(self, actions):
-        """Sort actions before the base formatter lays them out."""
-
-        def sort_key(action):
-            is_help = action.dest == "help"
-            is_calculator = action.dest in _CALCULATOR_DESTS
-            opt = (action.option_strings or [""])[0].lstrip("-").lower()
-            # (help first, calculators next, then the rest), each then by name.
-            return (not is_help, not is_calculator, opt)
-
-        super().add_arguments(sorted(actions, key=sort_key))
+from phonopy.cui.common_options import (
+    SortedHelpFormatter,
+    add_deprecated_alias,
+    add_migrated_to_init_options,
+    add_option,
+    add_removed_options,
+    fix_deprecated_option_names,
+)
 
 
 def _add_shared_options(parser: argparse.ArgumentParser) -> None:
     """Add options accepted by both phono3py-init and phono3py."""
-    parser.add_argument(
-        "--pa",
-        "--primitive-axis",
-        "--primitive-axes",
-        nargs="+",
-        dest="primitive_axes",
-        default=None,
-        help="Same as PRIMITIVE_AXES tags",
-    )
-    parser.add_argument(
-        "--magmom",
-        nargs="+",
-        dest="magmoms",
-        default=None,
-        help="Same as MAGMOM tag",
-    )
-    parser.add_argument(
-        "--mass",
-        nargs="+",
-        dest="masses",
-        default=None,
-        help="Same as MASS tag",
-    )
-    parser.add_argument(
-        "--nosym",
-        dest="is_nosym",
-        action="store_true",
-        default=None,
-        help="Symmetry is not imposed.",
-    )
-    parser.add_argument(
-        "--tolerance",
-        dest="symmetry_tolerance",
-        type=float,
-        default=None,
-        help="Symmetry tolerance to search",
-    )
-    parser.add_argument(
-        "--hdf5-compression",
-        dest="hdf5_compression",
-        default=None,
-        help="hdf5 compression filter (default: gzip)",
-    )
-    parser.add_argument(
-        "--sp",
-        "--save-params",
-        dest="save_params",
-        action="store_true",
-        default=None,
-        help="Save parameters that can run phono3py in phono3py_params.yaml.",
-    )
-    parser.add_argument(
-        "-d",
-        "--disp",
-        dest="is_displacement",
-        action="store_true",
-        default=None,
-        help="As first stage, get least displacements",
-    )
-    parser.add_argument(
-        "--rd",
-        "--random-displacements",
-        dest="random_displacements",
-        default=None,
-        help='Number of supercells with random displacements or "auto"',
-    )
-    parser.add_argument(
-        "--random-seed",
-        dest="random_seed",
-        type=int,
-        default=None,
-        help="Random seed by a 32 bit unsigned integer",
-    )
-    parser.add_argument(
-        "--loglevel",
-        dest="log_level",
-        type=int,
-        default=None,
-        help="Log level",
-    )
-    parser.add_argument(
-        "-q",
-        "--quiet",
-        dest="quiet",
-        action="store_true",
-        default=None,
-        help="Print out smallest information",
-    )
-    parser.add_argument(
-        "-v",
-        "--verbose",
-        dest="verbose",
-        action="store_true",
-        default=None,
-        help="Detailed run-time information is displayed",
-    )
+    add_option(parser, "--primitive-axis", prog="phono3py")
+    add_option(parser, "--magmom", prog="phono3py")
+    add_option(parser, "--mass", prog="phono3py")
+    add_option(parser, "--nosym", prog="phono3py")
+    add_option(parser, "--tolerance", prog="phono3py")
+    add_option(parser, "--hdf5-compression", prog="phono3py")
+    add_option(parser, "--save-params", prog="phono3py")
+    add_option(parser, "--displacement", prog="phono3py")
+    # REMOVE-AT-V5
+    add_deprecated_alias(parser, "--disp", dest="is_displacement", nargs=0, const=True)
+    add_option(parser, "--random-displacements", prog="phono3py")
+    add_option(parser, "--random-seed", prog="phono3py")
+    add_option(parser, "--loglevel", prog="phono3py")
+    add_option(parser, "--quiet", prog="phono3py")
+    add_option(parser, "--verbose", prog="phono3py")
 
 
 def _add_init_options(parser: argparse.ArgumentParser) -> None:
@@ -147,21 +46,8 @@ def _add_init_options(parser: argparse.ArgumentParser) -> None:
 
     add_arguments_of_calculators(parser, calculator_info)
 
-    parser.add_argument(
-        "-c",
-        "--cell",
-        dest="cell_filename",
-        metavar="FILE",
-        default=None,
-        help="Read unit cell",
-    )
-    parser.add_argument(
-        "--dim",
-        nargs="+",
-        dest="supercell_dimension",
-        default=None,
-        help="Supercell dimension",
-    )
+    add_option(parser, "--cell", prog="phono3py")
+    add_option(parser, "--dim", prog="phono3py")
     parser.add_argument(
         "--dim-fc2",
         nargs="+",
@@ -176,27 +62,9 @@ def _add_init_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help='Number of phonon supercells with random displacements or "auto"',
     )
-    parser.add_argument(
-        "--rd-auto-factor",
-        dest="rd_number_estimation_factor",
-        type=float,
-        default=None,
-        help="Factor to estimate number of supercells with random displacements",
-    )
-    parser.add_argument(
-        "--amplitude",
-        dest="displacement_distance",
-        type=float,
-        default=None,
-        help="Distance of displacements",
-    )
-    parser.add_argument(
-        "--pm",
-        dest="is_plusminus_displacements",
-        action="store_true",
-        default=None,
-        help="Set plus minus displacements",
-    )
+    add_option(parser, "--rd-auto-factor", prog="phono3py")
+    add_option(parser, "--amplitude", prog="phono3py")
+    add_option(parser, "--pm", prog="phono3py")
     parser.add_argument(
         "--pm-fc2",
         dest="is_plusminus_displacements_fc2",
@@ -204,13 +72,7 @@ def _add_init_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Set plus minus displacements for extra fc2",
     )
-    parser.add_argument(
-        "--nodiag",
-        dest="is_nodiag",
-        action="store_true",
-        default=None,
-        help="Set displacements parallel to axes",
-    )
+    add_option(parser, "--nodiag", prog="phono3py")
     parser.add_argument(
         "--cutoff-pair",
         "--cutoff-pair-distance",
@@ -283,20 +145,8 @@ def _add_init_options(parser: argparse.ArgumentParser) -> None:
 
 def _add_run_options(parser: argparse.ArgumentParser) -> None:
     """Add options that only apply to phono3py (phonon + thermal calc)."""
-    parser.add_argument(
-        "--config",
-        dest="conf_filename",
-        metavar="FILE",
-        default=None,
-        help="Phono3py configuration file",
-    )
-    parser.add_argument(
-        "--alm",
-        dest="use_alm",
-        action="store_true",
-        default=None,
-        help=("Use ALM for generating 2nd and 3rd force constants in one fitting"),
-    )
+    add_option(parser, "--config", prog="phono3py")
+    add_option(parser, "--alm", prog="phono3py")
     parser.add_argument(
         "--ave-pp",
         dest="use_ave_pp",
@@ -304,29 +154,14 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use averaged ph-ph interaction",
     )
-    parser.add_argument(
-        "--band",
-        nargs="+",
-        dest="band_paths",
-        default=None,
-        help="Band structure paths calculated for Gruneisen parameter",
-    )
-    parser.add_argument(
-        "--band-points",
-        dest="band_points",
-        type=int,
-        default=None,
-        help=(
-            "Number of points calculated on a band segment in the band "
-            "structure Gruneisen parameter calculation"
-        ),
-    )
-    parser.add_argument(
-        "--bi",
+    # REMOVE-AT-V5
+    add_option(parser, "--band", prog="phono3py")
+    # REMOVE-AT-V5
+    add_option(parser, "--band-points", prog="phono3py")
+    add_option(
+        parser,
         "--band-indices",
-        nargs="+",
-        dest="band_indices",
-        default=None,
+        prog="phono3py",
         help="Band indices where life time is calculated",
     )
     parser.add_argument(
@@ -347,13 +182,7 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Calculate thermal conductivity in BTE-RTA",
     )
-    parser.add_argument(
-        "--full-fc",
-        dest="is_full_fc",
-        action="store_true",
-        default=None,
-        help="Calculate full supercell force constants matrix",
-    )
+    add_option(parser, "--full-fc", prog="phono3py")
     parser.add_argument(
         "--const-ave-pp",
         dest="const_ave_pp",
@@ -373,38 +202,10 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
             "are set zero."
         ),
     )
-    parser.add_argument(
-        "--cutoff-freq",
-        "--cutoff-frequency",
-        dest="cutoff_frequency",
-        type=float,
-        default=None,
-        help="Phonon modes below this frequency are ignored.",
-    )
-    parser.add_argument(
-        "--factor",
-        dest="frequency_conversion_factor",
-        type=float,
-        default=None,
-        help="Frequency unit conversion factor",
-    )
-    parser.add_argument(
-        "--fc-calc",
-        "--fc-calculator",
-        dest="fc_calculator",
-        default=None,
-        help=("Force constants calculator"),
-    )
-    parser.add_argument(
-        "--fc-calc-opt",
-        "--fc-calculator-options",
-        dest="fc_calculator_options",
-        default=None,
-        help=(
-            "Options for force constants calculator as comma separated "
-            "string with the style of key = values"
-        ),
-    )
+    add_option(parser, "--cutoff-frequency", prog="phono3py")
+    add_option(parser, "--factor", prog="phono3py")
+    add_option(parser, "--fc-calculator", prog="phono3py")
+    add_option(parser, "--fc-calculator-options", prog="phono3py")
     parser.add_argument(
         "--freq-scale",
         dest="frequency_scale_factor",
@@ -416,13 +217,7 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
             "not changed."
         ),
     )
-    parser.add_argument(
-        "--freq-pitch",
-        dest="fpitch",
-        type=float,
-        default=None,
-        help="Pitch in frequency for spectrum",
-    )
+    add_option(parser, "--fpitch", prog="phono3py")
     parser.add_argument(
         "--full-pp",
         dest="is_full_pp",
@@ -467,6 +262,7 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use generalized regular grid.",
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--gruneisen",
         dest="is_gruneisen",
@@ -474,17 +270,18 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Calculate phonon Gruneisen parameter",
     )
-    parser.add_argument(
+    # REMOVE-AT-V5
+    add_option(
+        parser,
         "--gv-delta-q",
-        dest="gv_delta_q",
-        type=float,
-        default=None,
+        prog="phono3py",
         help=(
             "Delta-q distance for finite-difference group velocity. "
             "Unset (default) uses the analytical derivative; set 1e-5 to "
             "reproduce phono3py v4.0.x behavior with NAC"
         ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--ion-clamped",
         dest="ion_clamped",
@@ -534,22 +331,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Calculate thermal conductivity LBTE with Chaput's method",
     )
-    parser.add_argument(
-        "--mesh",
-        nargs="+",
-        dest="mesh_numbers",
-        default=None,
-        help="Mesh numbers",
-    )
-    parser.add_argument(
-        "--mlp-params",
-        dest="mlp_params",
-        default=None,
-        help=(
-            "Parameters for machine learning potentials as comma separated "
-            "string with the style of key = values"
-        ),
-    )
+    add_option(parser, "--mesh", prog="phono3py")
+    add_option(parser, "--mlp-params", prog="phono3py")
     parser.add_argument(
         "--mv",
         "--mass-variances",
@@ -558,20 +341,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Mass variance parameters for isotope scattering",
     )
-    parser.add_argument(
-        "--nac-method",
-        dest="nac_method",
-        default=None,
-        help="Non-analytical term correction method: Gonze (default) or Wang",
-    )
-    parser.add_argument(
-        "--no-fc-symmetry",
-        "--no-sym-fc",
-        dest="fc_symmetry",
-        action="store_false",
-        default=None,
-        help="Do not symmetrize force constants",
-    )
+    add_option(parser, "--nac-method", prog="phono3py")
+    add_option(parser, "--no-fc-symmetry", prog="phono3py")
     parser.add_argument(
         "--no-read-fc2",
         dest="read_fc2",
@@ -594,20 +365,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Deactivate summation of partial kappa at q-stars",
     )
-    parser.add_argument(
-        "--nomeshsym",
-        dest="is_nomeshsym",
-        action="store_true",
-        default=None,
-        help="No symmetrization of triplets is made.",
-    )
-    parser.add_argument(
-        "--nonac",
-        dest="is_nac",
-        action="store_false",
-        default=None,
-        help="Non-analytical term correction",
-    )
+    add_option(parser, "--nomeshsym", prog="phono3py")
+    add_option(parser, "--nonac", prog="phono3py")
     parser.add_argument(
         "--nu",
         dest="is_N_U",
@@ -666,27 +425,10 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Conversion factor for ph-ph interaction",
     )
-    parser.add_argument(
-        "--pypolymlp",
-        dest="use_pypolymlp",
-        action="store_true",
-        default=None,
-        help="Use pypolymlp and symfc for generating force constants",
-    )
-    parser.add_argument(
-        "--qpoints",
-        nargs="+",
-        dest="qpoints",
-        default=None,
-        help="Calculate at specified q-points",
-    )
-    parser.add_argument(
-        "--q-direction",
-        nargs="+",
-        dest="nac_q_direction",
-        default=None,
-        help="q-vector direction at q->0 for non-analytical term correction",
-    )
+    add_option(parser, "--pypolymlp", prog="phono3py")
+    # REMOVE-AT-V5
+    add_option(parser, "--qpoints", prog="phono3py")
+    add_option(parser, "--q-direction", prog="phono3py")
     parser.add_argument(
         "--read-collision",
         dest="read_collision",
@@ -728,13 +470,7 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Solve reducible collision matrix",
     )
-    parser.add_argument(
-        "--relax-atomic-positions",
-        dest="relax_atomic_positions",
-        action="store_true",
-        default=None,
-        help="Relax atomic positions using polynomial MLPs",
-    )
+    add_option(parser, "--relax-atomic-positions", prog="phono3py")
     parser.add_argument(
         "--rse",
         dest="is_real_self_energy",
@@ -743,24 +479,9 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         help="Calculate real part of self energy",
     )
     # REMOVE-AT-V5
-    parser.add_argument(
-        "--rust",
-        dest="use_rust",
-        action="store_true",
-        default=None,
-        help=(
-            "Deprecated no-op that will be removed in v5.0. The Rust backend "
-            "(phonors) is the default in phono3py v4. Pass --legacy-backend "
-            "to opt back into the C extension."
-        ),
-    )
-    parser.add_argument(
-        "--legacy-backend",
-        dest="use_legacy_backend",
-        action="store_true",
-        default=None,
-        help="Use the legacy C-extension backend instead of the default Rust backend",
-    )
+    add_option(parser, "--rust", prog="phono3py")
+    # REMOVE-AT-V5
+    add_option(parser, "--legacy-backend", prog="phono3py")
     parser.add_argument(
         "--scattering-event-class",
         dest="scattering_event_class",
@@ -768,15 +489,15 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help=("Scattering event class 1 or 2 to draw imaginary part of self energy"),
     )
-    parser.add_argument(
+    add_option(
+        parser,
         "--sigma",
-        nargs="+",
-        dest="sigma",
-        default=None,
+        prog="phono3py",
         help=(
             "A sigma value or multiple sigma values (separated by space) "
             "for smearing function"
         ),
+        nargs="+",
     )
     parser.add_argument(
         "--sigma-cutoff",
@@ -837,14 +558,15 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Symmetrize fc3 in reciprocal space by index exchange",
     )
+    add_option(parser, "--exclude-gamma-acoustic", prog="phono3py")
     parser.add_argument(
-        "--exclude-gamma-acoustic",
-        dest="exclude_gamma_acoustic",
+        "--symmetry-adapted",
+        dest="is_symmetry_adapted",
         action=argparse.BooleanOptionalAction,
         default=None,
         help=(
-            "Set the frequencies of the three acoustic modes at Gamma to zero "
-            "(default: off)"
+            "Find degenerate bands from the symmetry of each q-point, not from "
+            "how close the frequencies are (default: off)"
         ),
     )
     parser.add_argument(
@@ -876,18 +598,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Use tetrahedron method.",
     )
-    parser.add_argument(
-        "--tmax",
-        dest="tmax",
-        default=None,
-        help="Maximum calculated temperature",
-    )
-    parser.add_argument(
-        "--tmin",
-        dest="tmin",
-        default=None,
-        help="Minimum calculated temperature",
-    )
+    add_option(parser, "--tmax", prog="phono3py")
+    add_option(parser, "--tmin", prog="phono3py")
     parser.add_argument(
         "--tt",
         "--transport-type",
@@ -913,17 +625,13 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Temperatures for damping functions",
     )
-    parser.add_argument(
-        "--tstep",
-        dest="tstep",
-        default=None,
-        help="Calculated temperature step",
-    )
+    add_option(parser, "--tstep", prog="phono3py")
+    # REMOVE-AT-V5
     parser.add_argument(
         "--uplo",
         dest="lapack_zheev_uplo",
         default=None,
-        help="Lapack zheev UPLO for phonon solver (default: L)",
+        help="Deprecated. This option has no effect.",
     )
     parser.add_argument(
         "--v2",
@@ -999,34 +707,6 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
-class _MigratedToInitAction(argparse.Action):
-    """Reject setup-only flags that moved to 'phono3py-init' in v4."""
-
-    def __call__(self, parser, namespace, values, option_string=None):
-        parser.exit(
-            2,
-            f"phono3py: error: '{option_string}' is a setup operation that "
-            "moved to 'phono3py-init' in v4.\n"
-            "Replace 'phono3py' with 'phono3py-init' in your command.\n"
-            "See https://phonopy.github.io/phono3py/migration-v4.html\n",
-        )
-
-
-def _make_removed_action(message: str, url: str | None = None) -> type[argparse.Action]:
-    """Build an argparse Action that rejects a removed-in-v4 flag."""
-    if url is None:
-        url = "https://phonopy.github.io/phono3py/migration-v4.html"
-
-    class _RemovedAction(argparse.Action):
-        def __call__(self, parser, namespace, values, option_string=None):
-            parser.exit(
-                2,
-                f"phono3py: error: {message}\nSee {url}\n",
-            )
-
-    return _RemovedAction
-
-
 # Flags removed in phono3py v4. Mapping: option_strings -> (nargs, message, url).
 # url is None to fall back to the generic migration page.
 _REMOVED_OPTIONS: dict[tuple[str, ...], tuple[int | str, str, str | None]] = {
@@ -1053,20 +733,6 @@ _REMOVED_OPTIONS: dict[tuple[str, ...], tuple[int | str, str, str | None]] = {
         "https://phonopy.github.io/phono3py/wigner-solution.html",
     ),
 }
-
-
-def _reject_removed_options(parser: argparse.ArgumentParser) -> None:
-    """Register removed-in-v4 flags so both parsers emit a friendly error."""
-    for option_strings, (nargs, message, url) in _REMOVED_OPTIONS.items():
-        kwargs: dict = {
-            "action": _make_removed_action(message, url),
-            "nargs": nargs,
-            "help": argparse.SUPPRESS,
-            "default": argparse.SUPPRESS,
-        }
-        if nargs == 0:
-            kwargs["const"] = True
-        parser.add_argument(*option_strings, **kwargs)
 
 
 def _reject_init_options(parser: argparse.ArgumentParser) -> None:
@@ -1098,16 +764,7 @@ def _reject_init_options(parser: argparse.ArgumentParser) -> None:
         (("--cfs", "--create-force-sets"), 0),
         (("--fs2f2", "--force-sets-to-forces-fc2"), 0),
     ]
-    for option_strings, nargs in specs:
-        kwargs: dict = {
-            "action": _MigratedToInitAction,
-            "nargs": nargs,
-            "help": argparse.SUPPRESS,
-            "default": argparse.SUPPRESS,
-        }
-        if nargs == 0:
-            kwargs["const"] = True
-        parser.add_argument(*option_strings, **kwargs)
+    add_migrated_to_init_options(parser, specs, prog="phono3py")
 
 
 def get_init_parser() -> tuple[argparse.ArgumentParser, list[str]]:
@@ -1118,11 +775,12 @@ def get_init_parser() -> tuple[argparse.ArgumentParser, list[str]]:
             "phono3py-init: set up supercells, displacements, and "
             "FORCES_FC3 / FORCES_FC2 / FORCE_SETS files."
         ),
-        formatter_class=_SortedHelpFormatter,
+        formatter_class=SortedHelpFormatter,
+        allow_abbrev=False,
     )
     _add_shared_options(parser)
     _add_init_options(parser)
-    _reject_removed_options(parser)
+    add_removed_options(parser, _REMOVED_OPTIONS, prog="phono3py")
     parser.add_argument("filename", nargs="*", help="Phono3py configure file")
     return parser, deprecated
 
@@ -1135,12 +793,13 @@ def get_run_parser() -> tuple[argparse.ArgumentParser, list[str]]:
             "phono3py: phonon and thermal-conductivity calculation from a "
             "phono3py.yaml-like file."
         ),
-        formatter_class=_SortedHelpFormatter,
+        formatter_class=SortedHelpFormatter,
+        allow_abbrev=False,
     )
     _add_shared_options(parser)
     _add_run_options(parser)
     _reject_init_options(parser)
-    _reject_removed_options(parser)
+    add_removed_options(parser, _REMOVED_OPTIONS, prog="phono3py")
     parser.add_argument("filename", nargs="*", help="phono3py.yaml like file")
     return parser, deprecated
 
@@ -1196,8 +855,10 @@ class Phono3pyMockArgs:
     use_isotope_two_sided_weights: bool | None = None
     is_N_U: bool | None = None
     is_lbte: bool | None = None
+    is_symmetry_adapted: bool | None = None
     mesh_numbers: Sequence[str] | None = None
     mlp_params: str | None = None
+    nac_q_direction: Sequence[str] | None = None
     phonon_supercell_dimension: Sequence[str] | None = None
     rd_number_estimation_factor: float | None = None
     read_elph: bool | None = None

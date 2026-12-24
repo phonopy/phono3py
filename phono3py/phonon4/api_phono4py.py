@@ -31,12 +31,12 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy.api_phonopy import set_data_to_phonopy_yaml
 from phonopy.harmonic.dynamical_matrix import NacParams
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import Primitive
 from phonopy.structure.symmetry import Symmetry
 
+from phono3py.api_phono3py import set_data_to_phono3py_yaml
 from phono3py.phonon3.fc3 import compact_fc3_to_full_fc3
 from phono3py.phonon4.dataset import (
     forces_in_dataset_fc4,
@@ -408,7 +408,7 @@ class Phono4py:
         if with_forces is None:
             with_forces = forces_in_dataset_fc4(self._dataset)
         phono4py_yaml = Phono4pyYaml(settings={"force_sets": with_forces})
-        set_data_to_phonopy_yaml(phono4py_yaml, self._phono3py)
+        set_data_to_phono3py_yaml(phono4py_yaml, self._phono3py)
         phono4py_yaml.dataset_fc4 = self._dataset
         with open(filename, "w") as w:
             w.write(str(phono4py_yaml))

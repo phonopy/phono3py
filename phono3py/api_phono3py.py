@@ -8,12 +8,10 @@ import dataclasses
 import os
 import warnings
 from collections.abc import Sequence
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
-from phonopy import Phonopy
-from phonopy.api_phonopy import set_data_to_phonopy_yaml
 from phonopy.harmonic.displacement import (
     DisplacementDataset,
     Type2DisplacementDataset,
@@ -25,19 +23,13 @@ from phonopy.harmonic.dynamical_matrix import DynamicalMatrix, NacParams
 from phonopy.harmonic.force_constants import (
     set_permutation_symmetry,
     set_translational_invariance,
-    symmetrize_compact_force_constants,
-    symmetrize_force_constants,
 )
-from phonopy.interface.fc_calculator import get_fc_solver
 from phonopy.interface.mlp import PhonopyMLP
-from phonopy.interface.phonopy_yaml import PhonopyYaml
 from phonopy.interface.pypolymlp import (
     PypolymlpParams,
 )
 from phonopy.interface.symfc import (
     SymfcFCSolver,
-    parse_symfc_options,
-    symmetrize_by_projector,
 )
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_calculator_physical_units, get_physical_units
@@ -45,24 +37,23 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import (
     Primitive,
     Supercell,
-    get_primitive,
     get_primitive_matrix_with_auto,
-    get_supercell,
     shape_supercell_matrix,
     warn_if_primitive_matrix_auto_changed_cell,
 )
 from phonopy.structure.symmetry import Symmetry
 
-from phono3py._lang import resolve_lang
+from phono3py._lang import resolve_lang, warn_if_lang_c
 from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.lbte_init import get_thermal_conductivity_LBTE
 from phono3py.conductivity.rta_init import get_thermal_conductivity_RTA
 from phono3py.interface.fc_calculator import (
-    FC3Solver,
     extract_fc2_fc3_calculators_options,
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
+from phono3py.phonon.func import resolve_cutoff_frequency
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon3.dataset import forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
@@ -70,11 +61,16 @@ from phono3py.phonon3.displacement_fc3 import (
 )
 from phono3py.phonon3.fc3 import (
     cutoff_fc3_by_zero,
-    set_permutation_symmetry_compact_fc3,
     set_permutation_symmetry_fc3,
-    set_translational_invariance_compact_fc3,
     set_translational_invariance_fc3,
 )
+from phono3py.phonon3.fc_production import (
+    produce_fc2,
+    produce_fc3,
+    symmetrize_fc2,
+    symmetrize_fc3,
+)
+from phono3py.phonon3.force_constants import ForceConstants
 from phono3py.phonon3.imag_self_energy import (
     get_imag_self_energy,
     write_imag_self_energy,
@@ -85,6 +81,7 @@ from phono3py.phonon3.real_self_energy import (
     write_real_self_energy,
 )
 from phono3py.phonon3.spectral_function import run_spectral_function
+from phono3py.phonon3.supercell_system import SupercellSystem, build_supercell_system
 
 
 @dataclasses.dataclass
@@ -163,7 +160,7 @@ class Phono3py:
         | Sequence[Sequence[int]]
         | NDArray[np.int64]
         | None = None,
-        cutoff_frequency: float = 1e-4,
+        cutoff_frequency: float | None = None,
         frequency_factor_to_THz: float | None = None,
         is_symmetry: bool = True,
         is_mesh_symmetry: bool = True,
@@ -206,7 +203,8 @@ class Phono3py:
         cutoff_frequency : float, optional
             Phonon frequencies below this value (in THz) are treated as
             zero in scattering and self-energy calculations. Default is
-            ``1e-4``.
+            ``None``, which means ``0`` when ``exclude_gamma_acoustic=True``
+            is passed to ``init_phph_interaction``, and ``1e-4`` otherwise.
         frequency_factor_to_THz : float, optional
             Deprecated and will be removed in v5.0. Passing a non-``None``
             value emits a ``DeprecationWarning``. By default the conversion
@@ -240,11 +238,13 @@ class Phono3py:
         log_level : int, optional
             Verbosity control: ``0``, ``1``, or ``2``. Default is ``0``.
         lang : Literal["C", "Rust"], optional
-            Backend implementation for compute-heavy kernels. ``"C"``
-            uses the existing C extension; ``"Rust"`` selects the
-            experimental phonors backend. Default is ``"Rust"``.
+            Backend implementation for compute-heavy kernels. ``"Rust"``
+            uses the phonors backend. ``"C"`` uses the C extension; it is
+            deprecated, will be removed in v5.0, and emits a
+            ``DeprecationWarning``. Default is ``"Rust"``.
 
         """
+        warn_if_lang_c(lang)  # REMOVE-AT-V5
         self._symprec = symprec
         # REMOVE-AT-V5
         if frequency_factor_to_THz is None:
@@ -289,28 +289,19 @@ class Phono3py:
             )
         else:
             self._phonon_supercell_matrix = None  # type: ignore[assignment]
-        self._supercell: Supercell
-        self._primitive: Primitive
-        self._phonon_supercell: Supercell
-        self._phonon_primitive: Primitive
-        self._build_supercell()
-        self._build_primitive_cell()
-        self._build_phonon_supercell()
-        self._build_phonon_primitive_cell()
+        self._fc3_system: SupercellSystem
+        self._fc2_system: SupercellSystem
+        self._set_supercell_systems()
+        if self._fc3_system.primitive.symbols != self._fc2_system.primitive.symbols:
+            print(" Primitive cells for fc2 and fc3 can be different.")
+            raise RuntimeError
+        self._warn_different_point_groups()
 
         self._sigmas: list[float | None] = [None]
         self._sigma_cutoff: float | None = None
 
         # Grid
         self._bz_grid = None
-
-        # Set supercell, primitive, and phonon supercell symmetries
-        self._symmetry: Symmetry
-        self._primitive_symmetry: Symmetry
-        self._phonon_supercell_symmetry: Symmetry
-        self._search_symmetry()
-        self._search_primitive_symmetry()
-        self._search_phonon_supercell_symmetry()
 
         # Displacements and supercells
         self._dataset: Fc3DisplacementDataset | None = None
@@ -329,12 +320,7 @@ class Phono3py:
         self._temperatures: NDArray[np.double] | None = None
 
         # Force constants
-        self._fc2: NDArray[np.double] | None = None
-        self._fc2_cutoff: float | None = None  # available only symfc
-        self._fc3: NDArray[np.double] | None = None
-        # available only symfc
-        self._fc3_nonzero_indices: NDArray[np.byte] | None = None
-        self._fc3_cutoff: float | None = None  # available only symfc
+        self._fcs = ForceConstants()
 
         # MLP
         self._mlp: PhonopyMLP | None = None
@@ -344,6 +330,8 @@ class Phono3py:
 
         # Setup interaction
         self._interaction: Interaction | None = None
+        self._init_phph_interaction_args: dict[str, Any] = {}  # REMOVE-AT-V5
+        self._nac_q_direction: NDArray[np.double] | None = None
         self._band_indices: Sequence[NDArray[np.int64]]
         self._band_indices_flatten: NDArray[np.int64]
         self._set_band_indices()
@@ -379,12 +367,17 @@ class Phono3py:
         numbers of atoms in the supercell and the primitive cell.
         ``dtype='double'``, ``order='C'``.
 
+        Setting fc3 resets :attr:`fc3_nonzero_indices` and
+        :attr:`fc3_cutoff` to ``None`` because they describe the previous
+        fc3. Set :attr:`fc3_nonzero_indices` after fc3 if it is needed.
+
         """
-        return self._fc3
+        return self._fcs.fc3
 
     @fc3.setter
     def fc3(self, fc3: NDArray[np.double] | None) -> None:
-        self._fc3 = fc3
+        self._warn_new_fc_not_used("fc3")
+        self._fcs = self._fcs.with_fc3(fc3)
 
     @property
     def fc3_nonzero_indices(self) -> NDArray[np.byte] | None:
@@ -397,11 +390,15 @@ class Phono3py:
         :attr:`fc3`. ``dtype='byte'``, ``order='C'``.
 
         """
-        return self._fc3_nonzero_indices
+        return self._fcs.fc3_nonzero_indices
 
     @fc3_nonzero_indices.setter
     def fc3_nonzero_indices(self, fc3_nonzero_indices: NDArray[np.byte] | None) -> None:
-        self._fc3_nonzero_indices = fc3_nonzero_indices
+        self._fcs = self._fcs.with_fc3(
+            self._fcs.fc3,
+            nonzero_indices=fc3_nonzero_indices,
+            cutoff=self._fcs.fc3_cutoff,
+        )
 
     @property
     def fc3_cutoff(self) -> float | None:
@@ -411,7 +408,7 @@ class Phono3py:
         was specified; ``None`` otherwise.
 
         """
-        return self._fc3_cutoff
+        return self._fcs.fc3_cutoff
 
     @property
     def fc2(self) -> NDArray[np.double] | None:
@@ -421,12 +418,16 @@ class Phono3py:
         where ``s`` and ``p`` are the numbers of atoms in the supercell
         and the primitive cell. ``dtype='double'``, ``order='C'``.
 
+        Setting fc2 resets :attr:`fc2_cutoff` to ``None`` because it
+        describes the previous fc2.
+
         """
-        return self._fc2
+        return self._fcs.fc2
 
     @fc2.setter
     def fc2(self, fc2: NDArray[np.double] | None) -> None:
-        self._fc2 = fc2
+        self._warn_new_fc_not_used("fc2")
+        self._fcs = self._fcs.with_fc2(fc2)
 
     @property
     def fc2_cutoff(self) -> float | None:
@@ -436,12 +437,23 @@ class Phono3py:
         was specified; ``None`` otherwise.
 
         """
-        return self._fc2_cutoff
+        return self._fcs.fc2_cutoff
 
+    # REMOVE-AT-V5
     @property
     def force_constants(self) -> NDArray[np.double] | None:
-        """Return fc2. Phonopy-compatible alias for :attr:`fc2`."""
-        return self.fc2
+        """Return fc2.
+
+        Deprecated. Use :attr:`fc2`.
+
+        """
+        warnings.warn(
+            "Phono3py.force_constants is deprecated and will be removed in v5.0. "
+            "Use Phono3py.fc2.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self._fcs.fc2
 
     @property
     def sigmas(self) -> list[float | None]:
@@ -512,8 +524,7 @@ class Phono3py:
     @nac_params.setter
     def nac_params(self, nac_params: NacParams | None) -> None:
         self._nac_params = nac_params
-        if self._interaction is not None:
-            self._init_dynamical_matrix()
+        self._recreate_interaction()
 
     @property
     def dynamical_matrix(self) -> DynamicalMatrix | None:
@@ -526,7 +537,7 @@ class Phono3py:
     @property
     def primitive(self) -> Primitive:
         """Return primitive cell."""
-        return self._primitive
+        return self._fc3_system.primitive
 
     @property
     def unitcell(self) -> PhonopyAtoms:
@@ -536,12 +547,12 @@ class Phono3py:
     @property
     def supercell(self) -> Supercell:
         """Return supercell for fc3."""
-        return self._supercell
+        return self._fc3_system.supercell
 
     @property
     def phonon_supercell(self) -> Supercell:
         """Return supercell for fc2."""
-        return self._phonon_supercell
+        return self._fc2_system.supercell
 
     @property
     def phonon_primitive(self) -> Primitive:
@@ -552,22 +563,22 @@ class Phono3py:
         be numerically identical bit-for-bit.
 
         """
-        return self._phonon_primitive
+        return self._fc2_system.primitive
 
     @property
     def symmetry(self) -> Symmetry:
         """Return symmetry of the supercell."""
-        return self._symmetry
+        return self._fc3_system.symmetry
 
     @property
     def primitive_symmetry(self) -> Symmetry:
         """Return symmetry of the primitive cell."""
-        return self._primitive_symmetry
+        return self._fc3_system.primitive_symmetry
 
     @property
     def phonon_supercell_symmetry(self) -> Symmetry:
         """Return symmetry of the fc2 supercell (``phonon_supercell``)."""
-        return self._phonon_supercell_symmetry
+        return self._fc2_system.symmetry
 
     @property
     def supercell_matrix(self) -> NDArray[np.int64]:
@@ -798,7 +809,7 @@ class Phono3py:
         self, band_indices: Sequence[Sequence[int]] | NDArray[np.int64] | None = None
     ) -> None:
         if band_indices is None:
-            num_band = len(self._primitive) * 3
+            num_band = len(self._fc3_system.primitive) * 3
             self._band_indices = [np.arange(num_band, dtype="int64")]
         else:
             self._band_indices = [np.array(bi, dtype="int64") for bi in band_indices]
@@ -809,29 +820,24 @@ class Phono3py:
         """Setter and getter of atomic masses of the primitive cell.
 
         ``shape=(atoms in primitive,)``, ``dtype='double'``. Setting
-        propagates the new masses to the unit cell, supercell, phonon
-        primitive cell, and phonon supercell so that the cells stay
-        consistent.
+        replaces the unit cell, supercell, primitive cell, phonon
+        supercell, and phonon primitive cell with new ones that have the
+        new masses. The unit cell given by the user and the cells obtained
+        before are not changed. The new masses are used without calling
+        :meth:`init_phph_interaction` again.
 
         """
-        return self._primitive.masses
+        return self._fc3_system.primitive.masses
 
     @masses.setter
     def masses(self, masses: Sequence[float] | NDArray[np.double] | None) -> None:
         if masses is None:
             return
-        p_masses = np.array(masses)
-        self._primitive.masses = p_masses
-        p2p_map = self._primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._primitive.s2p_map]]
-        self._supercell.masses = s_masses
-        u2s_map = self._supercell.u2s_map
-        u_masses = s_masses[u2s_map]
-        self._unitcell.masses = u_masses
-        self._phonon_primitive.masses = p_masses
-        p2p_map = self._phonon_primitive.p2p_map
-        s_masses = p_masses[[p2p_map[x] for x in self._phonon_primitive.s2p_map]]
-        self._phonon_supercell.masses = s_masses
+        self._unitcell = self._get_unitcell_with_masses(masses)
+        self._set_supercell_systems()
+        self._supercells_with_displacements = None
+        self._phonon_supercells_with_displacements = None
+        self._recreate_interaction()
 
     @property
     def supercells_with_displacements(self) -> list[PhonopyAtoms | None]:
@@ -866,7 +872,7 @@ class Phono3py:
                 raise RuntimeError("Phonon displacement dataset is not set.")
             self._phonon_supercells_with_displacements = (
                 self._build_phonon_supercells_with_displacements(
-                    self._phonon_supercell, self._phonon_dataset
+                    self._fc2_system.supercell, self._phonon_dataset
                 )
             )
         return self._phonon_supercells_with_displacements
@@ -937,7 +943,7 @@ class Phono3py:
             for disp1 in dataset["first_atoms"]:  # type: ignore[typeddict-item]
                 num_scells += len(disp1["second_atoms"])
             displacements = np.zeros(
-                (num_scells, len(self._supercell), 3),
+                (num_scells, len(self._fc3_system.supercell), 3),
                 dtype="double",
                 order="C",
             )
@@ -964,7 +970,7 @@ class Phono3py:
         | NDArray[np.double],
     ) -> None:
         disps = np.array(displacements, dtype="double", order="C")
-        natom = len(self._supercell)
+        natom = len(self._fc3_system.supercell)
         if disps.ndim != 3 or disps.shape[1:] != (natom, 3):
             raise RuntimeError("Array shape of displacements is incorrect.")
         if self._dataset is None:
@@ -1035,7 +1041,7 @@ class Phono3py:
             raise RuntimeError("phonon_dataset is not set.")
         if "first_atoms" in self._phonon_dataset:
             num_scells = len(self._phonon_dataset["first_atoms"])
-            natom = len(self._phonon_supercell)
+            natom = len(self._fc2_system.supercell)
             displacements = np.zeros((num_scells, natom, 3), dtype="double", order="C")
             for i, disp1 in enumerate(self._phonon_dataset["first_atoms"]):
                 displacements[i, disp1["number"]] = disp1["displacement"]
@@ -1059,7 +1065,7 @@ class Phono3py:
             raise RuntimeError("phonon_supercell_matrix is not set.")
 
         disps = np.asarray(displacements, dtype="double", order="C")
-        natom = len(self._phonon_supercell)
+        natom = len(self._fc2_system.supercell)
         if disps.ndim != 3 or disps.shape[1:] != (natom, 3):
             raise RuntimeError("Array shape of displacements is incorrect.")
         if self._phonon_dataset is not None and "first_atoms" in self._phonon_dataset:
@@ -1121,6 +1127,24 @@ class Phono3py:
         return self._interaction
 
     @property
+    def phonons(self) -> Phonons | None:
+        """Return the harmonic phonons on all points of the BZ grid (``Phonons``).
+
+        The phonons are solved first if needed. The attributes of the returned
+        instance are ``frequencies``, ``eigenvectors`` and ``degenerate_ids``. The
+        grid points are those of :attr:`grid`. ``None`` before
+        :meth:`init_phph_interaction`.
+
+        The arrays are those used in the calculations, not copies. The phonons at
+        Gamma are those without NAC, also when ``nac_q_direction`` is given to
+        :meth:`init_phph_interaction`.
+
+        """
+        if self._interaction is None:
+            return None
+        return self._interaction.phonons
+
+    @property
     def detailed_gammas(self) -> list[NDArray[np.double]] | None:
         """Return scattering-event-resolved imaginary self-energies.
 
@@ -1150,11 +1174,12 @@ class Phono3py:
         constant_averaged_interaction: float | None = None,
         frequency_scale_factor: float | None = None,
         symmetrize_fc3q: bool = False,
-        lapack_zheev_uplo: Literal["L", "U"] | None = None,
-        openmp_per_triplets: bool | None = None,
+        lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
+        openmp_per_triplets: bool | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         average_degenerate_weights: bool = False,
+        is_symmetry_adapted: bool = False,
     ) -> None:
         """Initialize ph-ph interaction calculation.
 
@@ -1185,18 +1210,15 @@ class Phono3py:
             All phonon frequencies are scaled by this value. Default is None,
             which means phonon frequencies are not scaled.
         symmetrize_fc3q : bool, optional
-            fc3 in phonon space is symmetrized by permutation symmetry.
-            Default is False.
+            Ph-ph interaction strength is symmetrized by permutation of the
+            three phonons. Not available with ``lang='C'``. Default is False.
         lapack_zheev_uplo : str, optional
-            Deprecated and will be removed in v5.0. 'L' or 'U' that was passed
-            to the LAPACK zheev phonon solver. Default is None, which means
-            'L' is used. Supplying this parameter raises a
-            ``DeprecationWarning``.
+            Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool or None, optional, default is None
-            Normally this parameter should not be touched.
-            When `True`, ph-ph interaction strength calculation runs with
-            OpenMP distribution over triplets, and over bands when `False`.
-            `None` will choose one of them automatically.
+            Deprecated and will be removed in v5.0. Used only with
+            ``lang='C'``. When `True`, ph-ph interaction strength calculation
+            runs with OpenMP distribution over triplets, and over bands when
+            `False`. `None` will choose one of them automatically.
         symmetrize_tetrahedra : bool, optional
             When True, the integration weights of the tetrahedron method are
             averaged over the 24 tetrahedra rotated by all the point-group
@@ -1210,58 +1232,103 @@ class Phono3py:
             solved. The acoustic modes at Gamma are then zero on every
             platform, instead of small nonzero values from rounding.
             Isotope scattering in the thermal conductivity follows this
-            choice. Default is False.
+            choice. When True, the default of ``cutoff_frequency`` of
+            ``Phono3py`` is 0. Default is False.
         average_degenerate_weights : bool, optional
             When True, the integration weights of the tetrahedron method are
             averaged over the degenerate bands at q' and at q'' of each
             triplet. Without the average, the imaginary part of the
             self-energy and the collision matrix depend on the choice of
             eigenvectors in the degenerate subspaces. Default is False.
+        is_symmetry_adapted : bool, optional
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. Isotope scattering in the
+            thermal conductivity follows this choice. It is not used, with a
+            warning, with the NAC method of Wang or when the primitive cell is
+            not primitive. Default is False.
 
         """
         if self._bz_grid is None:
             msg = "Phono3py.mesh_numbers of instance has to be set."
             raise RuntimeError(msg)
 
-        if self._fc2 is None:
+        if self._fcs.fc2 is None:
             msg = "Phono3py.fc2 of instance is not found."
             raise RuntimeError(msg)
 
         # REMOVE-AT-V5
-        if lapack_zheev_uplo is None:
-            _lapack_zheev_uplo: Literal["L", "U"] = "L"
-        else:
+        if lapack_zheev_uplo is not None:
             warnings.warn(
-                "lapack_zheev_uplo parameter is deprecated and will be "
-                "removed in v5.0.",
+                "lapack_zheev_uplo parameter is deprecated and will be removed in "
+                "v5.0. It has no effect.",
                 DeprecationWarning,
                 stacklevel=2,
             )
-            _lapack_zheev_uplo = lapack_zheev_uplo
 
-        self._interaction = Interaction(
-            self._primitive,
+        # REMOVE-AT-V5
+        if openmp_per_triplets is not None:
+            warnings.warn(
+                "openmp_per_triplets parameter is deprecated and will be removed in "
+                "v5.0. It is used only with lang='C'.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        # REMOVE-AT-V5: used only by _recreate_interaction.
+        self._init_phph_interaction_args = {
+            "nac_q_direction": nac_q_direction,
+            "constant_averaged_interaction": constant_averaged_interaction,
+            "frequency_scale_factor": frequency_scale_factor,
+            "symmetrize_fc3q": symmetrize_fc3q,
+            "openmp_per_triplets": openmp_per_triplets,
+            "symmetrize_tetrahedra": symmetrize_tetrahedra,
+            "exclude_gamma_acoustic": exclude_gamma_acoustic,
+            "average_degenerate_weights": average_degenerate_weights,
+            "is_symmetry_adapted": is_symmetry_adapted,
+        }
+
+        grid_phonons = GridPhonons(
+            self._fcs.fc2,
+            self._fc2_system.supercell,
+            self._fc2_system.primitive,
             self._bz_grid,
-            self._primitive_symmetry,
-            fc3=self._fc3,
-            fc3_nonzero_indices=self._fc3_nonzero_indices,
-            band_indices=self._band_indices_flatten,
-            constant_averaged_interaction=constant_averaged_interaction,
+            nac_params=self._nac_params,
             frequency_factor_to_THz=self._frequency_factor_to_THz,
             frequency_scale_factor=frequency_scale_factor,
-            cutoff_frequency=self._cutoff_frequency,
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+            primitive_symmetry=self._fc2_system.primitive_symmetry,
+            is_symmetry_adapted=is_symmetry_adapted,
+            lang=self._lang,
+        )
+        self._interaction = Interaction(
+            self._fc3_system.primitive,
+            self._bz_grid,
+            self._fc3_system.primitive_symmetry,
+            fc3=self._fcs.fc3,
+            fc3_nonzero_indices=self._fcs.fc3_nonzero_indices,
+            band_indices=self._band_indices_flatten,
+            constant_averaged_interaction=constant_averaged_interaction,
+            cutoff_frequency=resolve_cutoff_frequency(
+                self._cutoff_frequency,
+                exclude_gamma_acoustic,
+                default=1e-4,  # CHANGE-AT-V5: default 1e-2
+            ),
             is_mesh_symmetry=self._is_mesh_symmetry,
             symmetrize_fc3q=symmetrize_fc3q,
             make_r0_average=self._make_r0_average,
-            lapack_zheev_uplo=_lapack_zheev_uplo,  # REMOVE-AT-V5
             openmp_per_triplets=openmp_per_triplets,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
-            exclude_gamma_acoustic=exclude_gamma_acoustic,
             average_degenerate_weights=average_degenerate_weights,
             lang=self._lang,
+            grid_phonons=grid_phonons,
         )
-        self._interaction.nac_q_direction = nac_q_direction
-        self._init_dynamical_matrix()
+        self._interaction.warn_gamma_acoustic_above_cutoff()
+        self._nac_q_direction = (
+            np.array(nac_q_direction, dtype="double")
+            if nac_q_direction is not None
+            else None
+        )
 
     def set_phonon_data(
         self,
@@ -1275,6 +1342,9 @@ class Phono3py:
         example, this information store in a file is read and passed to
         Phono3py instance by using this method. The grid_address is used
         for the consistency check.
+
+        The phonons at Gamma are recalculated here without NAC, because the
+        given ones may have been calculated with NAC along a q-direction.
 
         Parameters
         ----------
@@ -1296,10 +1366,14 @@ class Phono3py:
         if self._interaction is not None:
             self._interaction.set_phonon_data(frequencies, eigenvectors, grid_address)
 
+    # REMOVE-AT-V5
     def get_phonon_data(
         self,
     ) -> tuple[NDArray[np.double], NDArray[np.cdouble], NDArray[np.int64]]:
         """Return phonon frequencies, eigenvectors, and grid addresses.
+
+        Deprecated and will be removed in v5.0. Use :attr:`phonons`. The grid
+        addresses are ``Phono3py.grid.addresses``.
 
         Grid addresses give the q-point location with respect to the
         reciprocal basis vectors by integers, with::
@@ -1330,13 +1404,20 @@ class Phono3py:
         set_phonon_data
 
         """
+        warnings.warn(
+            "Phono3py.get_phonon_data() is deprecated and will be removed in v5.0. "
+            "Use Phono3py.phonons. The grid addresses are Phono3py.grid.addresses.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._interaction is not None:
-            assert self._interaction.phonons is not None
-            freqs = self._interaction.phonons.frequencies
-            eigvecs = self._interaction.phonons.eigenvectors
-            # In Phono3py, if self._interaction is not None, phonon data should be set.
-            assert freqs is not None and eigvecs is not None
-            return freqs, eigvecs, self._interaction.bz_grid.addresses
+            phonons = self._interaction.phonons
+            assert phonons is not None
+            return (
+                phonons.frequencies,
+                phonons.eigenvectors,
+                self._interaction.bz_grid.addresses,
+            )
         else:
             msg = (
                 "Phono3py.init_phph_interaction has to be called "
@@ -1344,26 +1425,33 @@ class Phono3py:
             )
             raise RuntimeError(msg)
 
+    # REMOVE-AT-V5
     def run_phonon_solver(
         self, grid_points: Sequence[int] | NDArray[np.int64] | None = None
     ) -> None:
-        """Run harmonic phonon calculation on grid points.
+        """Run harmonic phonon calculation on all grid points.
+
+        Deprecated and will be removed in v5.0. The phonons are solved
+        automatically when they are needed. Use :attr:`phonons` to obtain them.
+
+        Nothing is done when the phonons have already been solved.
 
         Parameters
         ----------
         grid_points : array_like or None, optional
-            A list of grid point indices of Phono3py.grid.addresses.
-            Specifying None runs all phonons on the grid points unless
-            those phonons were already calculated. Normally phonons at
-            [0, 0, 0] point is already calculated before calling this method.
-            Phonon calculations are performed automatically when needed
-            internally for ph-ph calculation. Therefore calling this method
-            is not necessary in most cases.
-            The phonon results are obtained by Phono3py.get_phonon_data().
+            This parameter has no effect. The phonons on all grid points are
+            solved even when it is given.
 
         """
+        warnings.warn(
+            "Phono3py.run_phonon_solver() is deprecated and will be removed in v5.0. "
+            "Phonons are solved automatically when needed. Use Phono3py.phonons to "
+            "obtain them.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         if self._interaction is not None:
-            self._interaction.run_phonon_solver(grid_points=grid_points)
+            self._interaction.run_phonon_solver()
         else:
             msg = (
                 "Phono3py.init_phph_interaction has to be called "
@@ -1470,8 +1558,8 @@ class Phono3py:
                 else:
                     options = {"cutoff": {3: cutoff_pair_distance}}
                 _number_of_snapshots = SymfcFCSolver(
-                    self._supercell,
-                    symmetry=self._symmetry,
+                    self._fc3_system.supercell,
+                    symmetry=self._fc3_system.symmetry,
                     options=options,
                 ).estimate_numbers_of_supercells(orders=[3])[3]
                 if number_estimation_factor is None:
@@ -1486,7 +1574,7 @@ class Phono3py:
                 _number_of_snapshots = number_of_snapshots
             self._dataset = self._generate_random_displacements(  # type: ignore[assignment]
                 _number_of_snapshots,
-                len(self._supercell),
+                len(self._fc3_system.supercell),
                 distance=_distance,
                 is_plusminus=is_plusminus is True,
                 random_seed=random_seed,
@@ -1496,8 +1584,8 @@ class Phono3py:
                 self._dataset["cutoff_distance"] = cutoff_pair_distance  # type: ignore[typeddict-unknown-key, index]
         else:
             self._dataset = get_third_order_displacements(
-                self._supercell,
-                self._symmetry,
+                self._fc3_system.supercell,
+                self._fc3_system.symmetry,
                 _distance,
                 is_plusminus=is_plusminus,
                 is_diagonal=is_diagonal,
@@ -1579,7 +1667,7 @@ class Phono3py:
             if number_of_snapshots == "auto":
                 _number_of_snapshots = (
                     SymfcFCSolver(
-                        self._supercell, symmetry=self._symmetry
+                        self._fc3_system.supercell, symmetry=self._fc3_system.symmetry
                     ).estimate_numbers_of_supercells(orders=[2])[2]
                     * 2
                 )
@@ -1588,7 +1676,7 @@ class Phono3py:
 
             self._phonon_dataset = self._generate_random_displacements(
                 _number_of_snapshots,
-                len(self._phonon_supercell),
+                len(self._fc2_system.supercell),
                 distance=_distance,
                 is_plusminus=is_plusminus is True,
                 random_seed=random_seed,
@@ -1596,12 +1684,12 @@ class Phono3py:
             )
         else:
             phonon_displacement_directions = get_least_displacements(
-                self._phonon_supercell_symmetry,
+                self._fc2_system.symmetry,
                 is_plusminus=is_plusminus,
                 is_diagonal=is_diagonal,
             )
             self._phonon_dataset = directions_to_displacement_dataset(  # type: ignore[assignment]
-                phonon_displacement_directions, _distance, self._phonon_supercell
+                phonon_displacement_directions, _distance, self._fc2_system.supercell
             )
         self._phonon_supercells_with_displacements = None
 
@@ -1693,26 +1781,21 @@ class Phono3py:
                 DeprecationWarning,
                 stacklevel=2,
             )
-        fc_solver_name = fc_calculator if fc_calculator is not None else "traditional"
         fc3_calc_opts = extract_fc2_fc3_calculators_options(fc_calculator_options, 3)
-        fc_solver = FC3Solver(
-            fc_solver_name,
-            self._supercell,
-            symmetry=self._symmetry,
-            dataset=self._dataset,  # type: ignore[arg-type]
+        fcs = produce_fc3(
+            self._dataset,  # type: ignore[arg-type]
+            self._fc3_system,
             is_compact_fc=is_compact_fc,
-            primitive=self._primitive,
-            orders=[2, 3],
-            options=fc3_calc_opts,
+            fc_calculator=fc_calculator,
+            fc_calculator_options=fc3_calc_opts,
             log_level=self._log_level,
             lang=self._lang,
         )
-        fc2 = fc_solver.force_constants[2]
-        fc3 = fc_solver.force_constants[3]
 
-        self._fc3 = fc3  # type: ignore[assignment]
-        self._fc3_nonzero_indices = None
-
+        self._warn_new_fc_not_used("fc3")
+        self._fcs = self._fcs.with_fc3(
+            fcs.fc3, nonzero_indices=fcs.fc3_nonzero_indices, cutoff=fcs.fc3_cutoff
+        )
         if fc_calculator == "traditional" or fc_calculator is None:
             # REMOVE-AT-V5
             if symmetrize_fc3r:
@@ -1720,27 +1803,10 @@ class Phono3py:
                     self.symmetrize_fc3(use_symfc_projector=True, options=fc3_calc_opts)
                 else:
                     self.symmetrize_fc3(options=fc3_calc_opts)
-        elif fc_calculator == "symfc":
-            symfc_solver = cast(SymfcFCSolver, fc_solver.fc_solver)
-            fc3_nonzero_elems = symfc_solver.get_nonzero_atomic_indices_fc3()
-            options = symfc_solver.options
-            if options is not None and "cutoff" in options:
-                self._fc3_cutoff = options["cutoff"].get(3, None)
-                self._fc2_cutoff = options["cutoff"].get(2, None)
-            if fc3_nonzero_elems is not None:
-                if is_compact_fc:
-                    self._fc3_nonzero_indices = np.array(  # type: ignore[assignment]
-                        fc3_nonzero_elems[self._primitive.p2s_map],
-                        dtype="byte",
-                        order="C",
-                    )
-                else:
-                    self._fc3_nonzero_indices = np.array(  # type: ignore[assignment]
-                        fc3_nonzero_elems, dtype="byte", order="C"
-                    )
 
         if self._phonon_supercell_matrix is None:
-            self._fc2 = fc2
+            self._warn_new_fc_not_used("fc2")
+            self._fcs = self._fcs.with_fc2(fcs.fc2, cutoff=fcs.fc2_cutoff)
             if fc_calculator == "traditional" or fc_calculator is None:
                 # REMOVE-AT-V5
                 if symmetrize_fc3r:
@@ -1779,51 +1845,16 @@ class Phono3py:
                                     Default level is 3.
 
         """
-        if self._fc3 is None:
-            raise RuntimeError("fc3 is not set. Call produce_fc3 first.")
-
-        if use_symfc_projector:
-            if self._log_level:
-                print("Symmetrizing fc3 by symfc projector.", flush=True)
-            if options is None:
-                _options = None
-            else:
-                _options = parse_symfc_options(options, 3)
-            self._fc3 = symmetrize_by_projector(
-                self._supercell,
-                self._fc3,
-                3,
-                primitive=self._primitive,
-                options=_options,
-                log_level=self._log_level,
-                show_credit=True,
-                symmetry=self._symmetry,
-            )
-        else:
-            level = 3
-            if options is not None:
-                for option in options.split(","):
-                    if "level" in option.lower():
-                        try:
-                            level = int(option.split("=")[1].split()[0])
-                        except ValueError:
-                            pass
-                        break
-            if self._log_level:
-                print(
-                    f"Symmetrizing fc3 by traditional approach (N={level}).", flush=True
-                )
-            for _ in range(level):
-                if self._fc3.shape[0] == self._fc3.shape[1]:
-                    set_translational_invariance_fc3(self._fc3)
-                    set_permutation_symmetry_fc3(self._fc3, lang=self._lang)
-                else:
-                    set_translational_invariance_compact_fc3(
-                        self._fc3, self._primitive, lang=self._lang
-                    )
-                    set_permutation_symmetry_compact_fc3(
-                        self._fc3, self._primitive, lang=self._lang
-                    )
+        fcs = symmetrize_fc3(
+            self._fcs,
+            self._fc3_system,
+            use_symfc_projector=use_symfc_projector,
+            options=options,
+            log_level=self._log_level,
+            lang=self._lang,
+        )
+        self._warn_new_fc_not_used("fc3")
+        self._fcs = fcs
 
     def produce_fc2(
         self,
@@ -1911,19 +1942,17 @@ class Phono3py:
         if self._log_level:
             print("Computing phonon fc2.", flush=True)
 
-        fc_solver = get_fc_solver(
-            self._phonon_supercell,
+        fcs = produce_fc2(
             disp_dataset,  # type: ignore[arg-type]
-            primitive=self._phonon_primitive,
+            self._fc2_system,
+            is_compact_fc=is_compact_fc,
             fc_calculator=fc_calculator,
             fc_calculator_options=fc_calculator_options,
-            orders=[2],
-            is_compact_fc=is_compact_fc,
-            symmetry=self._phonon_supercell_symmetry,
             log_level=self._log_level,
             lang=self._lang,
         )
-        self._fc2 = fc_solver.force_constants[2]  # type: ignore[assignment]
+        self._warn_new_fc_not_used("fc2")
+        self._fcs = self._fcs.with_fc2(fcs.fc2, cutoff=fcs.fc2_cutoff)
 
         # REMOVE-AT-V5
         if symmetrize_fc2 and (fc_calculator is None or fc_calculator == "traditional"):
@@ -1931,12 +1960,6 @@ class Phono3py:
                 use_symfc_projector=use_symfc_projector and fc_calculator is None,
                 options=fc_calculator_options,
             )
-
-        if fc_calculator == "symfc":
-            symfc_solver = cast(SymfcFCSolver, fc_solver.fc_solver)
-            options = symfc_solver.options
-            if options is not None and "cutoff" in options:
-                self._fc2_cutoff = options["cutoff"].get(2, None)
 
     def symmetrize_fc2(
         self,
@@ -1963,57 +1986,16 @@ class Phono3py:
                                     Default level is 3.
 
         """
-        if self._fc2 is None:
-            raise RuntimeError(
-                "fc2 is not set. Call produce_fc3 or produce_fc2 (phonon_fc2) first."
-            )
-
-        if self._phonon_supercell_matrix is None:
-            supercell = self._supercell
-            primitive = self._primitive
-        else:
-            supercell = self._phonon_supercell
-            primitive = self._phonon_primitive
-        assert self._fc2.shape[1] == len(supercell)
-
-        if use_symfc_projector:
-            if self._log_level:
-                print("Symmetrizing fc2 by symfc projector.", flush=True)
-            if options is None:
-                _options = None
-            else:
-                _options = parse_symfc_options(options, 2)
-            self._fc2 = symmetrize_by_projector(
-                supercell,
-                self._fc2,
-                2,
-                primitive=primitive,
-                options=_options,
-                log_level=self._log_level,
-                show_credit=True,
-                symmetry=self._phonon_supercell_symmetry,
-            )
-        else:
-            level = 3
-            if options is not None:
-                for option in options.split(","):
-                    if "level" in option.lower():
-                        try:
-                            level = int(option.split("=")[1].split()[0])
-                        except ValueError:
-                            pass
-                        break
-            if self._log_level:
-                print(
-                    f"Symmetrizing fc2 by traditional approach (N={level}).", flush=True
-                )
-            for _ in range(level):
-                if self._fc2.shape[0] == self._fc2.shape[1]:
-                    symmetrize_force_constants(self._fc2, lang=self._lang)
-                else:
-                    symmetrize_compact_force_constants(
-                        self._fc2, primitive, lang=self._lang
-                    )
+        fcs = symmetrize_fc2(
+            self._fcs,
+            self._fc2_system,
+            use_symfc_projector=use_symfc_projector,
+            options=options,
+            log_level=self._log_level,
+            lang=self._lang,
+        )
+        self._warn_new_fc_not_used("fc2")
+        self._fcs = fcs
 
     def cutoff_fc3_by_zero(
         self,
@@ -2034,37 +2016,72 @@ class Phono3py:
 
         """
         if fc3 is None:
-            _fc3 = self._fc3
+            _fc3 = self._fcs.fc3
         else:
             _fc3 = fc3
         if _fc3 is None:
             raise RuntimeError("fc3 is not set.")
+        if fc3 is None:
+            self._warn_new_fc_not_used("fc3")
         cutoff_fc3_by_zero(
             _fc3,
-            self._supercell,
+            self._fc3_system.supercell,
             cutoff_distance,
-            p2s_map=self._primitive.p2s_map,
+            p2s_map=self._fc3_system.primitive.p2s_map,
             symprec=self._symprec,
         )
 
+    # REMOVE-AT-V5
     def set_permutation_symmetry(self) -> None:
-        """Enforce permutation symmetry to fc2 and fc3."""
-        if self._fc2 is not None:
-            set_permutation_symmetry(self._fc2)
-        if self._fc3 is not None:
-            set_permutation_symmetry_fc3(self._fc3, lang=self._lang)
+        """Enforce permutation symmetry to fc2 and fc3.
 
+        Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+        constants are not supported.
+
+        """
+        self._warn_deprecated_and_check_full_fc("set_permutation_symmetry")
+        if self._fcs.fc2 is not None:
+            self._warn_new_fc_not_used("fc2")
+            set_permutation_symmetry(self._fcs.fc2)
+        if self._fcs.fc3 is not None:
+            self._warn_new_fc_not_used("fc3")
+            set_permutation_symmetry_fc3(self._fcs.fc3, lang=self._lang)
+
+    # REMOVE-AT-V5
     def set_translational_invariance(self) -> None:
         """Enforce translation invariance.
 
         This subtracts drift divided by number of elements in each row and
         column.
 
+        Deprecated. Use symmetrize_fc2 and symmetrize_fc3. Compact force
+        constants are not supported.
+
         """
-        if self._fc2 is not None:
-            set_translational_invariance(self._fc2)
-        if self._fc3 is not None:
-            set_translational_invariance_fc3(self._fc3)
+        self._warn_deprecated_and_check_full_fc("set_translational_invariance")
+        if self._fcs.fc2 is not None:
+            self._warn_new_fc_not_used("fc2")
+            set_translational_invariance(self._fcs.fc2)
+        if self._fcs.fc3 is not None:
+            self._warn_new_fc_not_used("fc3")
+            set_translational_invariance_fc3(self._fcs.fc3)
+
+    # REMOVE-AT-V5
+    def _warn_deprecated_and_check_full_fc(self, method_name: str) -> None:
+        """Warn of the deprecated method, and raise if fc2 or fc3 is compact."""
+        warnings.warn(
+            f"Phono3py.{method_name}() is deprecated and will be removed in v5.0. "
+            "Use Phono3py.symmetrize_fc2() and Phono3py.symmetrize_fc3().",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+        for fc in (self._fcs.fc2, self._fcs.fc3):
+            if fc is not None and fc.shape[0] != fc.shape[1]:
+                raise RuntimeError(
+                    f"Phono3py.{method_name}() does not support compact force "
+                    "constants. Use Phono3py.symmetrize_fc2() and "
+                    "Phono3py.symmetrize_fc3()."
+                )
 
     def run_imag_self_energy(
         self,
@@ -2176,6 +2193,7 @@ class Phono3py:
             output_filename=output_filename,
             log_level=self._log_level,
             lang=self._lang,
+            nac_q_direction=self._nac_q_direction,
         )
         if keep_gamma_detail:
             self._ise_params = ImagSelfEnergyValues(
@@ -2318,6 +2336,7 @@ class Phono3py:
             output_filename=output_filename,
             log_level=self._log_level,
             lang=self._lang,
+            nac_q_direction=self._nac_q_direction,
         )
 
         if write_txt:
@@ -2416,6 +2435,7 @@ class Phono3py:
             write_hdf5=write_hdf5,
             output_filename=output_filename,
             log_level=self._log_level,
+            nac_q_direction=self._nac_q_direction,
         )
 
     def run_thermal_conductivity(
@@ -2777,7 +2797,7 @@ class Phono3py:
         self._mlp = PhonopyMLP(log_level=self._log_level)
         self._mlp.develop(
             self._mlp_dataset,  # type: ignore[arg-type]
-            self._supercell,
+            self._fc3_system.supercell,
             params=params,
             test_size=test_size,
         )
@@ -2843,7 +2863,7 @@ class Phono3py:
         self._phonon_mlp = PhonopyMLP(log_level=self._log_level)
         self._phonon_mlp.develop(
             self._phonon_mlp_dataset,  # type: ignore[arg-type]
-            self._phonon_supercell,
+            self._fc2_system.supercell,
             params=params,
             test_size=test_size,
         )
@@ -2899,7 +2919,7 @@ class Phono3py:
         ph3py_yaml = Phono3pyYaml(
             configuration=configuration, physical_units=units, settings=settings
         )
-        set_data_to_phonopy_yaml(cast(PhonopyYaml, ph3py_yaml), cast(Phonopy, self))
+        set_data_to_phono3py_yaml(ph3py_yaml, self)
         if self.phonon_supercell_matrix is not None:
             ph3py_yaml.phonon_supercell_matrix = self.phonon_supercell_matrix
             if self.phonon_dataset is not None:
@@ -2911,92 +2931,54 @@ class Phono3py:
     ###################
     # private methods #
     ###################
-    def _search_symmetry(self) -> None:
-        self._symmetry = Symmetry(
-            self._supercell,
+    def _get_unitcell_with_masses(
+        self, masses: Sequence[float] | NDArray[np.double]
+    ) -> PhonopyAtoms:
+        """Return a copy of the unit cell with masses given for the primitive cell."""
+        primitive = self._fc3_system.primitive
+        if len(masses) != len(primitive):
+            raise RuntimeError(
+                "Number of masses has to be that of atoms in the primitive cell."
+            )
+        unitcell = self._unitcell.copy()
+        unitcell.masses = [
+            masses[primitive.p2p_map[primitive.s2p_map[i]]]
+            for i in self._fc3_system.supercell.u2s_map
+        ]
+        return unitcell
+
+    def _set_supercell_systems(self) -> None:
+        """Set cells and symmetries for fc3 and fc2 from the unit cell."""
+        self._fc3_system = self._build_supercell_system(self._supercell_matrix)
+        if self._phonon_supercell_matrix is None:
+            self._fc2_system = self._fc3_system
+        else:
+            self._fc2_system = self._build_supercell_system(
+                self._phonon_supercell_matrix
+            )
+
+    def _build_supercell_system(
+        self, supercell_matrix: NDArray[np.int64]
+    ) -> SupercellSystem:
+        """Return supercell, its primitive cell, and their symmetries."""
+        return build_supercell_system(
+            self._unitcell,
+            supercell_matrix,
+            self._primitive_matrix,
             symprec=self._symprec,
             is_symmetry=self._is_symmetry,
             lang=self._lang,
         )
 
-    def _search_primitive_symmetry(self) -> None:
-        self._primitive_symmetry = Symmetry(
-            self._primitive,
-            self._symprec,
-            self._is_symmetry,
-            lang=self._lang,
-        )
-        if len(self._symmetry.pointgroup_operations) != len(
-            self._primitive_symmetry.pointgroup_operations
+    def _warn_different_point_groups(self) -> None:
+        """Warn if point groups of supercell and primitive cell are different."""
+        if len(self._fc3_system.symmetry.pointgroup_operations) != len(
+            self._fc3_system.primitive_symmetry.pointgroup_operations
         ):
             print(
                 "Warning: point group symmetries of supercell and primitive"
                 "cell are different."
             )
-
-    def _search_phonon_supercell_symmetry(self) -> None:
-        if self._phonon_supercell_matrix is None:
-            self._phonon_supercell_symmetry = self._symmetry
-        else:
-            self._phonon_supercell_symmetry = Symmetry(
-                self._phonon_supercell,
-                symprec=self._symprec,
-                is_symmetry=self._is_symmetry,
-                lang=self._lang,
-            )
-
-    def _build_supercell(self) -> None:
-        self._supercell = get_supercell(
-            self._unitcell, self._supercell_matrix, symprec=self._symprec
-        )
-
-    def _build_primitive_cell(self) -> None:
-        """Create primitive cell.
-
-        primitive_matrix:
-          Relative axes of primitive cell to the input unit cell.
-          Relative axes to the supercell is calculated by:
-             supercell_matrix^-1 * primitive_matrix
-          Therefore primitive cell lattice is finally calculated by:
-             (supercell_lattice * (supercell_matrix)^-1 * primitive_matrix)^T
-
-        """
-        self._primitive = self._get_primitive_cell(
-            self._supercell, self._supercell_matrix, self._primitive_matrix
-        )
-
-    def _build_phonon_supercell(self) -> None:
-        """Create phonon supercell for fc2.
-
-        phonon_supercell:
-          This supercell is used for harmonic phonons (frequencies,
-          eigenvectors, group velocities, ...)
-        phonon_supercell_matrix:
-          Different supercell size can be specified.
-
-        """
-        if self._phonon_supercell_matrix is None:
-            self._phonon_supercell = self._supercell
-        else:
-            self._phonon_supercell = get_supercell(
-                self._unitcell, self._phonon_supercell_matrix, symprec=self._symprec
-            )
-
-    def _build_phonon_primitive_cell(self) -> None:
-        if self._phonon_supercell_matrix is None:
-            self._phonon_primitive = self._primitive
-        else:
-            self._phonon_primitive = self._get_primitive_cell(
-                self._phonon_supercell,
-                self._phonon_supercell_matrix,
-                self._primitive_matrix,
-            )
-            if (
-                self._primitive is not None
-                and self._primitive.symbols != self._phonon_primitive.symbols
-            ):
-                print(" Primitive cells for fc2 and fc3 can be different.")
-                raise RuntimeError
 
     def _build_phonon_supercells_with_displacements(
         self, supercell: PhonopyAtoms, dataset: DisplacementDataset
@@ -3040,15 +3022,15 @@ class Phono3py:
     def _build_supercells_with_displacements(self) -> None:
         assert self._dataset is not None
 
-        magmoms = self._supercell.magnetic_moments
-        masses = self._supercell.masses
-        lattice = self._supercell.cell
+        magmoms = self._fc3_system.supercell.magnetic_moments
+        masses = self._fc3_system.supercell.masses
+        lattice = self._fc3_system.supercell.cell
 
         # One displacement supercells
         supercells = cast(
             list[PhonopyAtoms | None],
             self._build_phonon_supercells_with_displacements(
-                self._supercell,
+                self._fc3_system.supercell,
                 self._dataset,  # type: ignore[arg-type]
             ),
         )
@@ -3063,13 +3045,13 @@ class Phono3py:
                     else:
                         included = True
                     if included:
-                        positions = self._supercell.positions
+                        positions = self._fc3_system.supercell.positions
                         positions[disp1["number"]] += disp_cart1
                         positions[disp2["number"]] += disp2["displacement"]
                         supercells.append(
                             PhonopyAtoms(
-                                species_table=self._supercell.species_table,
-                                species_ids=self._supercell.species_ids,
+                                species_table=self._fc3_system.supercell.species_table,
+                                species_ids=self._fc3_system.supercell.species_ids,
                                 masses=masses,
                                 magnetic_moments=magmoms,
                                 positions=positions,
@@ -3081,22 +3063,6 @@ class Phono3py:
 
         self._supercells_with_displacements = supercells
 
-    def _get_primitive_cell(
-        self,
-        supercell: Supercell,
-        supercell_matrix: NDArray[np.int64],
-        primitive_matrix: NDArray[np.double] | None,
-    ) -> Primitive:
-        inv_supercell_matrix = np.linalg.inv(supercell_matrix)
-        if primitive_matrix is None:
-            t_mat = inv_supercell_matrix
-        else:
-            t_mat = np.dot(inv_supercell_matrix, primitive_matrix)
-
-        return get_primitive(
-            supercell, t_mat, self._symprec, store_dense_svecs=True, lang=self._lang
-        )
-
     def _set_mesh_numbers(
         self,
         mesh: float | NDArray[np.int64] | Sequence[int] | Sequence[Sequence[int]],
@@ -3106,8 +3072,8 @@ class Phono3py:
         try:
             self._bz_grid = BZGrid(
                 mesh,
-                lattice=self._primitive.cell,
-                symmetry_dataset=self._primitive_symmetry.dataset,
+                lattice=self._fc3_system.primitive.cell,
+                symmetry_dataset=self._fc3_system.primitive_symmetry.dataset,
                 is_time_reversal=self._is_symmetry,
                 use_grg=self._use_grg,
                 force_SNF=False,
@@ -3119,8 +3085,8 @@ class Phono3py:
             if "Grid symmetry is broken." in str(e) and isinstance(mesh, (float, int)):
                 self._bz_grid = BZGrid(
                     mesh,
-                    lattice=self._primitive.cell,
-                    symmetry_dataset=self._primitive_symmetry.dataset,
+                    lattice=self._fc3_system.primitive.cell,
+                    symmetry_dataset=self._fc3_system.primitive_symmetry.dataset,
                     is_time_reversal=self._is_symmetry,
                     use_grg=True,
                     force_SNF=False,
@@ -3135,35 +3101,28 @@ class Phono3py:
                 )
                 raise RuntimeError(msg) from e
 
-    def _init_dynamical_matrix(self) -> None:
-        if self._interaction is None:
-            msg = (
-                "Phono3py.init_phph_interaction has to be called "
-                "before running this method."
-            )
-            raise RuntimeError(msg)
+    # CHANGE-AT-V5: Set self._interaction to None instead, and do the same where
+    # _warn_new_fc_not_used is called.
+    def _recreate_interaction(self) -> None:
+        """Recreate the Interaction instance, if any, after a change of its input.
 
-        assert self._fc2 is not None
-        self._interaction.init_dynamical_matrix(
-            self._fc2,
-            self._phonon_supercell,
-            self._phonon_primitive,
-            nac_params=self._nac_params,
-        )
-        freqs, _, _ = self.get_phonon_data()
-        gp_Gamma = self._interaction.bz_grid.gp_Gamma
-        assert freqs is not None
-        if np.sum(freqs[gp_Gamma] < self._cutoff_frequency) < 3:
-            for i, f in enumerate(freqs[gp_Gamma, :3]):
-                if not (f < self._cutoff_frequency):
-                    freqs[gp_Gamma, i] = 0
-                    print("=" * 26 + " Warning " + "=" * 26)
-                    print(
-                        " Phonon frequency of band index %d at Gamma "
-                        "is calculated to be %f." % (i + 1, f)
-                    )
-                    print(" But this frequency is forced to be zero.")
-                    print("=" * 61)
+        This is for nac_params and masses. Unlike fc2 and fc3, the new values are
+        used without calling init_phph_interaction() again. For nac_params, this
+        is kept from the versions before v4.15.
+
+        """
+        if self._interaction is not None:
+            self.init_phph_interaction(**self._init_phph_interaction_args)
+
+    def _warn_new_fc_not_used(self, name: Literal["fc2", "fc3"]) -> None:
+        """Warn that new force constants are not used by the existing Interaction."""
+        if self._interaction is not None:
+            warnings.warn(
+                f"{name} was changed after init_phph_interaction(). Call "
+                f"init_phph_interaction() again to use the new {name}.",
+                UserWarning,
+                stacklevel=3,
+            )
 
     def _get_forces_energies(
         self, target: Literal["forces", "supercell_energies"]
@@ -3186,7 +3145,7 @@ class Phono3py:
                 num_scells += len(disp1["second_atoms"])
             if target == "forces":
                 values = np.zeros(
-                    (num_scells, len(self._supercell), 3),
+                    (num_scells, len(self._fc3_system.supercell), 3),
                     dtype="double",
                     order="C",
                 )
@@ -3292,7 +3251,7 @@ class Phono3py:
                     disp["supercell_energy"] = float(v)
         elif "displacements" in self._phonon_dataset:
             _values = np.array(values, dtype="double", order="C")
-            natom = len(self._phonon_supercell)
+            natom = len(self._fc2_system.supercell)
             ndisps = len(self._phonon_dataset["displacements"])
             if target == "forces" and (
                 _values.ndim != 3 or _values.shape != (ndisps, natom, 3)
@@ -3350,3 +3309,25 @@ class Phono3py:
             raise RuntimeError(
                 "Length of displacements and supercell_energies are different."
             )
+
+
+def set_data_to_phono3py_yaml(ph3py_yaml: Phono3pyYaml, ph3: Phono3py) -> None:
+    """Set data of Phono3py to Phono3pyYaml instance.
+
+    The data of the phonon supercell are not set.
+
+    """
+    ph3py_yaml.unitcell = ph3.unitcell
+    ph3py_yaml.primitive = ph3.primitive
+    ph3py_yaml.supercell = ph3.supercell
+    ph3py_yaml.version = ph3.version
+    ph3py_yaml.supercell_matrix = ph3.supercell_matrix
+    ph3py_yaml.symmetry = ph3.symmetry
+    ph3py_yaml.primitive_matrix = ph3.primitive_matrix
+    ph3py_yaml.nac_params = ph3.nac_params
+    ph3py_yaml.frequency_unit_conversion_factor = ph3.unit_conversion_factor
+    ph3py_yaml.calculator = ph3.calculator
+    if ph3.fc2 is not None:
+        ph3py_yaml.force_constants = ph3.fc2
+    if ph3.dataset is not None:
+        ph3py_yaml.dataset = ph3.dataset

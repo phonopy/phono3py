@@ -9,6 +9,41 @@ from phonopy.phonon.thermal_properties import bose_einstein_dist
 from phonopy.physical_units import get_physical_units
 
 
+# REMOVE-AT-V5: use resolve_cutoff_frequency of phonopy.
+def resolve_cutoff_frequency(
+    cutoff_frequency: float | None, exclude_gamma_acoustic: bool, default: float
+) -> float:
+    """Return the cutoff frequency in THz to be used.
+
+    The cutoff frequency leaves out the acoustic modes at Gamma, whose computed
+    frequencies are small numbers of either sign instead of zero. When
+    ``exclude_gamma_acoustic`` is True, these frequencies are set to zero, and
+    the cutoff frequency is not needed for this purpose.
+
+    Parameters
+    ----------
+    cutoff_frequency : float or None
+        Cutoff frequency given by the user. None means that it is not given.
+    exclude_gamma_acoustic : bool
+        Whether the acoustic frequencies at Gamma are set to zero.
+    default : float
+        Value used when ``cutoff_frequency`` is None and
+        ``exclude_gamma_acoustic`` is False.
+
+    Returns
+    -------
+    float
+        ``cutoff_frequency`` if it is given, 0 if ``exclude_gamma_acoustic`` is
+        True, and ``default`` otherwise.
+
+    """
+    if cutoff_frequency is not None:
+        return cutoff_frequency
+    if exclude_gamma_acoustic:
+        return 0.0
+    return default
+
+
 def gaussian(x: NDArray[np.double], sigma: float) -> NDArray[np.double]:
     """Return normal distribution."""
     return 1.0 / np.sqrt(2 * np.pi) / sigma * np.exp(-(x**2) / 2 / sigma**2)

@@ -11,6 +11,7 @@ from phono3py import Phono3py
 from phono3py.other.isotope import get_unique_grid_points
 
 
+# REMOVE-AT-V5
 def test_get_unique_grid_points(si_pbesol_111: Phono3py):
     """Test get_unique_grid_points returns unique tetrahedron-vertex grid points.
 
@@ -71,8 +72,8 @@ def test_get_integration_weights(si_pbesol_111: Phono3py):
     """
     si_pbesol_111.mesh_numbers = [4, 4, 4]
     si_pbesol_111.init_phph_interaction()
-    si_pbesol_111.run_phonon_solver()
-    frequencies, _, _ = si_pbesol_111.get_phonon_data()
+    assert si_pbesol_111.phonons is not None
+    frequencies = si_pbesol_111.phonons.frequencies
     bzgrid = si_pbesol_111.grid
     assert bzgrid is not None
     grg_frequencies = frequencies[bzgrid.grg2bzg]
@@ -189,6 +190,7 @@ def test_get_integration_weights(si_pbesol_111: Phono3py):
     np.testing.assert_allclose(iw_j[0], ref_iw_j, rtol=0, atol=1e-7)
 
 
+# REMOVE-AT-V5
 def test_get_unique_grid_points_rust_vs_c(si_pbesol_111: Phono3py):
     """Compare lang='Rust' and C paths of get_unique_grid_points.
 
@@ -219,8 +221,8 @@ def test_get_integration_weights_rust_vs_c(si_pbesol_111: Phono3py):
 
     si_pbesol_111.mesh_numbers = [4, 4, 4]
     si_pbesol_111.init_phph_interaction()
-    si_pbesol_111.run_phonon_solver()
-    frequencies, _, _ = si_pbesol_111.get_phonon_data()
+    assert si_pbesol_111.phonons is not None
+    frequencies = si_pbesol_111.phonons.frequencies
     bzgrid = si_pbesol_111.grid
     assert bzgrid is not None
     grg_frequencies = frequencies[bzgrid.grg2bzg]

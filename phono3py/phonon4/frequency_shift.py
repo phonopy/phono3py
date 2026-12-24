@@ -212,24 +212,14 @@ class FrequencyShift:
         )
 
     def _solve_phonons(self) -> tuple[NDArray[np.double], NDArray[np.complex128]]:
-        num_bzgp = len(self._bz_grid.addresses)
-        num_band = len(self._primitive) * 3
-        frequencies = np.zeros((num_bzgp, num_band), dtype="double")
-        eigenvectors = np.zeros((num_bzgp, num_band, num_band), dtype="complex128")
         solver = run_phonon_solver_rust if self._lang == "Rust" else run_phonon_solver_c
-        solver(
+        return solver(
             self._dm,
-            frequencies,
-            eigenvectors,
-            np.zeros(num_bzgp, dtype="byte"),  # phonon_done
-            np.arange(num_bzgp, dtype="int64"),
             self._bz_grid.addresses,
             self._bz_grid.QDinv,
-            self._factor,
-            None,  # No q-direction, so the NAC is dropped at Gamma.
-            "L",
+            frequency_conversion_factor=self._factor,
+            nac_q_direction=None,  # The NAC is dropped at Gamma.
         )
-        return frequencies, eigenvectors
 
     @property
     def bz_grid(self) -> BZGrid:

@@ -473,7 +473,9 @@ def write_pp_interaction(
     sigmas = conductivity.sigmas
     sigma_cutoff = conductivity.sigma_cutoff_width
     mesh = conductivity.mesh_numbers
-    triplets, weights, _, _ = pp.get_triplets_at_q()
+    assert pp.triplets_at_q is not None
+    triplets = pp.triplets_at_q.triplets
+    weights = pp.triplets_at_q.weights
     all_triplets = get_all_triplets(grid_point, pp.bz_grid)
 
     if len(sigmas) > 1:

@@ -8,16 +8,16 @@ import pytest
 
 from phono3py import Phono3py
 from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
+from phono3py.phonon3.triplets import compute_integration_weights
 
 
 @pytest.mark.parametrize(
-    "openmp_per_triplets,is_full_pp,is_compact_fc",
-    itertools.product([False, True], [False, True], [False, True]),
+    "is_full_pp,is_compact_fc",
+    list(itertools.product([False, True], [False, True])),
 )
 def test_kappa_RTA_si(
     si_pbesol: Phono3py,
     si_pbesol_compact_fc: Phono3py,
-    openmp_per_triplets: bool,
     is_full_pp: bool,
     is_compact_fc: bool,
 ):
@@ -31,12 +31,7 @@ def test_kappa_RTA_si(
     else:
         ref_kappa_RTA = [107.694, 107.694, 107.694, 0, 0, 0]
 
-    kappa = _get_kappa(
-        ph3,
-        [9, 9, 9],
-        is_full_pp=is_full_pp,
-        openmp_per_triplets=openmp_per_triplets,
-    ).ravel()
+    kappa = _get_kappa(ph3, [9, 9, 9], is_full_pp=is_full_pp).ravel()
     np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
 
 
@@ -47,23 +42,14 @@ def test_kappa_RTA_si_iso(si_pbesol: Phono3py):
     np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.5)
 
 
-@pytest.mark.parametrize(
-    "openmp_per_triplets,is_full_pp", itertools.product([False, True], [False, True])
-)
-def test_kappa_RTA_si_with_sigma(
-    si_pbesol: Phono3py, openmp_per_triplets: bool, is_full_pp: bool
-):
+@pytest.mark.parametrize("is_full_pp", [False, True])
+def test_kappa_RTA_si_with_sigma(si_pbesol: Phono3py, is_full_pp: bool):
     """Test RTA with smearing method by Si."""
     ref_kappa_RTA_with_sigmas = [109.999, 109.999, 109.999, 0, 0, 0]
     si_pbesol.sigmas = [
         0.1,
     ]
-    kappa = _get_kappa(
-        si_pbesol,
-        [9, 9, 9],
-        is_full_pp=is_full_pp,
-        openmp_per_triplets=openmp_per_triplets,
-    ).ravel()
+    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_full_pp=is_full_pp).ravel()
     np.testing.assert_allclose(ref_kappa_RTA_with_sigmas, kappa, atol=0.5)
     si_pbesol.sigmas = None
 
@@ -254,13 +240,25 @@ def _get_gamma_with_ave_pp(
     temperature: float,
 ) -> np.ndarray:
     """Return gamma at grid points computed with averaged ph-ph interaction."""
-    ise = ImagSelfEnergy(ph3.phph_interaction)
+    pp = ph3.phph_interaction
+    ise = ImagSelfEnergy(pp)
     gamma = np.zeros_like(ave_pp)
     for i, gp in enumerate(grid_points):
         ise.set_grid_point(gp)
-        ise.set_sigma(None)
-        ise.run_integration_weights()
-        ise.set_averaged_pp_interaction(ave_pp[i])
+        frequencies = pp.phonons.frequencies[gp]
+        ise.integration_weights = compute_integration_weights(
+            pp.triplets_at_q,
+            pp.phonons,
+            pp.bz_grid,
+            frequencies,
+            None,
+            average_degenerate_weights=pp.average_degenerate_weights,
+        )
+        num_band = len(frequencies)
+        shape = (len(pp.triplets_at_q.triplets), num_band, num_band, num_band)
+        ise.interaction_strength = np.array(
+            np.broadcast_to(ave_pp[i][:, None, None], shape)
+        ) / np.prod(pp.mesh_numbers)
         ise.temperature = temperature
         ise.run()
         gamma[i] = ise.imag_self_energy
@@ -311,9 +309,11 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
 ):
     """Test RTA with the acoustic frequencies at Gamma set to zero by Si.
 
-    The acoustic modes at Gamma are below the cutoff frequency either way, so
-    kappa is unchanged. Isotope scattering follows the choice made for
-    Interaction.
+    The acoustic modes at Gamma are left out of the ph-ph scattering either way,
+    so kappa without isotope scattering is unchanged. Isotope scattering follows
+    the choice made for Interaction. With the default cutoff frequency of zero,
+    it keeps the modes whose frequencies are exactly zero, which changes kappa
+    slightly.
 
     """
     import phono3py.conductivity.calculators as calculators
@@ -322,7 +322,8 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
     isotope_class = calculators.Isotope
 
     def _isotope(*args, **kwargs):
-        flags.append(kwargs["exclude_gamma_acoustic"])
+        gp_Gamma = kwargs["bz_grid"].gp_Gamma
+        flags.append((kwargs["phonons"].frequencies[gp_Gamma, :3] == 0).all())
         return isotope_class(*args, **kwargs)
 
     monkeypatch.setattr(calculators, "Isotope", _isotope)
@@ -333,6 +334,12 @@ def test_kappa_RTA_si_exclude_gamma_acoustic(
     assert flags == [False, True]
     frequencies = si_pbesol.thermal_conductivity.frequencies
     np.testing.assert_array_equal(frequencies[0, :3], 0)
+    np.testing.assert_allclose(kappa_exclude, kappa, rtol=2e-4, atol=1e-6)
+
+    kappa = _get_kappa(si_pbesol, [9, 9, 9]).ravel()
+    kappa_exclude = _get_kappa(
+        si_pbesol, [9, 9, 9], exclude_gamma_acoustic=True
+    ).ravel()
     np.testing.assert_allclose(kappa_exclude, kappa, atol=1e-6)
 
 
@@ -494,7 +501,6 @@ def _get_kappa(
     mesh,
     is_isotope=False,
     is_full_pp=False,
-    openmp_per_triplets=None,
     transport_type=None,
     symmetrize_tetrahedra=False,
     exclude_gamma_acoustic=False,
@@ -503,7 +509,6 @@ def _get_kappa(
 ):
     ph3.mesh_numbers = mesh
     ph3.init_phph_interaction(
-        openmp_per_triplets=openmp_per_triplets,
         symmetrize_tetrahedra=symmetrize_tetrahedra,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
         average_degenerate_weights=average_degenerate_weights,

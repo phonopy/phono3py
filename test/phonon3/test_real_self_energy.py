@@ -1,9 +1,14 @@
 """Test for real_self_energy.py."""
 
+import dataclasses
+from pathlib import Path
+
 import numpy as np
+import pytest
 
 from phono3py import Phono3py
-from phono3py.phonon3.real_self_energy import ImagToReal
+from phono3py.phonon3.interaction import Interaction
+from phono3py.phonon3.real_self_energy import ImagToReal, RealSelfEnergy
 
 
 def test_real_self_energy_with_band_indices(si_pbesol: Phono3py):
@@ -42,6 +47,34 @@ def test_real_self_energy_with_band_indices(si_pbesol: Phono3py):
     )
     # print(delta[0, 0, :])
     np.testing.assert_allclose(ref_Delta, delta[0, 0, :], atol=0.01)
+
+
+@pytest.mark.parametrize("frequency_points", [None, [2.0, 5.0]])
+def test_real_self_energy_averaged_by_degenerate_ids(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch, frequency_points
+):
+    """The values are averaged over the sets given by degenerate_ids of phonons."""
+    si_pbesol.mesh_numbers = [5, 5, 5]
+    si_pbesol.init_phph_interaction()
+    interaction = si_pbesol.phph_interaction
+    rse = RealSelfEnergy(interaction, grid_point=1, temperature=300)
+    if frequency_points is not None:
+        rse.frequency_points = frequency_points
+    rse.run()
+    averaged = rse.real_self_energy
+
+    ids = interaction.phonons.degenerate_ids.copy()
+    np.testing.assert_array_equal(ids[1], [0, 0, 2, 3, 4, 4])
+    ids[1] = np.arange(6)
+    phonons = dataclasses.replace(interaction.phonons, degenerate_ids=ids)
+    monkeypatch.setattr(Interaction, "phonons", phonons)
+    not_averaged = rse.real_self_energy
+    assert abs(not_averaged[..., 0] - not_averaged[..., 1]).max() > 1e-8
+    for bands in ([0, 1], [2], [3], [4, 5]):
+        mean = not_averaged[..., bands].mean(axis=-1, keepdims=True)
+        np.testing.assert_allclose(
+            averaged[..., bands], np.repeat(mean, len(bands), axis=-1), rtol=1e-10
+        )
 
 
 def test_real_self_energy_with_frequency_points(si_pbesol: Phono3py):
@@ -233,6 +266,25 @@ def test_real_self_energy_nacl_nac_npoints(nacl_pbe: Phono3py):
 
     np.testing.assert_allclose(ref_freq_points_nacl_nac, fps.ravel(), rtol=0, atol=1e-5)
     np.testing.assert_allclose(ref_delta_nacl_nac, delta[0, 0, 0], rtol=0, atol=1e-2)
+
+
+def test_real_self_energy_write_txt_default_epsilon(
+    si_pbesol: Phono3py, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """The default epsilon is used in the file name when epsilons is not given."""
+    monkeypatch.chdir(tmp_path)
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction()
+    fps, delta = si_pbesol.run_real_self_energy(
+        [1], [300], num_frequency_points=5, write_txt=True
+    )
+    (filename,) = tmp_path.glob("deltas-*.dat")
+    assert f"-e{RealSelfEnergy.default_epsilon}-" in filename.name
+    np.testing.assert_allclose(
+        np.loadtxt(filename),
+        np.transpose([fps, delta[0, 0, 0].mean(axis=0)]),
+        atol=1e-7,
+    )
 
 
 def test_ImagToReal():
