@@ -11,6 +11,15 @@ from phono3py._lang import have_c_ext
 from phono3py.api_phono3py import Phono3py
 from phono3py.conductivity.exceptions import LBTEInputError
 
+# With these settings, kappa depends neither on the eigenvectors chosen in the
+# degenerate subspaces nor on rounding errors of the frequencies.
+# use_isotope_two_sided_weights is given to run_thermal_conductivity.
+V5_SETTINGS = {
+    "exclude_gamma_acoustic": True,
+    "is_symmetry_adapted": True,
+    "average_degenerate_weights": True,
+}
+
 
 def _c_ext_with_lapacke() -> bool:
     """Return True when the C extension is available and built with lapacke."""
@@ -21,34 +30,78 @@ def _c_ext_with_lapacke() -> bool:
     return phono3c.include_lapacke()
 
 
+@pytest.mark.parametrize("is_reducible_collision_matrix", [False, True])
+@pytest.mark.parametrize(
+    "name,mesh,is_isotope,ref_kappa",
+    [
+        ("si_pbesol", [5, 5, 5], False, [62.2030, 62.2030, 62.2030]),
+        ("si_pbesol", [4, 4, 4], False, [31.0694, 31.0694, 31.0694]),
+        ("si_pbesol", [5, 5, 5], True, [56.8322, 56.8322, 56.8322]),
+        ("si_pbesol", [4, 4, 4], True, [26.2194, 26.2194, 26.2194]),
+        ("nacl_pbe", [5, 5, 5], False, [11.1015, 11.1015, 11.1015]),
+        ("nacl_pbe", [4, 4, 4], False, [14.0455, 14.0455, 14.0455]),
+        ("nacl_pbe", [5, 5, 5], True, [9.9024, 9.9024, 9.9024]),
+        ("nacl_pbe", [4, 4, 4], True, [12.1885, 12.1885, 12.1885]),
+        ("mgo_222rd_444rd_symfc", [5, 5, 5], False, [89.5308, 89.5308, 89.5308]),
+        ("mgo_222rd_444rd_symfc", [4, 4, 4], False, [109.0109, 109.0109, 109.0109]),
+        ("mgo_222rd_444rd_symfc", [5, 5, 5], True, [61.7758, 61.7758, 61.7758]),
+        ("mgo_222rd_444rd_symfc", [4, 4, 4], True, [48.2750, 48.2750, 48.2750]),
+        ("aln_lda", [5, 5, 3], False, [197.5863, 197.5863, 226.4177]),
+        ("aln_lda", [4, 4, 4], False, [132.1154, 132.1154, 183.6324]),
+        ("aln_lda", [5, 5, 3], True, [197.1358, 197.1358, 226.0035]),
+        ("aln_lda", [4, 4, 4], True, [131.8964, 131.8964, 183.4758]),
+    ],
+)
+def test_kappa_LBTE(
+    request: pytest.FixtureRequest,
+    name: str,
+    mesh: list[int],
+    is_isotope: bool,
+    ref_kappa: list[float],
+    is_reducible_collision_matrix: bool,
+):
+    """Test the direct solution with the tetrahedron method.
+
+    The symmetry reduced and the full collision matrices give the same kappa.
+
+    """
+    ph3 = request.getfixturevalue(name)
+    ph3.mesh_numbers = mesh
+    ph3.init_phph_interaction(**V5_SETTINGS)
+    ph3.run_thermal_conductivity(
+        is_LBTE=True,
+        temperatures=[300],
+        is_isotope=is_isotope,
+        use_isotope_two_sided_weights=True,
+        is_reducible_collision_matrix=is_reducible_collision_matrix,
+    )
+    kappa = ph3.thermal_conductivity.kappa.ravel()
+    np.testing.assert_allclose(kappa, ref_kappa + [0, 0, 0], atol=0.01)
+
+
 @pytest.mark.skipif(
     not _c_ext_with_lapacke(), reason="test for phono3py compiled with lapacke"
 )
 @pytest.mark.parametrize("pinv_solver", [1, 2, 6])
 def test_kappa_LBTE_126(si_pbesol: Phono3py, pinv_solver: int):
-    """Test for symmetry reduced collision matrix."""
+    """Test pinv solvers for the symmetry reduced collision matrix."""
     _test_kappa_LBTE(si_pbesol, pinv_solver)
 
 
 @pytest.mark.parametrize("pinv_solver", [3, 4, 5, 7])
 def test_kappa_LBTE_3457(si_pbesol: Phono3py, pinv_solver: int):
-    """Test for symmetry reduced collision matrix."""
+    """Test pinv solvers for the symmetry reduced collision matrix."""
     _test_kappa_LBTE(si_pbesol, pinv_solver)
 
 
 def _test_kappa_LBTE(si_pbesol: Phono3py, pinv_solver: int):
-    ref_kappa = [110.896, 110.896, 110.896, 0, 0, 0]
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
+    si_pbesol.mesh_numbers = [5, 5, 5]
+    si_pbesol.init_phph_interaction(**V5_SETTINGS)
     si_pbesol.run_thermal_conductivity(
-        is_LBTE=True,
-        temperatures=[
-            300,
-        ],
-        pinv_solver=pinv_solver,
+        is_LBTE=True, temperatures=[300], pinv_solver=pinv_solver
     )
     kappa = si_pbesol.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa, kappa, atol=0.3)
+    np.testing.assert_allclose(kappa, [62.2030] * 3 + [0, 0, 0], atol=0.01)
 
 
 @pytest.mark.skipif(
@@ -56,9 +109,9 @@ def _test_kappa_LBTE(si_pbesol: Phono3py, pinv_solver: int):
     reason="test for phono3py C extension compiled without lapacke",
 )
 @pytest.mark.parametrize("pinv_solver", [1, 2])
-def test_kappa_LBTE_witout_lapacke(si_pbesol: Phono3py, pinv_solver: int):
-    """Test for symmetry reduced collision matrix."""
-    si_pbesol.mesh_numbers = [9, 9, 9]
+def test_kappa_LBTE_without_lapacke(si_pbesol: Phono3py, pinv_solver: int):
+    """Solvers of lapacke raise an error when it is not linked."""
+    si_pbesol.mesh_numbers = [5, 5, 5]
     si_pbesol.init_phph_interaction()
     with pytest.raises(RuntimeError):
         si_pbesol.run_thermal_conductivity(
@@ -68,27 +121,6 @@ def test_kappa_LBTE_witout_lapacke(si_pbesol: Phono3py, pinv_solver: int):
             ],
             pinv_solver=pinv_solver,
         )
-
-
-def test_kappa_LBTE_full_colmat(si_pbesol: Phono3py):
-    """Test for full collision matrix.
-
-    The tolerance is large because kappa depends on the choice of the
-    eigenvectors of degenerate modes, which differs between computers.
-
-    """
-    ref_kappa = [62.415, 62.415, 62.415, 0, 0, 0]
-    si_pbesol.mesh_numbers = [5, 5, 5]
-    si_pbesol.init_phph_interaction()
-    si_pbesol.run_thermal_conductivity(
-        is_LBTE=True,
-        temperatures=[
-            300,
-        ],
-        is_reducible_collision_matrix=True,
-    )
-    kappa = si_pbesol.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa, kappa, atol=1.0)
 
 
 def test_kappa_LBTE_full_colmat_RTA_with_cutoff_frequency(si_pbesol: Phono3py):
@@ -129,7 +161,7 @@ def test_kappa_LBTE_full_colmat_RTA(si_pbesol: Phono3py):
 
     """
     si_pbesol.mesh_numbers = [5, 5, 5]
-    si_pbesol.init_phph_interaction()
+    si_pbesol.init_phph_interaction(**V5_SETTINGS)
     si_pbesol.run_thermal_conductivity(temperatures=[300])
     kappa_rta = si_pbesol.thermal_conductivity.kappa.copy()
     si_pbesol.run_thermal_conductivity(
@@ -148,9 +180,7 @@ def test_kappa_LBTE_si_boundary_mfp(
     """Test LBTE with boundary scattering by Si."""
     ref_kappa = [8.358, 8.358, 8.358, 0, 0, 0]
     si_pbesol.mesh_numbers = [5, 5, 5]
-    si_pbesol.init_phph_interaction(
-        exclude_gamma_acoustic=True, average_degenerate_weights=True
-    )
+    si_pbesol.init_phph_interaction(**V5_SETTINGS)
     si_pbesol.run_thermal_conductivity(
         is_LBTE=True,
         temperatures=[300],
@@ -161,44 +191,10 @@ def test_kappa_LBTE_si_boundary_mfp(
     np.testing.assert_allclose(ref_kappa, kappa, atol=0.01)
 
 
-def test_kappa_LBTE_si_iso_two_sided_weights(
-    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
-):
-    """Test LBTE with isotope tetrahedron weights from both sides by Si.
-
-    The two-sided weights lower kappa from 57.406 to 56.845.
-
-    """
-    import phono3py.conductivity.calculators as calculators
-
-    flags = []
-    isotope_class = calculators.Isotope
-
-    def _isotope(*args, **kwargs):
-        flags.append(kwargs["use_two_sided_weights"])
-        return isotope_class(*args, **kwargs)
-
-    monkeypatch.setattr(calculators, "Isotope", _isotope)
-    ref_kappa = [56.845, 56.845, 56.845, 0, 0, 0]
-    si_pbesol.mesh_numbers = [5, 5, 5]
-    si_pbesol.init_phph_interaction(
-        exclude_gamma_acoustic=True, average_degenerate_weights=True
-    )
-    si_pbesol.run_thermal_conductivity(
-        is_LBTE=True,
-        temperatures=[300],
-        is_isotope=True,
-        use_isotope_two_sided_weights=True,
-    )
-    assert flags == [True]
-    kappa = si_pbesol.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa, kappa, atol=0.05)
-
-
 def test_kappa_LBTE_no_kappa_star(si_pbesol: Phono3py):
     """Test LBTE with is_kappa_star=False iterates all grid points."""
     si_pbesol.mesh_numbers = [5, 5, 5]
-    si_pbesol.init_phph_interaction()
+    si_pbesol.init_phph_interaction(**V5_SETTINGS)
     si_pbesol.run_thermal_conductivity(
         is_LBTE=True,
         temperatures=[1000],
@@ -211,46 +207,24 @@ def test_kappa_LBTE_no_kappa_star(si_pbesol: Phono3py):
         is_kappa_star=False,
     )
     kappa_nostar = si_pbesol.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(kappa_star[:3], kappa_nostar[:3], atol=0.5)
-
-
-def test_kappa_LBTE_aln(aln_lda: Phono3py):
-    """Test direct solution by AlN."""
-    ref_kappa = [234.141, 234.141, 254.006, 0, 0, 0]
-    aln_lda.mesh_numbers = [7, 7, 5]
-    aln_lda.init_phph_interaction()
-    aln_lda.run_thermal_conductivity(
-        is_LBTE=True,
-        temperatures=[
-            300,
-        ],
-    )
-    kappa = aln_lda.thermal_conductivity.kappa.ravel()
-    # print(", ".join([f"{k:e}" for k in kappa]))
-    np.testing.assert_allclose(ref_kappa, kappa, atol=0.5)
+    np.testing.assert_allclose(kappa_star, kappa_nostar, rtol=0, atol=1e-8)
 
 
 def test_kappa_LBTE_aln_with_sigma(aln_lda: Phono3py):
-    """Test direct solution by AlN."""
-    ref_kappa = [254.111, 254.111, 271.406, 0, 0, 0]
-    aln_lda.sigmas = [
-        0.1,
-    ]
-    aln_lda.sigma_cutoff = 3
+    """Test the direct solution with the smearing method by AlN."""
     aln_lda.mesh_numbers = [7, 7, 5]
-    aln_lda.init_phph_interaction()
-    aln_lda.run_thermal_conductivity(
-        is_LBTE=True,
-        temperatures=[
-            300,
-        ],
-    )
+    aln_lda.sigmas = [0.1]
+    aln_lda.sigma_cutoff = 3
+    try:
+        aln_lda.init_phph_interaction()
+        aln_lda.run_thermal_conductivity(is_LBTE=True, temperatures=[300])
+    finally:
+        aln_lda.sigmas = None
+        aln_lda.sigma_cutoff = None
     kappa = aln_lda.thermal_conductivity.kappa.ravel()
-    # np.testing.assert_allclose(aln_lda_kappa_RTA_with_sigmas, kappa, atol=0.5)
-    aln_lda.sigmas = None
-    aln_lda.sigma_cutoff = None
-    # print(", ".join([f"{k:e}" for k in kappa]))
-    np.testing.assert_allclose(ref_kappa, kappa, atol=0.3)
+    np.testing.assert_allclose(
+        kappa, [254.1107, 254.1107, 271.4057, 0, 0, 0], atol=0.01
+    )
 
 
 @pytest.mark.parametrize("is_reducible_collision_matrix", [False, True])

@@ -1,100 +1,90 @@
 """Tests for NJC23-RTA thermal conductivity."""
 
 import numpy as np
+import pytest
 
 from phono3py import Phono3py
 
-# kappa and kappa_intra follow the RTA solution, which varies among
-# architectures by up to ~0.06 W/m-K for Si with the tetrahedron method. 0.25 is
-# the value calibrated for the conda Windows build.
-TOLERANCE = 0.25
-# Isotope scattering is built from the eigenvectors of degenerate bands, whose
-# basis is not fixed by the eigensolver, so it varies more.
-TOLERANCE_ISO = 0.3
-# The inter-band part is what these tests exist to pin down, and it is stable
-# among architectures, so it is checked tightly.
-TOLERANCE_INTER = 0.05
 
+@pytest.mark.parametrize(
+    "name,mesh,is_isotope,ref_kappa_intra,ref_kappa_inter",
+    [
+        ("si_pbesol", [5, 5, 5], False, 64.7079, 0.2238),
+        ("si_pbesol", [4, 4, 4], False, 38.4233, 0.6692),
+        ("si_pbesol", [5, 5, 5], True, 59.1452, 0.2242),
+        ("si_pbesol", [4, 4, 4], True, 31.9495, 0.6618),
+        ("nacl_pbe", [5, 5, 5], False, 9.9350, 0.1313),
+        ("nacl_pbe", [4, 4, 4], False, 13.3900, 0.0738),
+    ],
+)
+def test_kappa_njc23(
+    request: pytest.FixtureRequest,
+    name: str,
+    mesh: list[int],
+    is_isotope: bool,
+    ref_kappa_intra: float,
+    ref_kappa_inter: float,
+):
+    """Test NJC23-RTA with the tetrahedron method.
 
-def test_kappa_njc23_si(si_pbesol: Phono3py):
-    """Test NJC23-RTA by Si."""
-    ref_kappa = [108.699, 108.699, 108.699, 0.0, 0.0, 0.0]
-    ref_kappa_intra = [108.165, 108.165, 108.165, 0.0, 0.0, 0.0]
-    ref_kappa_inter = [0.531, 0.531, 0.531, 0.0, 0.0, 0.0]
-    tc = _run_njc23_rta(si_pbesol, [9, 9, 9])
-    np.testing.assert_allclose(ref_kappa, tc.kappa.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(ref_kappa_intra, tc.kappa_intra.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(
-        ref_kappa_inter, tc.kappa_inter.ravel(), atol=TOLERANCE_INTER
-    )
+    With these settings, kappa depends neither on the eigenvectors chosen in the
+    degenerate subspaces nor on rounding errors of the frequencies.
 
-
-def test_kappa_njc23_si_with_sigma(si_pbesol: Phono3py):
-    """Test NJC23-RTA with smearing method by Si."""
-    ref_kappa = [111.020, 111.020, 111.020, 0.0, 0.0, 0.0]
-    ref_kappa_intra = [110.428, 110.428, 110.428, 0.0, 0.0, 0.0]
-    ref_kappa_inter = [0.587, 0.587, 0.587, 0.0, 0.0, 0.0]
-    si_pbesol.sigmas = [0.1]
-    tc = _run_njc23_rta(si_pbesol, [9, 9, 9])
-    si_pbesol.sigmas = None
-    np.testing.assert_allclose(ref_kappa, tc.kappa.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(ref_kappa_intra, tc.kappa_intra.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(
-        ref_kappa_inter, tc.kappa_inter.ravel(), atol=TOLERANCE_INTER
-    )
-
-
-def test_kappa_njc23_si_iso(si_pbesol: Phono3py):
-    """Test NJC23-RTA with isotope scattering by Si."""
-    ref_kappa = [97.989, 97.989, 97.989, 0.0, 0.0, 0.0]
-    ref_kappa_intra = [97.446, 97.446, 97.446, 0.0, 0.0, 0.0]
-    ref_kappa_inter = [0.544, 0.544, 0.544, 0.0, 0.0, 0.0]
-    tc = _run_njc23_rta(si_pbesol, [9, 9, 9], is_isotope=True)
-    np.testing.assert_allclose(ref_kappa, tc.kappa.ravel(), atol=TOLERANCE_ISO)
-    np.testing.assert_allclose(
-        ref_kappa_intra, tc.kappa_intra.ravel(), atol=TOLERANCE_ISO
-    )
-    np.testing.assert_allclose(
-        ref_kappa_inter, tc.kappa_inter.ravel(), atol=TOLERANCE_INTER
-    )
-
-
-def test_kappa_njc23_nacl(nacl_pbe: Phono3py):
-    """Test NJC23-RTA by NaCl."""
-    ref_kappa = [7.956, 7.956, 7.956, 0.0, 0.0, 0.0]
-    ref_kappa_intra = [7.862, 7.862, 7.862, 0.0, 0.0, 0.0]
-    ref_kappa_inter = [0.094, 0.094, 0.094, 0.0, 0.0, 0.0]
-    tc = _run_njc23_rta(nacl_pbe, [9, 9, 9])
-    np.testing.assert_allclose(ref_kappa, tc.kappa.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(ref_kappa_intra, tc.kappa_intra.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(
-        ref_kappa_inter, tc.kappa_inter.ravel(), atol=TOLERANCE_INTER
-    )
-
-
-def test_kappa_njc23_nacl_with_sigma(nacl_pbe: Phono3py):
-    """Test NJC23-RTA with smearing method by NaCl."""
-    ref_kappa = [7.988, 7.988, 7.988, 0.0, 0.0, 0.0]
-    ref_kappa_intra = [7.895, 7.895, 7.895, 0.0, 0.0, 0.0]
-    ref_kappa_inter = [0.094, 0.094, 0.094, 0.0, 0.0, 0.0]
-    nacl_pbe.sigmas = [0.1]
-    nacl_pbe.sigma_cutoff = 3
-    tc = _run_njc23_rta(nacl_pbe, [9, 9, 9])
-    nacl_pbe.sigmas = None
-    nacl_pbe.sigma_cutoff = None
-    np.testing.assert_allclose(ref_kappa, tc.kappa.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(ref_kappa_intra, tc.kappa_intra.ravel(), atol=TOLERANCE)
-    np.testing.assert_allclose(
-        ref_kappa_inter, tc.kappa_inter.ravel(), atol=TOLERANCE_INTER
-    )
-
-
-def _run_njc23_rta(ph3: Phono3py, mesh, is_isotope: bool = False):
+    """
+    ph3 = request.getfixturevalue(name)
     ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction()
+    ph3.init_phph_interaction(
+        exclude_gamma_acoustic=True,
+        is_symmetry_adapted=True,
+        average_degenerate_weights=True,
+    )
     ph3.run_thermal_conductivity(
         temperatures=[300],
         is_isotope=is_isotope,
+        use_isotope_two_sided_weights=True,
         transport_type="NJC23",
     )
-    return ph3.thermal_conductivity
+    _check_kappa(ph3, ref_kappa_intra, ref_kappa_inter)
+
+
+@pytest.mark.parametrize(
+    "name,sigma_cutoff,ref_kappa_intra,ref_kappa_inter",
+    [
+        ("si_pbesol", None, 110.4280, 0.5922),
+        ("nacl_pbe", 3, 7.9064, 0.0937),
+    ],
+)
+def test_kappa_njc23_with_sigma(
+    request: pytest.FixtureRequest,
+    name: str,
+    sigma_cutoff: float | None,
+    ref_kappa_intra: float,
+    ref_kappa_inter: float,
+):
+    """Test NJC23-RTA with the smearing method."""
+    ph3 = request.getfixturevalue(name)
+    ph3.mesh_numbers = [9, 9, 9]
+    ph3.sigmas = [0.1]
+    ph3.sigma_cutoff = sigma_cutoff
+    try:
+        ph3.init_phph_interaction()
+        ph3.run_thermal_conductivity(temperatures=[300], transport_type="NJC23")
+    finally:
+        ph3.sigmas = None
+        ph3.sigma_cutoff = None
+    _check_kappa(ph3, ref_kappa_intra, ref_kappa_inter)
+
+
+def _check_kappa(ph3: Phono3py, ref_kappa_intra: float, ref_kappa_inter: float):
+    """Compare kappa of a cubic crystal with the reference values."""
+    tc = ph3.thermal_conductivity
+    cubic = np.array([1, 1, 1, 0, 0, 0])
+    np.testing.assert_allclose(
+        tc.kappa_intra.ravel(), ref_kappa_intra * cubic, rtol=0, atol=0.01
+    )
+    np.testing.assert_allclose(
+        tc.kappa_inter.ravel(), ref_kappa_inter * cubic, rtol=0, atol=0.001
+    )
+    np.testing.assert_allclose(
+        tc.kappa, tc.kappa_intra + tc.kappa_inter, rtol=0, atol=1e-10
+    )
