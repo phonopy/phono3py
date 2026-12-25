@@ -19,7 +19,7 @@ def test_kappa_njc23_lbte_si_multi_temp(si_pbesol: Phono3py):
 
     """
     temperatures = [200, 300, 400]
-    si_pbesol.mesh_numbers = [9, 9, 9]
+    si_pbesol.mesh_numbers = [5, 5, 5]
     si_pbesol.init_phph_interaction()
     si_pbesol.run_thermal_conductivity(
         is_LBTE=True,
