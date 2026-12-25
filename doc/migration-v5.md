@@ -516,6 +516,10 @@ Remove `--legacy-backend` from the command, `USE_LEGACY_BACKEND = .TRUE.` from
 the configuration file, and `lang="C"` from `Phono3py`, `phono3py.load`,
 `Phono3pyJointDos` and `Phono3pyIsotope`.
 
+The phonons with the non-analytical term correction of Gonze and Lee are solved
+by the Rust backend also with the C extension, because the C extension does not
+have the real-space sum of the dipole-dipole interaction.
+
 The LAPACKE solvers, `--pinv-solver=1` and `--pinv-solver=2`, need the C
 extension and will be removed with it. Use `--pinv-solver=4`, the default, or
 `--pinv-solver=5` instead.

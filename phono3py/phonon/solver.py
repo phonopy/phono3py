@@ -91,6 +91,10 @@ def run_phonon_solver_c(
 ) -> tuple[NDArray[np.double], NDArray[np.cdouble]]:
     """Build and solve dynamical matrices at grid addresses in C-API.
 
+    With the Gonze-Lee NAC, the phonons are solved by ``run_phonon_solver_rust``,
+    because the C code does not have the real-space sum of the dipole-dipole
+    interaction, which is subtracted from the short-range force constants.
+
     Note
     ----
     When LAPACKE is linked in C, `phononcalc.phonons_at_gridpoints` constructs
@@ -124,6 +128,34 @@ def run_phonon_solver_c(
         shape=(grid_points, num_band, num_band), dtype='cdouble'
 
     """
+    if isinstance(dm, DynamicalMatrixGL):
+        solver = run_phonon_solver_rust
+    else:
+        solver = _run_phonon_solver_c_ext
+    return solver(
+        dm,
+        grid_address,
+        QDinv,
+        frequency_conversion_factor=frequency_conversion_factor,
+        nac_q_direction=nac_q_direction,
+        exclude_gamma_acoustic=exclude_gamma_acoustic,
+    )
+
+
+def _run_phonon_solver_c_ext(
+    dm: DynamicalMatrix,
+    grid_address: NDArray[np.int64],
+    QDinv: NDArray[np.double],
+    *,
+    frequency_conversion_factor: float | None = None,
+    nac_q_direction: Sequence[float] | NDArray[np.double] | None = None,
+    exclude_gamma_acoustic: bool = False,
+) -> tuple[NDArray[np.double], NDArray[np.cdouble]]:
+    """Build and solve dynamical matrices without NAC or with Wang NAC in C.
+
+    See ``run_phonon_solver_c`` for the parameters and the returned values.
+
+    """
     import phono3py._phono3py as phono3c  # type: ignore[import-untyped]
     import phono3py._phononcalc as phononcalc  # type: ignore[import-untyped]
 
@@ -143,30 +175,10 @@ def run_phonon_solver_c(
         dielectric,
     ) = _extract_params(dm)
 
-    if isinstance(dm, DynamicalMatrixGL):
-        if dm.short_range_force_constants is None:
-            dm.make_Gonze_nac_dataset()
-
-        (
-            gonze_fc,  # fc where the dipole-diple contribution is removed.
-            dd_q0,  # second term of dipole-dipole expression.
-            G_cutoff,  # Cutoff radius in reciprocal space. This will not be used.
-            G_list,  # List of G points where d-d interactions are integrated.
-            Lambda,
-        ) = dm.Gonze_nac_dataset  # Convergence parameter
-        assert Lambda is not None
-        fc = gonze_fc
-        use_GL_NAC = True
-    else:
-        use_GL_NAC = False
-        positions = np.zeros(3)  # dummy variable
-        dd_q0 = np.zeros(2)  # type: ignore[assignment]  # dummy variable
-        G_list = np.zeros(3)  # dummy variable
-        Lambda = 0  # dummy variable
-        if not isinstance(dm, DynamicalMatrixNAC):
-            born = np.zeros((3, 3))  # dummy variable
-            dielectric = np.zeros(3)  # dummy variable
-        fc = dm.force_constants
+    if not isinstance(dm, DynamicalMatrixNAC):
+        born = np.zeros((3, 3))  # dummy variable
+        dielectric = np.zeros(3)  # dummy variable
+    fc = dm.force_constants
 
     if nac_q_direction is None:
         is_nac_q_zero = False
@@ -190,7 +202,7 @@ def run_phonon_solver_c(
         fc,
         svecs,
         multi,
-        positions,
+        positions,  # used only for Gonze-Lee NAC
         masses,
         fc_p2s,
         fc_s2p,
@@ -200,12 +212,12 @@ def run_phonon_solver_c(
         rec_lattice,
         _nac_q_direction,
         float(nac_factor),
-        dd_q0,
-        G_list,
-        float(Lambda),
+        np.zeros(2),  # dd_q0, used only for Gonze-Lee NAC
+        np.zeros(3),  # G_list, used only for Gonze-Lee NAC
+        0.0,  # Lambda, used only for Gonze-Lee NAC
         isinstance(dm, DynamicalMatrixNAC) * 1,
         is_nac_q_zero * 1,
-        use_GL_NAC * 1,
+        0,  # 1 for Gonze-Lee NAC
         "L",
     )
 
@@ -270,7 +282,7 @@ def run_phonon_solver_rust(
             gonze_fc,
             dd_q0,
             _G_cutoff,
-            G_list,
+            _G_list,
             Lambda,
         ) = dm.Gonze_nac_dataset
         assert Lambda is not None
@@ -321,7 +333,6 @@ def run_phonon_solver_rust(
             rec_lattice_c,
             positions_c,
             np.ascontiguousarray(dd_q0, dtype="cdouble"),
-            np.ascontiguousarray(G_list, dtype="double"),
             float(nac_factor),
             float(Lambda),
             _nac_q_direction,

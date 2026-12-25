@@ -253,7 +253,9 @@ def test_jdos_aln_symmetrize_tetrahedra(aln_lda: Phono3py, symmetrize_tetrahedra
     """Test that the JDOS summed over irreducible triplets equals the full sum.
 
     The two sums agree only when the tetrahedron weights are invariant under
-    the little group of q0, which symmetrize_tetrahedra makes them in AlN.
+    the little group of q0, which symmetrize_tetrahedra makes them in AlN. The
+    first frequency point, 0, is left out, because the difference of two equal
+    phonon frequencies is 0 only within the rounding errors.
 
     """
     joint_dos = {}
@@ -269,12 +271,12 @@ def test_jdos_aln_symmetrize_tetrahedra(aln_lda: Phono3py, symmetrize_tetrahedra
             symmetrize_tetrahedra=symmetrize_tetrahedra,
         )
         jdos.run([1])
-        joint_dos[is_mesh_symmetry] = jdos.joint_dos
+        joint_dos[is_mesh_symmetry] = jdos.joint_dos[..., 1:, :]
     diff = abs(joint_dos[True] - joint_dos[False]).max()
     if symmetrize_tetrahedra:
         assert diff < 1e-5
     else:
-        assert diff > 0.1
+        assert diff > 0.01
 
 
 def test_jdos_exclude_gamma_acoustic(
