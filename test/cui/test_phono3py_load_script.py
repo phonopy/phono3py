@@ -1169,6 +1169,7 @@ def test_phono3py_load_fc3_r0_average():
                 ],
                 is_fc3_r0_average=not is_fc3_r0_average,
                 load_phono3py_yaml=True,
+                v5=True,
             )
             with pytest.raises(SystemExit) as excinfo:
                 main(**argparse_control)
@@ -1177,8 +1178,8 @@ def test_phono3py_load_fc3_r0_average():
             with h5py.File("kappa-m11116.hdf5", "r") as f:
                 np.testing.assert_allclose(
                     f["kappa"][0, :3],  # type: ignore
-                    [232.950, 232.950, 213.358],
-                    atol=0.3,
+                    [233.2308, 233.2308, 213.5125],
+                    atol=0.01,
                 )
 
             file_path = pathlib.Path("kappa-m11116.hdf5")
@@ -1194,6 +1195,7 @@ def test_phono3py_load_fc3_r0_average():
                 ],
                 is_fc3_r0_average=is_fc3_r0_average,
                 load_phono3py_yaml=True,
+                v5=True,
             )
             with pytest.raises(SystemExit) as excinfo:
                 main(**argparse_control)
@@ -1202,8 +1204,8 @@ def test_phono3py_load_fc3_r0_average():
             with h5py.File("kappa-m11116.hdf5", "r") as f:
                 np.testing.assert_allclose(
                     f["kappa"][0, :3],  # type: ignore
-                    [240.807, 240.807, 219.942],
-                    atol=0.3,
+                    [241.1145, 241.1145, 220.1515],
+                    atol=0.01,
                 )
 
             # Clean files created by phono3py-load script.
@@ -1702,6 +1704,7 @@ def _get_phono3py_load_args(
     exclude_gamma_acoustic: bool | None = None,
     temperatures: Sequence | None = None,
     use_pypolymlp: bool | None = None,
+    v5: bool | None = None,
     write_collision: bool | None = None,
     write_gamma: bool | None = None,
     write_gamma_detail: bool | None = None,
@@ -1745,6 +1748,7 @@ def _get_phono3py_load_args(
             exclude_gamma_acoustic=exclude_gamma_acoustic,
             temperatures=temperatures,
             use_pypolymlp=use_pypolymlp,
+            v5=v5,
             write_collision=write_collision,
             write_gamma=write_gamma,
             write_gamma_detail=write_gamma_detail,
@@ -1781,6 +1785,7 @@ def _get_phono3py_load_args(
             exclude_gamma_acoustic=exclude_gamma_acoustic,
             temperatures=temperatures,
             use_pypolymlp=use_pypolymlp,
+            v5=v5,
             write_gamma=write_gamma,
             write_gamma_detail=write_gamma_detail,
             write_phonon=write_phonon,
