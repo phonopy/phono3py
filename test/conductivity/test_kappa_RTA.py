@@ -1,6 +1,5 @@
 """Test for Conductivity_RTA.py."""
 
-import itertools
 import pathlib
 
 import numpy as np
@@ -10,59 +9,162 @@ from phono3py import Phono3py
 from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
 from phono3py.phonon3.triplets import compute_integration_weights
 
+# With these settings, kappa depends neither on the eigenvectors chosen in the
+# degenerate subspaces nor on rounding errors of the frequencies.
+V5_SETTINGS = {
+    "exclude_gamma_acoustic": True,
+    "is_symmetry_adapted": True,
+    "average_degenerate_weights": True,
+    "use_isotope_two_sided_weights": True,
+}
+
 
 @pytest.mark.parametrize(
-    "is_full_pp,is_compact_fc",
-    list(itertools.product([False, True], [False, True])),
+    "name,mesh,is_isotope,ref_kappa",
+    [
+        ("si_pbesol", [5, 5, 5], False, [64.5419, 64.5419, 64.5419]),
+        ("si_pbesol", [4, 4, 4], False, [38.3124, 38.3124, 38.3124]),
+        ("si_pbesol", [5, 5, 5], True, [58.9818, 58.9818, 58.9818]),
+        ("si_pbesol", [4, 4, 4], True, [31.8406, 31.8406, 31.8406]),
+        ("nacl_pbe", [5, 5, 5], False, [9.8952, 9.8952, 9.8952]),
+        ("nacl_pbe", [4, 4, 4], False, [13.3410, 13.3410, 13.3410]),
+        ("mgo_222rd_444rd_symfc", [5, 5, 5], False, [82.7681, 82.7681, 82.7681]),
+        ("mgo_222rd_444rd_symfc", [4, 4, 4], False, [106.6323, 106.6323, 106.6323]),
+        ("aln_lda", [5, 5, 3], False, [174.1054, 174.1054, 185.1183]),
+        ("aln_lda", [4, 4, 4], False, [118.3831, 118.3831, 243.1746]),
+        ("aln_lda", [5, 5, 3], True, [165.7530, 165.7530, 169.6591]),
+        ("aln_lda", [4, 4, 4], True, [118.2122, 118.2122, 242.9472]),
+    ],
 )
-def test_kappa_RTA_si(
-    si_pbesol: Phono3py,
-    si_pbesol_compact_fc: Phono3py,
-    is_full_pp: bool,
-    is_compact_fc: bool,
+def test_kappa_RTA(
+    request: pytest.FixtureRequest,
+    name: str,
+    mesh: list[int],
+    is_isotope: bool,
+    ref_kappa: list[float],
 ):
-    """Test RTA by Si."""
-    if is_compact_fc:
-        ph3 = si_pbesol_compact_fc
-    else:
-        ph3 = si_pbesol
-    if is_compact_fc:
-        ref_kappa_RTA = [107.794, 107.794, 107.794, 0, 0, 0]
-    else:
-        ref_kappa_RTA = [107.694, 107.694, 107.694, 0, 0, 0]
-
-    kappa = _get_kappa(ph3, [9, 9, 9], is_full_pp=is_full_pp).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
+    """Test RTA with the tetrahedron method."""
+    ph3 = request.getfixturevalue(name)
+    kappa = _get_kappa(ph3, mesh, is_isotope=is_isotope, **V5_SETTINGS).ravel()
+    np.testing.assert_allclose(kappa, ref_kappa + [0, 0, 0], atol=0.01)
 
 
-def test_kappa_RTA_si_iso(si_pbesol: Phono3py):
-    """Test RTA with isotope scattering by Si."""
-    ref_kappa_RTA_iso = [97.296, 97.296, 97.296, 0, 0, 0]
-    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_isotope=True).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.5)
+@pytest.mark.parametrize(
+    "name,mesh,sigma_cutoff,is_isotope,ref_kappa",
+    [
+        ("si_pbesol", [9, 9, 9], None, False, [109.999, 109.999, 109.999]),
+        ("si_pbesol", [9, 9, 9], None, True, [96.368, 96.368, 96.368]),
+        ("nacl_pbe", [9, 9, 9], 3, False, [7.895, 7.895, 7.895]),
+        ("aln_lda", [7, 7, 5], 3, False, [217.598, 217.598, 230.099]),
+    ],
+)
+def test_kappa_RTA_with_sigma(
+    request: pytest.FixtureRequest,
+    name: str,
+    mesh: list[int],
+    sigma_cutoff: float | None,
+    is_isotope: bool,
+    ref_kappa: list[float],
+):
+    """Test RTA with the smearing method."""
+    ph3 = request.getfixturevalue(name)
+    kappa = _get_kappa(
+        ph3, mesh, sigma=0.1, sigma_cutoff=sigma_cutoff, is_isotope=is_isotope
+    ).ravel()
+    np.testing.assert_allclose(kappa, ref_kappa + [0, 0, 0], atol=0.01)
 
 
-@pytest.mark.parametrize("is_full_pp", [False, True])
-def test_kappa_RTA_si_with_sigma(si_pbesol: Phono3py, is_full_pp: bool):
-    """Test RTA with smearing method by Si."""
-    ref_kappa_RTA_with_sigmas = [109.999, 109.999, 109.999, 0, 0, 0]
-    si_pbesol.sigmas = [
-        0.1,
+@pytest.mark.parametrize(
+    "name,name_compact_fc,mesh,sigma",
+    [
+        ("si_pbesol", "si_pbesol_compact_fc", [4, 4, 4], None),
+        ("si_pbesol", "si_pbesol_compact_fc", [9, 9, 9], 0.1),
+        (
+            "mgo_222rd_444rd_symfc",
+            "mgo_222rd_444rd_symfc_compact_fc",
+            [4, 4, 4],
+            None,
+        ),
+    ],
+)
+def test_kappa_RTA_full_pp_and_compact_fc(
+    request: pytest.FixtureRequest,
+    name: str,
+    name_compact_fc: str,
+    mesh: list[int],
+    sigma: float | None,
+):
+    """Kappa depends neither on is_full_pp nor on the shape of force constants."""
+    kappas = [
+        _get_kappa(
+            request.getfixturevalue(fixture_name),
+            mesh,
+            sigma=sigma,
+            is_full_pp=is_full_pp,
+            **V5_SETTINGS,
+        ).ravel()
+        for fixture_name in (name, name_compact_fc)
+        for is_full_pp in (False, True)
     ]
-    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_full_pp=is_full_pp).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_with_sigmas, kappa, atol=0.5)
-    si_pbesol.sigmas = None
+    for kappa in kappas[1:]:
+        np.testing.assert_allclose(kappa, kappas[0], rtol=1e-8, atol=1e-8)
 
 
-def test_kappa_RTA_si_with_sigma_iso(si_pbesol: Phono3py):
-    """Test RTA with smearing method and isotope scattering by Si."""
-    ref_kappa_RTA_with_sigmas_iso = [96.368, 96.368, 96.368, 0, 0, 0]
-    si_pbesol.sigmas = [
-        0.1,
-    ]
-    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_isotope=True).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_with_sigmas_iso, kappa, atol=0.5)
-    si_pbesol.sigmas = None
+@pytest.mark.parametrize("is_enabled", [False, True])
+def test_kappa_RTA_settings_of_isotope(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch, is_enabled: bool
+):
+    """Isotope scattering follows the settings made for ph-ph interaction."""
+    import phono3py.conductivity.calculators as calculators
+
+    isotope_kwargs = {}
+    isotope_class = calculators.Isotope
+
+    def _isotope(*args, **kwargs):
+        isotope_kwargs.update(kwargs)
+        return isotope_class(*args, **kwargs)
+
+    monkeypatch.setattr(calculators, "Isotope", _isotope)
+    _get_kappa(
+        si_pbesol,
+        [4, 4, 4],
+        is_isotope=True,
+        symmetrize_tetrahedra=is_enabled,
+        **dict.fromkeys(V5_SETTINGS, is_enabled),
+    )
+    assert isotope_kwargs["average_degenerate_weights"] == is_enabled
+    assert isotope_kwargs["use_two_sided_weights"] == is_enabled
+    assert isotope_kwargs["symmetrize_tetrahedra"] == is_enabled
+    phonons = si_pbesol.phph_interaction.phonons
+    for attr in ("frequencies", "eigenvectors"):
+        np.testing.assert_array_equal(
+            getattr(isotope_kwargs["phonons"], attr), getattr(phonons, attr)
+        )
+
+
+def test_kappa_RTA_aln_symmetrize_tetrahedra(aln_lda: Phono3py):
+    """Test RTA with symmetrized tetrahedra by AlN.
+
+    The low-memory and the full-pp paths build the tetrahedra separately and
+    give the same kappa, which differs from that without symmetrization.
+
+    """
+    kappa = {
+        (symmetrize, is_full_pp): _get_kappa(
+            aln_lda,
+            [4, 4, 3],
+            is_isotope=True,
+            is_full_pp=is_full_pp,
+            symmetrize_tetrahedra=symmetrize,
+            **V5_SETTINGS,
+        ).ravel()
+        for symmetrize in (False, True)
+        for is_full_pp in (False, True)
+    }
+    np.testing.assert_allclose(
+        kappa[True, False], kappa[True, True], rtol=1e-8, atol=1e-8
+    )
+    assert abs(kappa[True, False] - kappa[False, False]).max() > 0.5
 
 
 def test_kappa_RTA_si_nosym(si_pbesol: Phono3py, si_pbesol_nosym: Phono3py):
@@ -265,216 +367,6 @@ def _get_gamma_with_ave_pp(
     return gamma
 
 
-def test_kappa_RTA_nacl(nacl_pbe: Phono3py):
-    """Test RTA by NaCl."""
-    ref_kappa_RTA = [7.881, 7.881, 7.881, 0, 0, 0]
-    kappa = _get_kappa(nacl_pbe, [9, 9, 9]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
-def test_kappa_RTA_mgo(
-    mgo_222rd_444rd_symfc: Phono3py, mgo_222rd_444rd_symfc_compact_fc: Phono3py
-):
-    """Test RTA by MgO cutoff 4."""
-    for ph3 in (mgo_222rd_444rd_symfc, mgo_222rd_444rd_symfc_compact_fc):
-        ref_kappa_RTA = [63.75, 63.75, 63.75, 0, 0, 0]
-        kappa = _get_kappa(ph3, [11, 11, 11]).ravel()
-        np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-        kappa = _get_kappa(ph3, [11, 11, 11], is_full_pp=True).ravel()
-        np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
-def test_kappa_RTA_nacl_with_sigma(nacl_pbe: Phono3py):
-    """Test RTA with smearing method by NaCl."""
-    ref_kappa_RTA_with_sigma = [7.895, 7.895, 7.895, 0, 0, 0]
-    nacl_pbe.sigmas = [
-        0.1,
-    ]
-    nacl_pbe.sigma_cutoff = 3
-    kappa = _get_kappa(nacl_pbe, [9, 9, 9]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_with_sigma, kappa, atol=0.5)
-    nacl_pbe.sigmas = None
-    nacl_pbe.sigma_cutoff = None
-
-
-def test_kappa_RTA_aln(aln_lda: Phono3py):
-    """Test RTA by AlN."""
-    ref_kappa_RTA = [206.379, 206.379, 219.786, 0, 0, 0]
-    kappa = _get_kappa(aln_lda, [7, 7, 5]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
-def test_kappa_RTA_si_exclude_gamma_acoustic(
-    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
-):
-    """Test RTA with the acoustic frequencies at Gamma set to zero by Si.
-
-    The acoustic modes at Gamma are left out of the ph-ph scattering either way,
-    so kappa without isotope scattering is unchanged. Isotope scattering follows
-    the choice made for Interaction. With the default cutoff frequency of zero,
-    it keeps the modes whose frequencies are exactly zero, which changes kappa
-    slightly.
-
-    """
-    import phono3py.conductivity.calculators as calculators
-
-    flags = []
-    isotope_class = calculators.Isotope
-
-    def _isotope(*args, **kwargs):
-        gp_Gamma = kwargs["bz_grid"].gp_Gamma
-        flags.append((kwargs["phonons"].frequencies[gp_Gamma, :3] == 0).all())
-        return isotope_class(*args, **kwargs)
-
-    monkeypatch.setattr(calculators, "Isotope", _isotope)
-    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_isotope=True).ravel()
-    kappa_exclude = _get_kappa(
-        si_pbesol, [9, 9, 9], is_isotope=True, exclude_gamma_acoustic=True
-    ).ravel()
-    assert flags == [False, True]
-    frequencies = si_pbesol.thermal_conductivity.frequencies
-    np.testing.assert_array_equal(frequencies[0, :3], 0)
-    np.testing.assert_allclose(kappa_exclude, kappa, rtol=2e-4, atol=1e-6)
-
-    kappa = _get_kappa(si_pbesol, [9, 9, 9]).ravel()
-    kappa_exclude = _get_kappa(
-        si_pbesol, [9, 9, 9], exclude_gamma_acoustic=True
-    ).ravel()
-    np.testing.assert_allclose(kappa_exclude, kappa, atol=1e-6)
-
-
-def test_kappa_RTA_si_iso_average_degenerate_weights(
-    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
-):
-    """Test RTA with tetrahedron weights averaged over degenerate bands by Si.
-
-    The helper _get_kappa passes average_degenerate_weights explicitly, so the
-    other tests keep checking the choice without averaging. Isotope scattering
-    follows the choice made for Interaction. The averaged kappa does not depend
-    on the eigenvectors in the degenerate subspaces, so its tolerance is tighter
-    than the others.
-
-    """
-    import phono3py.conductivity.calculators as calculators
-
-    flags = []
-    isotope_class = calculators.Isotope
-
-    def _isotope(*args, **kwargs):
-        flags.append(kwargs["average_degenerate_weights"])
-        return isotope_class(*args, **kwargs)
-
-    monkeypatch.setattr(calculators, "Isotope", _isotope)
-    ref_kappa_RTA_iso = [97.296, 97.296, 97.296, 0, 0, 0]
-    kappa = _get_kappa(si_pbesol, [9, 9, 9], is_isotope=True).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.5)
-    ref_kappa_RTA_iso_average = [96.895, 96.895, 96.895, 0, 0, 0]
-    kappa_average = _get_kappa(
-        si_pbesol, [9, 9, 9], is_isotope=True, average_degenerate_weights=True
-    ).ravel()
-    assert flags == [False, True]
-    np.testing.assert_allclose(ref_kappa_RTA_iso_average, kappa_average, atol=0.1)
-
-
-def test_kappa_RTA_aln_iso_average_degenerate_weights(aln_lda: Phono3py):
-    """Test RTA with tetrahedron weights averaged over degenerate bands by AlN.
-
-    The averaging raises kappa by about 0.1 in AlN. The kappa without averaging
-    depends on the eigenvectors in the degenerate subspaces, so only the
-    averaged kappa is compared with a tighter tolerance.
-
-    """
-    ref_kappa_RTA_iso = [206.019, 206.019, 219.522, 0, 0, 0]
-    ref_kappa_RTA_iso_average = [206.122, 206.122, 219.594, 0, 0, 0]
-    kappa = _get_kappa(aln_lda, [7, 7, 5], is_isotope=True).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.5)
-    kappa_average = _get_kappa(
-        aln_lda, [7, 7, 5], is_isotope=True, average_degenerate_weights=True
-    ).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_iso_average, kappa_average, atol=0.1)
-
-
-def test_kappa_RTA_si_iso_two_sided_weights(
-    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
-):
-    """Test RTA with isotope tetrahedron weights from both sides by Si.
-
-    With the weights also averaged over degenerate bands, kappa depends
-    neither on rounding errors nor on the eigenvectors in the degenerate
-    subspaces. The two-sided weights lower kappa from 96.935 to 96.851.
-
-    """
-    import phono3py.conductivity.calculators as calculators
-
-    flags = []
-    isotope_class = calculators.Isotope
-
-    def _isotope(*args, **kwargs):
-        flags.append(kwargs["use_two_sided_weights"])
-        return isotope_class(*args, **kwargs)
-
-    monkeypatch.setattr(calculators, "Isotope", _isotope)
-    ref_kappa_RTA_iso = [96.851, 96.851, 96.851, 0, 0, 0]
-    kappa = _get_kappa(
-        si_pbesol,
-        [9, 9, 9],
-        is_isotope=True,
-        average_degenerate_weights=True,
-        use_isotope_two_sided_weights=True,
-    ).ravel()
-    assert flags == [True]
-    np.testing.assert_allclose(ref_kappa_RTA_iso, kappa, atol=0.05)
-
-
-def test_kappa_RTA_aln_symmetrize_tetrahedra(
-    aln_lda: Phono3py, monkeypatch: pytest.MonkeyPatch
-):
-    """Test RTA with symmetrized tetrahedra by AlN.
-
-    The low-memory and the full-pp paths build the tetrahedra separately and
-    give the same kappa, which differs from that without symmetrization.
-    Isotope scattering follows the choice made for Interaction.
-
-    """
-    import phono3py.conductivity.calculators as calculators
-
-    flags = []
-    isotope_class = calculators.Isotope
-
-    def _isotope(*args, **kwargs):
-        flags.append(kwargs["symmetrize_tetrahedra"])
-        return isotope_class(*args, **kwargs)
-
-    monkeypatch.setattr(calculators, "Isotope", _isotope)
-    kappa = {
-        (symmetrize, is_full_pp): _get_kappa(
-            aln_lda,
-            [4, 4, 3],
-            is_isotope=True,
-            is_full_pp=is_full_pp,
-            symmetrize_tetrahedra=symmetrize,
-        ).ravel()
-        for symmetrize in (False, True)
-        for is_full_pp in (False, True)
-    }
-    assert flags == [False, False, True, True]
-    np.testing.assert_allclose(kappa[True, False], kappa[True, True], rtol=1e-8)
-    assert abs(kappa[True, False] - kappa[False, False]).max() > 0.5
-
-
-def test_kappa_RTA_aln_with_sigma(aln_lda: Phono3py):
-    """Test RTA with smearing method by AlN."""
-    ref_kappa_RTA_with_sigmas = [217.598, 217.598, 230.099, 0, 0, 0]
-    aln_lda.sigmas = [
-        0.1,
-    ]
-    aln_lda.sigma_cutoff = 3
-    kappa = _get_kappa(aln_lda, [7, 7, 5]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_with_sigmas, kappa, atol=0.5)
-    aln_lda.sigmas = None
-    aln_lda.sigma_cutoff = None
-
-
 def test_kappa_RTA_si_no_r0avg(si_pbesol_no_r0avg: Phono3py):
     """Test RTA by Si with make_r0_average=False."""
     ref_kappa_RTA = [107.844, 107.844, 107.844, 0, 0, 0]
@@ -498,28 +390,40 @@ def test_kappa_RTA_aln_no_r0avg(aln_lda_no_r0avg: Phono3py):
 
 def _get_kappa(
     ph3: Phono3py,
-    mesh,
-    is_isotope=False,
-    is_full_pp=False,
-    transport_type=None,
-    symmetrize_tetrahedra=False,
-    exclude_gamma_acoustic=False,
-    average_degenerate_weights=False,
-    use_isotope_two_sided_weights=False,
-):
-    ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction(
-        symmetrize_tetrahedra=symmetrize_tetrahedra,
-        exclude_gamma_acoustic=exclude_gamma_acoustic,
-        average_degenerate_weights=average_degenerate_weights,
-    )
-    ph3.run_thermal_conductivity(
-        temperatures=[
-            300,
-        ],
-        is_isotope=is_isotope,
-        use_isotope_two_sided_weights=use_isotope_two_sided_weights,
-        is_full_pp=is_full_pp,
-        transport_type=transport_type,
-    )
-    return ph3.thermal_conductivity.kappa
+    mesh: list[int],
+    sigma: float | None = None,
+    sigma_cutoff: float | None = None,
+    is_isotope: bool = False,
+    is_full_pp: bool = False,
+    symmetrize_tetrahedra: bool = False,
+    exclude_gamma_acoustic: bool = False,
+    is_symmetry_adapted: bool = False,
+    average_degenerate_weights: bool = False,
+    use_isotope_two_sided_weights: bool = False,
+) -> np.ndarray:
+    """Return kappa at 300 K.
+
+    ph3 is shared by the tests, so that sigma and sigma_cutoff are reset even
+    when the calculation fails.
+
+    """
+    ph3.sigmas = None if sigma is None else [sigma]
+    ph3.sigma_cutoff = sigma_cutoff
+    try:
+        ph3.mesh_numbers = mesh
+        ph3.init_phph_interaction(
+            symmetrize_tetrahedra=symmetrize_tetrahedra,
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+            is_symmetry_adapted=is_symmetry_adapted,
+            average_degenerate_weights=average_degenerate_weights,
+        )
+        ph3.run_thermal_conductivity(
+            temperatures=[300],
+            is_isotope=is_isotope,
+            use_isotope_two_sided_weights=use_isotope_two_sided_weights,
+            is_full_pp=is_full_pp,
+        )
+        return ph3.thermal_conductivity.kappa
+    finally:
+        ph3.sigmas = None
+        ph3.sigma_cutoff = None
