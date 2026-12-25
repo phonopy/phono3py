@@ -38,6 +38,9 @@ V5_SETTINGS = {
         ("aln_lda", [4, 4, 4], False, [118.3831, 118.3831, 243.1746]),
         ("aln_lda", [5, 5, 3], True, [173.7871, 173.7871, 184.8933]),
         ("aln_lda", [4, 4, 4], True, [118.2110, 118.2110, 242.9516]),
+        ("si_pbesol_no_r0avg", [4, 4, 4], False, [38.3426, 38.3426, 38.3426]),
+        ("nacl_pbe_no_r0avg", [4, 4, 4], False, [13.5237, 13.5237, 13.5237]),
+        ("aln_lda_no_r0avg", [4, 4, 4], False, [118.0558, 118.0558, 227.9790]),
     ],
 )
 def test_kappa_RTA(
@@ -172,135 +175,101 @@ def test_kappa_RTA_aln_symmetrize_tetrahedra(aln_lda: Phono3py):
 
 
 def test_kappa_RTA_si_nosym(si_pbesol: Phono3py, si_pbesol_nosym: Phono3py):
-    """Test RTA without considering symmetry by Si."""
-    ref_kappa_RTA_si_nosym = [38.315, 38.616, 39.093, 0.221, 0.166, 0.284]
+    """Test RTA without considering symmetry by Si.
+
+    is_symmetry_adapted is not used, because it finds no degenerate modes
+    without the symmetry operations.
+
+    """
     si_pbesol_nosym.fc2 = si_pbesol.fc2
     si_pbesol_nosym.fc3 = si_pbesol.fc3
-    kappa = _get_kappa(si_pbesol_nosym, [4, 4, 4]).reshape(-1, 3).sum(axis=1)
-    kappa_ref = np.reshape(ref_kappa_RTA_si_nosym, (-1, 3)).sum(axis=1)
-    np.testing.assert_allclose(kappa_ref / 3, kappa / 3, atol=0.5)
+    kappa = _get_kappa(
+        si_pbesol_nosym,
+        [4, 4, 4],
+        exclude_gamma_acoustic=True,
+        average_degenerate_weights=True,
+    ).ravel()
+    ref_kappa = [37.9919, 38.4727, 38.8054, 0.3206, 0.1913, 0.2586]
+    np.testing.assert_allclose(kappa, ref_kappa, atol=0.01)
 
 
 def test_kappa_RTA_si_nomeshsym(si_pbesol: Phono3py, si_pbesol_nomeshsym: Phono3py):
-    """Test RTA without considering mesh symmetry by Si."""
-    ref_kappa_RTA_si_nomeshsym = [81.147, 81.147, 81.147, 0.000, 0.000, 0.000]
+    """Kappa does not change when triplets are not reduced by symmetry."""
     si_pbesol_nomeshsym.fc2 = si_pbesol.fc2
     si_pbesol_nomeshsym.fc3 = si_pbesol.fc3
-    kappa = _get_kappa(si_pbesol_nomeshsym, [7, 7, 7]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_si_nomeshsym, kappa, atol=0.5)
+    kappa_ref = _get_kappa(si_pbesol, [4, 4, 4], **V5_SETTINGS)
+    kappa = _get_kappa(si_pbesol_nomeshsym, [4, 4, 4], **V5_SETTINGS)
+    np.testing.assert_allclose(kappa, kappa_ref, rtol=1e-8, atol=1e-8)
+
+    pp = si_pbesol_nomeshsym.phph_interaction
+    pp.set_grid_point(1)
+    assert len(pp.triplets_at_q.triplets) == 4**3
 
 
-def test_kappa_RTA_si_grg(si_pbesol_grg: Phono3py):
-    """Test RTA by Si with GR-grid."""
-    ref_kappa_RTA_grg = [110.891, 110.891, 110.891, 0, 0, 0]
-    mesh = 30
-    ph3 = si_pbesol_grg
-    ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction()
-    ph3.run_thermal_conductivity(
-        temperatures=[
-            300,
-        ],
-    )
-    kappa = ph3.thermal_conductivity.kappa.ravel()
-    np.testing.assert_equal(
-        ph3.thermal_conductivity.bz_grid.grid_matrix,
-        [[-6, 6, 6], [6, -6, 6], [6, 6, -6]],
-    )
-    np.testing.assert_equal(
-        ph3.grid.grid_matrix,
-        [[-6, 6, 6], [6, -6, 6], [6, 6, -6]],
-    )
-    A = ph3.grid.grid_matrix
-    D_diag = ph3.grid.D_diag
-    P = ph3.grid.P
-    Q = ph3.grid.Q
-    np.testing.assert_equal(np.dot(P, np.dot(A, Q)), np.diag(D_diag))
+@pytest.mark.parametrize(
+    "mesh,n,is_isotope,ref_kappa",
+    [
+        (20, 4, False, 93.9677),
+        (15, 3, False, 74.1433),
+        (20, 4, True, 81.7709),
+        (15, 3, True, 64.9392),
+    ],
+)
+def test_kappa_RTA_si_grg(
+    si_pbesol_grg: Phono3py, mesh: int, n: int, is_isotope: bool, ref_kappa: float
+):
+    """Test RTA with GR-grid by Si.
 
-    np.testing.assert_allclose(ref_kappa_RTA_grg, kappa, atol=0.5)
+    The grid matrix is n times the transformation matrix from the primitive cell
+    to the conventional unit cell.
 
-
-def test_kappa_RTA_si_grg_iso(si_pbesol_grg: Phono3py):
-    """Test RTA with isotope scattering by Si with GR-grid.."""
-    ref_kappa_RTA_grg_iso = [103.609, 103.609, 103.609, 0, 0, 0]
-    mesh = 30
-    ph3 = si_pbesol_grg
-    ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction()
-    ph3.run_thermal_conductivity(
-        temperatures=[
-            300,
-        ],
-        is_isotope=True,
-    )
-    kappa = ph3.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_grg_iso, kappa, atol=0.5)
-    np.testing.assert_equal(ph3.grid.grid_matrix, [[-6, 6, 6], [6, -6, 6], [6, 6, -6]])
+    """
+    kappa = _get_kappa(si_pbesol_grg, mesh, is_isotope=is_isotope, **V5_SETTINGS)
+    grid = si_pbesol_grg.grid
+    np.testing.assert_equal(grid.grid_matrix, [[-n, n, n], [n, -n, n], [n, n, -n]])
+    np.testing.assert_equal(grid.P @ grid.grid_matrix @ grid.Q, np.diag(grid.D_diag))
+    np.testing.assert_allclose(kappa.ravel(), [ref_kappa] * 3 + [0, 0, 0], atol=0.01)
 
 
 def test_kappa_RTA_si_grg_sigma_iso(si_pbesol_grg: Phono3py):
-    """Test RTA with isotope scattering by Si with GR-grid.."""
-    ref_kappa_RTA_grg_sigma_iso = [107.264, 107.264, 107.264, 0, 0, 0]
-    mesh = 30
-    ph3 = si_pbesol_grg
-    ph3.sigmas = [
-        0.1,
-    ]
-    ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction()
-    ph3.run_thermal_conductivity(
-        temperatures=[
-            300,
-        ],
-        is_isotope=True,
-    )
-    kappa = ph3.thermal_conductivity.kappa.ravel()
-    np.testing.assert_allclose(ref_kappa_RTA_grg_sigma_iso, kappa, atol=0.5)
-    ph3.sigmas = None
+    """Test RTA with GR-grid, the smearing method and isotope scattering by Si."""
+    kappa = _get_kappa(si_pbesol_grg, 20, sigma=0.1, is_isotope=True).ravel()
+    np.testing.assert_allclose(kappa, [86.0762] * 3 + [0, 0, 0], atol=0.01)
 
 
-def test_kappa_RTA_si_N_U(si_pbesol):
+def test_kappa_RTA_si_N_U(si_pbesol: Phono3py):
     """Test RTA with N and U scatterings by Si."""
-    ph3 = si_pbesol
-    mesh = [4, 4, 4]
-    is_N_U = True
-    ph3.mesh_numbers = mesh
-    ph3.init_phph_interaction()
-    ph3.run_thermal_conductivity(
-        temperatures=[
-            300,
-        ],
-        is_N_U=is_N_U,
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    si_pbesol.init_phph_interaction(
+        exclude_gamma_acoustic=True,
+        is_symmetry_adapted=True,
+        average_degenerate_weights=True,
     )
-    gN, gU = ph3.thermal_conductivity.get_gamma_N_U()
-    # for line in gN.reshape(-1, 6):
-    #     print("[", ",".join([f"{val:.8f}" for val in line]), "],")
-    # for line in gU.reshape(-1, 6):
-    #     print("[", ",".join([f"{val:.8f}" for val in line]), "],")
+    si_pbesol.run_thermal_conductivity(temperatures=[300], is_N_U=True)
+    gN, gU = si_pbesol.thermal_conductivity.get_gamma_N_U()
 
     gN_ref = [
-        [0.00000000, 0.00000000, 0.00000000, 0.07898606, 0.07898606, 0.07898606],
-        [0.00079647, 0.00079647, 0.00913611, 0.01911102, 0.04553001, 0.04553001],
-        [0.00173868, 0.00173868, 0.01404937, 0.00201732, 0.03354033, 0.03354033],
-        [0.00223616, 0.00223616, 0.01039331, 0.02860916, 0.02860916, 0.01987485],
-        [0.00291788, 0.00356241, 0.02858543, 0.00367742, 0.02065990, 0.01533763],
-        [0.00146333, 0.00343175, 0.01596851, 0.00626596, 0.02431620, 0.01091592],
-        [0.00396766, 0.00396766, 0.00159161, 0.00159161, 0.01479018, 0.01479018],
-        [0.00682740, 0.00682740, 0.03983399, 0.03983399, 0.02728522, 0.02728522],
+        [0.00000000, 0.00000000, 0.00000000, 0.07684338, 0.07684338, 0.07684338],
+        [0.00078864, 0.00078864, 0.00938351, 0.01956130, 0.04525756, 0.04525756],
+        [0.00171338, 0.00171338, 0.01364035, 0.00201552, 0.03274010, 0.03274010],
+        [0.00223918, 0.00223918, 0.00945436, 0.02792806, 0.02792806, 0.01843123],
+        [0.00280650, 0.00333840, 0.02818436, 0.00354807, 0.02100581, 0.01357167],
+        [0.00147000, 0.00365651, 0.01637131, 0.00687969, 0.02529295, 0.01119741],
+        [0.00390412, 0.00390412, 0.00168253, 0.00168253, 0.01568382, 0.01568382],
+        [0.00659152, 0.00659152, 0.04029370, 0.04029370, 0.02694135, 0.02694135],
     ]
     gU_ref = [
         [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
         [0.00015184, 0.00015184, 0.00075965, 0.00736940, 0.00114177, 0.00114177],
         [0.00022400, 0.00022400, 0.00072237, 0.00000112, 0.00022016, 0.00022016],
         [0.00079188, 0.00079188, 0.00106579, 0.00418717, 0.00418717, 0.00712761],
-        [0.00219252, 0.00262840, 0.01927670, 0.00491388, 0.01254730, 0.00519414],
-        [0.00146999, 0.00168024, 0.01596274, 0.00641979, 0.00597353, 0.00859841],
-        [0.00307881, 0.00307881, 0.00036554, 0.00036554, 0.01176737, 0.01176737],
+        [0.00221095, 0.00262655, 0.01918138, 0.00516012, 0.01266686, 0.00518809],
+        [0.00146549, 0.00168407, 0.01585080, 0.00633302, 0.00591191, 0.00859717],
+        [0.00310812, 0.00310812, 0.00036554, 0.00036554, 0.01132569, 0.01132569],
         [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
     ]
-
-    np.testing.assert_allclose(np.sum(gN_ref, axis=1), gN[0, 0].sum(axis=1), atol=0.05)
-    np.testing.assert_allclose(np.sum(gU_ref, axis=1), gU[0, 0].sum(axis=1), atol=0.05)
+    np.testing.assert_allclose(gN[0, 0], gN_ref, rtol=0, atol=1e-6)
+    np.testing.assert_allclose(gU[0, 0], gU_ref, rtol=0, atol=1e-6)
 
 
 def test_kappa_RTA_si_read_gamma_ave_pp(
@@ -371,30 +340,9 @@ def _get_gamma_with_ave_pp(
     return gamma
 
 
-def test_kappa_RTA_si_no_r0avg(si_pbesol_no_r0avg: Phono3py):
-    """Test RTA by Si with make_r0_average=False."""
-    ref_kappa_RTA = [107.844, 107.844, 107.844, 0, 0, 0]
-    kappa = _get_kappa(si_pbesol_no_r0avg, [9, 9, 9]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
-def test_kappa_RTA_nacl_no_r0avg(nacl_pbe_no_r0avg: Phono3py):
-    """Test RTA by NaCl with make_r0_average=False."""
-    ref_kappa_RTA = [7.741, 7.741, 7.741, 0, 0, 0]
-    kappa = _get_kappa(nacl_pbe_no_r0avg, [9, 9, 9]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
-def test_kappa_RTA_aln_no_r0avg(aln_lda_no_r0avg: Phono3py):
-    """Test RTA by AlN with make_r0_average=False."""
-    ref_kappa_RTA = [203.278, 203.278, 212.965, 0, 0, 0]
-    kappa = _get_kappa(aln_lda_no_r0avg, [7, 7, 5]).ravel()
-    np.testing.assert_allclose(ref_kappa_RTA, kappa, atol=0.5)
-
-
 def _get_kappa(
     ph3: Phono3py,
-    mesh: list[int],
+    mesh: int | list[int],
     sigma: float | None = None,
     sigma_cutoff: float | None = None,
     is_isotope: bool = False,
