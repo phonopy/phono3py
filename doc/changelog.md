@@ -2,6 +2,17 @@
 
 # Change Log
 
+## Unreleased
+
+- Phono3py follows the change of the Gonze-Lee NAC in phonopy and phonors. The
+  dipole-dipole interaction now includes the real-space sum of the Ewald method,
+  and the phonon frequencies at symmetrically equivalent q-points agree within
+  the rounding errors. The phonon frequencies can change slightly. The change is
+  larger when the supercell is small for the size of the primitive cell.
+- With the Gonze-Lee NAC, the phonons are solved by the Rust backend also with
+  `lang="C"` and `--legacy-backend`, because the C extension does not have the
+  real-space sum.
+
 ## Dec-24-2026: Version 4.15.0
 
 - Phono3py requires phonopy 4.15.0 or later and phonors 0.9.1 or later.
