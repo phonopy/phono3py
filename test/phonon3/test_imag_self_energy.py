@@ -1,4 +1,4 @@
-"""Test for imag_free_energy.py."""
+"""Test for imag_self_energy.py."""
 
 from pathlib import Path
 from typing import Literal
@@ -17,610 +17,90 @@ from phono3py.phonon3.imag_self_energy import (
 from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import IntegrationWeights, compute_integration_weights
 
+V5_SETTINGS = {
+    "exclude_gamma_acoustic": True,
+    "is_symmetry_adapted": True,
+    "average_degenerate_weights": True,
+}
+
 
 def test_imag_self_energy_at_bands(si_pbesol: Phono3py):
-    """Imaginary part of self energy spectrum of Si.
-
-    * at frequencies of band indices.
-
-    """
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    gammas_ref = [
-        [0.00021545, 0.00021545, 0.00084089, 0.04680453, 0.04391903, 0.04391903],
-        [0.00382068, 0.00496605, 0.02735089, 0.01380481, 0.04135883, 0.029786],
+    """Gamma of Si at the phonon frequencies."""
+    ref_gammas = [
+        [0.00094486, 0.00094486, 0.00366589, 0.03035789, 0.05083723, 0.05083723],
+        [0.00366710, 0.00519398, 0.02894514, 0.01546850, 0.04403265, 0.03339815],
     ]
-    for i, grgp in enumerate((1, 103)):
-        ise_params = si_pbesol.run_imag_self_energy(
-            [
-                si_pbesol.grid.grg2bzg[grgp],
-            ],
-            [
-                300,
-            ],
-            frequency_points_at_bands=True,
-        )
-        # print(gammas.ravel())
-        np.testing.assert_allclose(
-            ise_params.gammas.ravel(), gammas_ref[i], rtol=0, atol=1e-2
-        )
+    gammas = _get_gammas(si_pbesol, [1, 7], frequency_points_at_bands=True)
+    np.testing.assert_allclose(gammas, ref_gammas, rtol=0, atol=1e-6)
 
 
-def test_imag_self_energy_at_bands_detailed(si_pbesol: Phono3py):
-    """Imaginary part of self energy spectrum of Si.
-
-    * at frequencies of band indices.
-    * contribution from each triplet is returned.
-
-    """
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    ise_params = si_pbesol.run_imag_self_energy(
-        si_pbesol.grid.grg2bzg[[1, 103]],
-        [
-            300,
-        ],
-        frequency_points_at_bands=True,
-        keep_gamma_detail=True,
-    )
-
-    weights_1 = [
-        2,
-        2,
-        2,
-        2,
-        1,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        6,
-        12,
-        12,
-        12,
-        12,
-        6,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        6,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        6,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        12,
-        6,
-    ]
-    weights_103 = [2] * 364 + [1]
-
-    gammas_1_ref = ise_params.gammas[:, :, 0].ravel()
-    gammas_103_ref = ise_params.gammas[:, :, 1].ravel()
-    gammas_1 = np.dot(
-        weights_1, ise_params.detailed_gammas[0][0, 0].sum(axis=-1).sum(axis=-1)
-    )
-    gammas_103 = np.dot(
-        weights_103, ise_params.detailed_gammas[1][0, 0].sum(axis=-1).sum(axis=-1)
-    )
-    np.testing.assert_allclose(
-        gammas_1[:2].sum(), gammas_1_ref[:2].sum(), rtol=0, atol=1e-2
-    )
-    np.testing.assert_allclose(
-        gammas_1[-2:].sum(), gammas_1_ref[-2:].sum(), rtol=0, atol=1e-2
-    )
-    np.testing.assert_allclose(gammas_1[2:4], gammas_1_ref[2:4], rtol=0, atol=1e-2)
-    np.testing.assert_allclose(gammas_103, gammas_103_ref, rtol=0, atol=1e-2)
-
-
-@pytest.mark.parametrize("with_given_freq_points", [False, True])
-def test_imag_self_energy_npoints(si_pbesol: Phono3py, with_given_freq_points: bool):
-    """Imaginary part of self energy spectrum of Si.
-
-    * at 10 frequency points sampled uniformly.
-
-    """
+def test_imag_self_energy_si(si_pbesol: Phono3py):
+    """Gamma of Si at frequency points with the tetrahedron method."""
     ref_gammas = [
         [
-            0.00000000,
-            0.00051598,
-            0.00194418,
-            0.00614691,
-            0.00162083,
-            0.00970749,
-            0.00353066,
-            0.00731984,
-            0.00162686,
-            0.00000000,
+            [0.00196151, 0.01418610, 0.00337805, 0.01082856, 0.00162637],
+            [0.00196151, 0.01418610, 0.00337805, 0.01082856, 0.00162637],
+            [0.00370037, 0.02177994, 0.00753567, 0.02838037, 0.04152181],
+            [0.03474328, 0.05210521, 0.04489962, 0.10977606, 0.13452509],
+            [0.04147374, 0.05184052, 0.05502220, 0.04292679, 0.15534692],
+            [0.04147374, 0.05184052, 0.05502220, 0.04292679, 0.15534692],
         ],
         [
-            0.00000000,
-            0.00051598,
-            0.00194418,
-            0.00614691,
-            0.00162083,
-            0.00970749,
-            0.00353066,
-            0.00731984,
-            0.00162686,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00088565,
-            0.00656764,
-            0.00867634,
-            0.00170325,
-            0.01690743,
-            0.01349900,
-            0.02901140,
-            0.01273512,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.01918681,
-            0.05297584,
-            0.04305304,
-            0.02805370,
-            0.04377473,
-            0.06225918,
-            0.50035489,
-            0.27502450,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02066231,
-            0.04931179,
-            0.04213945,
-            0.02907118,
-            0.05228489,
-            0.03443653,
-            0.50724519,
-            0.28034918,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02066231,
-            0.04931179,
-            0.04213945,
-            0.02907118,
-            0.05228489,
-            0.03443653,
-            0.50724519,
-            0.28034918,
-            0.00000000,
-        ],
-        [
-            -0.00000000,
-            0.00231716,
-            0.00355335,
-            0.03489072,
-            0.00709568,
-            0.02008815,
-            0.01662680,
-            0.02924063,
-            0.01043312,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00262906,
-            0.00381874,
-            0.02768903,
-            0.00826331,
-            0.01980611,
-            0.01719952,
-            0.03277970,
-            0.01787071,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00525958,
-            0.00888770,
-            0.04924217,
-            0.01406585,
-            0.03184290,
-            0.05631297,
-            0.06688341,
-            0.08304821,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02085635,
-            0.02799420,
-            0.05086482,
-            0.02056579,
-            0.04031371,
-            0.09202142,
-            0.25428652,
-            0.26568153,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02212879,
-            0.03162412,
-            0.04661931,
-            0.03069041,
-            0.04365270,
-            0.05690000,
-            0.46061428,
-            0.32499384,
-            0.00000000,
-        ],
-        [
-            -0.00000000,
-            0.02358234,
-            0.02866248,
-            0.04372230,
-            0.02373747,
-            0.04001464,
-            0.06215455,
-            0.42344655,
-            0.31899128,
-            0.00000000,
+            [0.00504770, 0.03618900, 0.01526421, 0.03993620, 0.00956498],
+            [0.00497981, 0.02794474, 0.01086599, 0.02746955, 0.01440409],
+            [0.00554919, 0.04497712, 0.01920990, 0.07791090, 0.06076699],
+            [0.02556821, 0.04640190, 0.01669155, 0.11072043, 0.10279422],
+            [0.04707009, 0.04062609, 0.03747602, 0.05570664, 0.32021366],
+            [0.04091923, 0.04322022, 0.03890677, 0.07595786, 0.18095830],
         ],
     ]
-
-    ref_freq_points = [
-        0.00000000,
-        3.41024688,
-        6.82049376,
-        10.23074063,
-        13.64098751,
-        17.05123439,
-        20.46148127,
-        23.87172814,
-        27.28197502,
-        30.69222190,
-    ]
-
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    if with_given_freq_points:
-        ise_params = si_pbesol.run_imag_self_energy(
-            si_pbesol.grid.grg2bzg[[1, 103]],
-            [
-                300,
-            ],
-            frequency_points=ref_freq_points,
-        )
-    else:
-        ise_params = si_pbesol.run_imag_self_energy(
-            si_pbesol.grid.grg2bzg[[1, 103]],
-            [
-                300,
-            ],
-            num_frequency_points=10,
-        )
-
-    # print(",".join([f"{val:.8f}" for val in fpoints]))
-    # for line in gammas.reshape(-1, 10):
-    #     print("[", ",".join([f"{val:.8f}" for val in line]), "],")
-
-    np.testing.assert_allclose(
-        ref_gammas, ise_params.gammas.reshape(-1, 10), rtol=0, atol=1e-2
-    )
-    np.testing.assert_allclose(
-        ref_freq_points, ise_params.frequency_points.ravel(), rtol=0, atol=1e-5
-    )
+    gammas = _get_gammas(si_pbesol, [1, 7], frequency_points=[5, 10, 15, 20, 25])
+    np.testing.assert_allclose(gammas, ref_gammas, rtol=0, atol=1e-6)
 
 
-def test_imag_self_energy_npoints_with_sigma(si_pbesol: Phono3py):
-    """Imaginary part of self energy spectrum of Si.
-
-    * at 10 frequency points sampled uniformly.
-    * with smearing method
-
-    """
-    ref_freq_points = [
-        0.00000000,
-        3.45491354,
-        6.90982709,
-        10.36474063,
-        13.81965418,
-        17.27456772,
-        20.72948127,
-        24.18439481,
-        27.63930835,
-        31.09422190,
-    ]
+def test_imag_self_energy_si_sigma(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
+):
+    """Gamma of Si at frequency points with the smearing method."""
     ref_gammas = [
         [
-            0.00000000,
-            0.00041506,
-            0.00143965,
-            0.00825963,
-            0.00202149,
-            0.00732327,
-            0.00389552,
-            0.00641912,
-            0.00297687,
-            0.00000000,
+            [0.00106894, 0.01388319, 0.00284183, 0.01212335, 0.00551745],
+            [0.00106894, 0.01388319, 0.00284183, 0.01212335, 0.00551745],
+            [0.00120692, 0.02219543, 0.00904360, 0.02585160, 0.15837293],
+            [0.01453507, 0.04061902, 0.05946300, 0.08332315, 0.75980923],
+            [0.01729473, 0.02621102, 0.06837850, 0.10578269, 0.39782835],
+            [0.01729473, 0.02621102, 0.06837850, 0.10578269, 0.39782835],
         ],
         [
-            0.00000000,
-            0.00041506,
-            0.00143965,
-            0.00825963,
-            0.00202149,
-            0.00732327,
-            0.00389552,
-            0.00641912,
-            0.00297687,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00072570,
-            0.00711098,
-            0.00931416,
-            0.00202686,
-            0.01269001,
-            0.01155621,
-            0.02333201,
-            0.11729894,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02248240,
-            0.05500631,
-            0.04347097,
-            0.02239399,
-            0.02385814,
-            0.05584392,
-            0.43672628,
-            0.84641772,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.01984028,
-            0.04361189,
-            0.04446874,
-            0.03551081,
-            0.03076592,
-            0.04043030,
-            0.48284919,
-            0.80928445,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.01984028,
-            0.04361189,
-            0.04446874,
-            0.03551081,
-            0.03076592,
-            0.04043030,
-            0.48284919,
-            0.80928445,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00224317,
-            0.00332166,
-            0.03220828,
-            0.00890233,
-            0.02594953,
-            0.01011824,
-            0.02358940,
-            0.01242541,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00288804,
-            0.00431127,
-            0.02580087,
-            0.00947799,
-            0.02570167,
-            0.01128341,
-            0.03736793,
-            0.02378157,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00557189,
-            0.00977275,
-            0.04893809,
-            0.01551857,
-            0.04776112,
-            0.05419744,
-            0.06642549,
-            0.20193208,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02259670,
-            0.02942983,
-            0.04584053,
-            0.02090207,
-            0.04959725,
-            0.10131908,
-            0.22198722,
-            0.49220668,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02347494,
-            0.03243416,
-            0.04077649,
-            0.03005826,
-            0.04951265,
-            0.06012485,
-            0.41587615,
-            0.52890177,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.02646648,
-            0.03039681,
-            0.04291884,
-            0.02722076,
-            0.03705847,
-            0.08995939,
-            0.32617655,
-            0.50774483,
-            0.00000000,
+            [0.00240633, 0.02142477, 0.00836786, 0.04995985, 0.01688936],
+            [0.00391081, 0.02110833, 0.01038737, 0.02956545, 0.02642630],
+            [0.00677967, 0.03878653, 0.02527529, 0.07456542, 0.14756309],
+            [0.01617728, 0.02998108, 0.01943829, 0.11415742, 0.16769504],
+            [0.02734385, 0.01783899, 0.04586382, 0.07277084, 0.48673308],
+            [0.02861336, 0.01793521, 0.03939038, 0.13767427, 0.33999816],
         ],
     ]
-
-    si_pbesol.sigmas = [
-        0.1,
-    ]
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    ise_params = si_pbesol.run_imag_self_energy(
-        si_pbesol.grid.grg2bzg[[1, 103]],
-        [
-            300,
-        ],
-        num_frequency_points=10,
-    )
-
-    # print(",".join([f"{val:.8f}" for val in fpoints]))
-    # for line in gammas.reshape(-1, 10):
-    #     print("[", ",".join([f"{val:.8f}" for val in line]), "],")
-
-    np.testing.assert_allclose(
-        ref_gammas, ise_params.gammas.reshape(-1, 10), rtol=0, atol=1e-2
-    )
-    np.testing.assert_allclose(
-        ref_freq_points, ise_params.frequency_points.ravel(), rtol=0, atol=1e-5
-    )
-    si_pbesol.sigmas = None
+    monkeypatch.setattr(si_pbesol, "sigmas", [0.1])
+    gammas = _get_gammas(si_pbesol, [1, 7], frequency_points=[5, 10, 15, 20, 25])
+    np.testing.assert_allclose(gammas, ref_gammas, rtol=0, atol=1e-6)
 
 
-def test_imag_self_energy_detailed(si_pbesol: Phono3py):
-    """Imaginary part of self energy spectrum of Si.
+@pytest.mark.parametrize("sigma", [None, 0.1])
+def test_imag_self_energy_num_frequency_points(
+    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch, sigma: float | None
+):
+    """Frequency points cover twice the maximum phonon frequency.
 
-    * specified frequency points
-    * contribution from each triplet is returned.
+    The range is extended by 4 sigma with the smearing method, and by 0.5%.
 
     """
-    ref_detailed_gamma = [
-        0.00000000,
-        0.00653802,
-        0.02363130,
-        0.01692507,
-        0.01004761,
-        0.02173881,
-        0.01858746,
-        0.16194774,
-        0.09666959,
-        0.00000000,
-    ]
-    ref_freq_points = [
-        0.00000000,
-        3.41024688,
-        6.82049376,
-        10.23074063,
-        13.64098751,
-        17.05123439,
-        20.46148127,
-        23.87172814,
-        27.28197502,
-        30.69222190,
-    ]
-    si_pbesol.mesh_numbers = [9, 9, 9]
+    monkeypatch.setattr(si_pbesol, "sigmas", [sigma])
+    si_pbesol.mesh_numbers = [4, 4, 4]
     si_pbesol.init_phph_interaction()
-    ise_params = si_pbesol.run_imag_self_energy(
-        si_pbesol.grid.grg2bzg[
-            [
-                1,
-            ]
-        ],
-        [
-            300,
-        ],
-        frequency_points=ref_freq_points,
-        keep_gamma_detail=True,
-    )
-    print(
-        ",".join(
-            [
-                f"{val:.8f}"
-                for val in ise_params.detailed_gammas[0][0, 0].sum(axis=(1, 2, 3, 4))
-            ]
-        )
-    )
-
-    np.testing.assert_allclose(
-        ref_detailed_gamma,
-        ise_params.detailed_gammas[0][0, 0].sum(axis=(1, 2, 3, 4)),
-        rtol=0,
-        atol=1e-2,
-    )
+    values = si_pbesol.run_imag_self_energy([1], [300], num_frequency_points=5)
+    max_frequency = si_pbesol.phph_interaction.phonons.frequencies.max()
+    f_max = (2 * max_frequency + 4 * (sigma or 0)) * 1.005
+    np.testing.assert_allclose(values.frequency_points, np.linspace(0, f_max, 5))
 
 
 @pytest.mark.parametrize("sigma", [None, 0.1])
@@ -677,20 +157,33 @@ def test_ImagSelfEnergy_detailed_frequency_points(
     np.testing.assert_allclose(ise_N + ise_U, total, rtol=1e-10, atol=1e-14)
 
 
-def test_imag_self_energy_at_bands_detailed_sigmas(
-    si_pbesol: Phono3py, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("frequency_points", [None, [5, 10, 15]])
+def test_imag_self_energy_detailed_sigmas(
+    si_pbesol: Phono3py,
+    monkeypatch: pytest.MonkeyPatch,
+    frequency_points: list[float] | None,
 ):
-    """The detailed values of each sigma and temperature sum up to gamma."""
+    """The detailed values of each sigma and temperature sum up to gamma.
+
+    Without frequency_points, they are calculated at the phonon frequencies.
+
+    """
     monkeypatch.setattr(si_pbesol, "sigmas", [None, 0.5])
     si_pbesol.mesh_numbers = [4, 4, 4]
     si_pbesol.init_phph_interaction()
     values = si_pbesol.run_imag_self_energy(
-        [1], [100, 300, 500], frequency_points_at_bands=True, keep_gamma_detail=True
+        [1],
+        [100, 300, 500],
+        frequency_points=frequency_points,
+        frequency_points_at_bands=frequency_points is None,
+        keep_gamma_detail=True,
     )
     pp = si_pbesol.phph_interaction
-    detailed_sum = np.einsum(
-        "t,sktbij->skb", pp.triplets_at_q.weights, values.detailed_gammas[0]
-    )
+    detailed = values.detailed_gammas[0]
+    if frequency_points is None:
+        detailed_sum = np.einsum("t,sktbij->skb", pp.triplets_at_q.weights, detailed)
+    else:
+        detailed_sum = np.einsum("t,skftbij->skbf", pp.triplets_at_q.weights, detailed)
     for i in range(2):
         averaged_sum = average_by_degeneracy(
             detailed_sum[i], pp.band_indices, pp.phonons.degenerate_ids[1]
@@ -861,552 +354,85 @@ def test_imag_self_energy_gamma_detail_band_index(
     )
 
 
-@pytest.mark.parametrize("scattering_class", [1, 2])
-def test_imag_self_energy_scat_classes(si_pbesol: Phono3py, scattering_class: int):
-    """Imaginary part of self energy spectrum of Si.
+def test_imag_self_energy_scat_classes(si_pbesol: Phono3py):
+    """Gamma is the sum of the contributions of scattering event classes 1 and 2.
 
-    * specified frequency points
-    * scattering event class 1
-
-    """
-    gammas_classes = [
-        [
-            0.00000000,
-            0.00050914,
-            0.00157211,
-            0.00563846,
-            0.00015305,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00050914,
-            0.00157211,
-            0.00563846,
-            0.00015305,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00085927,
-            0.00259949,
-            0.00534777,
-            0.00032918,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.01895563,
-            0.01821133,
-            0.01325340,
-            0.00019835,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.02035501,
-            0.01816242,
-            0.01117072,
-            0.00020856,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.02035501,
-            0.01816242,
-            0.01117072,
-            0.00020856,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            -0.00000000,
-            0.00231716,
-            0.00298696,
-            0.03268244,
-            0.00004072,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00262906,
-            0.00348700,
-            0.02574137,
-            0.00005105,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00525958,
-            0.00633951,
-            0.03649681,
-            0.00007564,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.02085635,
-            0.01763752,
-            0.03894488,
-            0.00003533,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.02212879,
-            0.02748914,
-            0.01944958,
-            0.00004234,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            -0.00000000,
-            0.02358234,
-            0.02205344,
-            0.02055215,
-            0.00003810,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00000683,
-            0.00037207,
-            0.00050845,
-            0.00146778,
-            0.00970749,
-            0.00353066,
-            0.00731984,
-            0.00162686,
-            0.00000000,
-            0.00000000,
-            0.00000683,
-            0.00037207,
-            0.00050845,
-            0.00146778,
-            0.00970749,
-            0.00353066,
-            0.00731984,
-            0.00162686,
-            0.00000000,
-            0.00000000,
-            0.00002638,
-            0.00396814,
-            0.00332857,
-            0.00137407,
-            0.01690743,
-            0.01349900,
-            0.02901140,
-            0.01273512,
-            0.00000000,
-            0.00000000,
-            0.00023118,
-            0.03476451,
-            0.02979964,
-            0.02785536,
-            0.04377473,
-            0.06225918,
-            0.50035489,
-            0.27502450,
-            0.00000000,
-            0.00000000,
-            0.00030731,
-            0.03114938,
-            0.03096873,
-            0.02886262,
-            0.05228489,
-            0.03443653,
-            0.50724519,
-            0.28034918,
-            0.00000000,
-            0.00000000,
-            0.00030731,
-            0.03114938,
-            0.03096873,
-            0.02886262,
-            0.05228489,
-            0.03443653,
-            0.50724519,
-            0.28034918,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00056639,
-            0.00220827,
-            0.00705496,
-            0.02008815,
-            0.01662680,
-            0.02924063,
-            0.01043312,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00033174,
-            0.00194766,
-            0.00821226,
-            0.01980611,
-            0.01719952,
-            0.03277970,
-            0.01787071,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00254819,
-            0.01274535,
-            0.01399022,
-            0.03184290,
-            0.05631297,
-            0.06688341,
-            0.08304821,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.01035668,
-            0.01191994,
-            0.02053046,
-            0.04031371,
-            0.09202142,
-            0.25428652,
-            0.26568153,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00413498,
-            0.02716973,
-            0.03064807,
-            0.04365270,
-            0.05690000,
-            0.46061428,
-            0.32499384,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00660905,
-            0.02317015,
-            0.02369937,
-            0.04001464,
-            0.06215455,
-            0.42344655,
-            0.31899128,
-            0.00000000,
-        ],
-    ]
-
-    freq_points = [
-        0.00000000,
-        3.41024688,
-        6.82049376,
-        10.23074063,
-        13.64098751,
-        17.05123439,
-        20.46148127,
-        23.87172814,
-        27.28197502,
-        30.69222190,
-    ]
-
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    ise_params = si_pbesol.run_imag_self_energy(
-        si_pbesol.grid.grg2bzg[[1, 103]],
-        [
-            300,
-        ],
-        frequency_points=freq_points,
-        scattering_event_class=scattering_class,
-    )
-
-    # print(",".join([f"{val:.8f}" for val in gammas.ravel()]))
-
-    np.testing.assert_allclose(
-        gammas_classes[scattering_class - 1],
-        ise_params.gammas.ravel(),
-        rtol=0,
-        atol=1e-2,
-    )
-
-
-def test_imag_self_energy_nacl_npoints(nacl_pbe: Phono3py):
-    """Imaginary part of self energy spectrum of NaCl.
-
-    * at 10 frequency points sampled uniformly.
+    Only class 2, where omega is the sum of two phonon frequencies, contributes
+    above the maximum phonon frequency.
 
     """
-    ref_freq_points_nacl = [
-        0.0,
-        1.63223063,
-        3.26446125,
-        4.89669188,
-        6.5289225,
-        8.16115313,
-        9.79338375,
-        11.42561438,
-        13.057845,
-        14.69007563,
-    ]
-    ref_gammas_nacl = [
-        -0.00000000,
-        0.03444344,
-        0.00296190,
-        0.00995132,
-        0.04048613,
-        0.12896394,
-        0.30069255,
-        0.03939077,
-        0.00239450,
-        0.00000000,
-        -0.00000000,
-        0.03444344,
-        0.00296190,
-        0.00995132,
-        0.04048613,
-        0.12896394,
-        0.30069255,
-        0.03939077,
-        0.00239450,
-        0.00000000,
-        -0.00000000,
-        0.00657903,
-        0.00226484,
-        0.00981263,
-        0.03409971,
-        0.09241457,
-        0.14150024,
-        0.01741770,
-        0.00662391,
-        0.00000000,
-        0.00000000,
-        0.21066682,
-        0.10639954,
-        0.03332928,
-        0.58912853,
-        0.88915724,
-        0.22361111,
-        0.00218072,
-        0.00007959,
-        0.00000000,
-        0.00000000,
-        0.21066682,
-        0.10639954,
-        0.03332928,
-        0.58912853,
-        0.88915724,
-        0.22361111,
-        0.00218072,
-        0.00007959,
-        0.00000000,
-        0.00000000,
-        0.12276466,
-        0.06860480,
-        0.02233716,
-        0.39686549,
-        0.59869124,
-        0.09705438,
-        0.00638271,
-        0.00004106,
-        0.00000000,
-        0.00000000,
-        0.02849354,
-        0.00857747,
-        0.00732109,
-        0.03185655,
-        0.10739965,
-        0.19867896,
-        0.03666808,
-        0.00156201,
-        0.00000000,
-        -0.00000000,
-        0.08982201,
-        0.02720259,
-        0.01733289,
-        0.08427259,
-        0.47096454,
-        0.44401037,
-        0.13185056,
-        0.01080419,
-        0.00000000,
-        -0.00000000,
-        0.19565691,
-        0.04806971,
-        0.03224006,
-        0.19087573,
-        1.03600654,
-        0.25216106,
-        0.12383447,
-        0.00063831,
-        0.00000000,
-        -0.00000000,
-        0.13720381,
-        0.04404631,
-        0.04538619,
-        0.11331213,
-        0.65756232,
-        0.35607291,
-        0.06603592,
-        0.00422206,
-        0.00000000,
-        -0.00000000,
-        0.19857224,
-        0.11162084,
-        0.02398068,
-        0.45400316,
-        0.84250476,
-        0.30483417,
-        0.02484116,
-        0.00060345,
-        0.00000000,
-        -0.00000000,
-        0.14296266,
-        0.04254436,
-        0.03358157,
-        0.18849049,
-        0.62321643,
-        0.22408437,
-        0.04408339,
-        0.00022909,
-        0.00000000,
-    ]
+    total, class_1, class_2 = (
+        _get_gammas(
+            si_pbesol,
+            [1, 7],
+            frequency_points=[5, 10, 20],
+            scattering_event_class=scattering_event_class,
+        )
+        for scattering_event_class in (None, 1, 2)
+    )
+    np.testing.assert_allclose(class_1 + class_2, total, rtol=0, atol=1e-12)
+    assert si_pbesol.phph_interaction.phonons.frequencies.max() < 20
+    np.testing.assert_array_equal(class_1[:, :, 2], 0)
+    assert (class_2[:, :, 2] > 1e-3).all()
+    assert class_1[:, :, :2].max() > 1e-3
 
-    nacl_pbe.mesh_numbers = [9, 9, 9]
-    nacl_pbe.init_phph_interaction()
-    ise_params = nacl_pbe.run_imag_self_energy(
-        nacl_pbe.grid.grg2bzg[[1, 103]],
+
+def test_imag_self_energy_nacl(nacl_pbe: Phono3py):
+    """Gamma of NaCl at frequency points with the tetrahedron method."""
+    ref_gammas = [
         [
-            300,
+            [0.06486345, 0.00560833, 0.04692287, 0.26132848, 0.32691478],
+            [0.06486345, 0.00560833, 0.04692287, 0.26132848, 0.32691478],
+            [0.01607048, 0.00573825, 0.04009769, 0.12350867, 0.14030869],
+            [0.24706958, 0.04612157, 0.21095848, 1.33526686, 0.23995636],
+            [0.24706958, 0.04612157, 0.21095848, 1.33526686, 0.23995636],
+            [0.14771891, 0.02147397, 0.18958069, 0.97194350, 0.04649663],
         ],
-        num_frequency_points=10,
+        [
+            [0.03554497, 0.00428600, 0.03113809, 0.15531522, 0.26553480],
+            [0.04790170, 0.00589243, 0.04397234, 0.29307879, 0.23064738],
+            [0.14058758, 0.02050076, 0.12330572, 0.83289773, 0.20738244],
+            [0.15890185, 0.02865335, 0.09700294, 0.86600557, 0.29907608],
+            [0.22856394, 0.03227085, 0.21141215, 1.01101608, 0.24343847],
+            [0.11914729, 0.01738498, 0.15676721, 0.63373653, 0.14582152],
+        ],
+    ]
+    gammas = _get_gammas(nacl_pbe, [1, 7], frequency_points=[2, 4, 6, 8, 10])
+    np.testing.assert_allclose(gammas, ref_gammas, rtol=0, atol=1e-6)
+
+
+def test_imag_self_energy_nacl_nac(nacl_pbe: Phono3py):
+    """Gamma of NaCl at q->0 with the direction for non-analytical term correction."""
+    ref_gammas = [
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [0.21501258, 0.04323989, 0.23492916, 0.81864898, 0.35733391],
+        [0.21501258, 0.04323989, 0.23492916, 0.81864898, 0.35733391],
+        [0.13329453, 0.02680606, 0.14564158, 0.50751185, 0.22152497],
+    ]
+    gammas = _get_gammas(
+        nacl_pbe, [0], nac_q_direction=[1, 0, 0], frequency_points=[2, 4, 6, 8, 10]
     )
-
-    # print(",".join([f"{val:.8f}" for val in gammas.ravel()]))
-
-    np.testing.assert_allclose(
-        ref_gammas_nacl, ise_params.gammas.ravel(), rtol=0, atol=2e-2
-    )
-    np.testing.assert_allclose(
-        ref_freq_points_nacl, ise_params.frequency_points.ravel(), rtol=0, atol=1e-5
-    )
+    np.testing.assert_allclose(gammas[0], ref_gammas, rtol=0, atol=1e-6)
 
 
-def test_imag_self_energy_nacl_nac_npoints(nacl_pbe: Phono3py):
-    """Imaginary part of self energy spectrum of NaCl.
+def _get_gammas(
+    ph3: Phono3py,
+    grid_points: list[int],
+    nac_q_direction: list[float] | None = None,
+    **kwargs,
+) -> np.ndarray:
+    """Return gammas at 300 K on the 5x5x5 mesh.
 
-    * at 10 frequency points sampled uniformly.
-    * at q->0
+    grid_points are indices of generalized regular grid. kwargs are passed to
+    run_imag_self_energy. shape=(grid_points, bands[, frequency_points])
 
     """
-    ref_freq_points_nacl_nac = [
-        0.0,
-        1.63223063,
-        3.26446125,
-        4.89669188,
-        6.5289225,
-        8.16115313,
-        9.79338375,
-        11.42561438,
-        13.057845,
-        14.69007563,
-    ]
-    ref_gammas_nacl_nac = [
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        -0.00000000,
-        0.20515277,
-        0.10909453,
-        0.03621036,
-        0.69387687,
-        1.04033956,
-        0.24559392,
-        0.00013794,
-        0.00000000,
-        0.00000000,
-        -0.00000000,
-        0.20515277,
-        0.10909453,
-        0.03621036,
-        0.69387687,
-        1.04033956,
-        0.24559392,
-        0.00013794,
-        0.00000000,
-        0.00000000,
-        0.00000000,
-        0.12702162,
-        0.06721975,
-        0.02254801,
-        0.43358877,
-        0.65296584,
-        0.15225307,
-        0.00008361,
-        0.00000000,
-        0.00000000,
-    ]
-
-    nacl_pbe.mesh_numbers = [9, 9, 9]
-    nacl_pbe.init_phph_interaction(nac_q_direction=[1, 0, 0])
-    ise_params = nacl_pbe.run_imag_self_energy(
-        [nacl_pbe.grid.gp_Gamma], [300], num_frequency_points=10
-    )
-
-    # print(",".join([f"{val:.8f}" for val in gammas.ravel()]))
-
-    np.testing.assert_allclose(
-        ref_freq_points_nacl_nac, ise_params.frequency_points.ravel(), rtol=0, atol=1e-5
-    )
-    np.testing.assert_allclose(
-        ref_gammas_nacl_nac, ise_params.gammas.ravel(), rtol=0, atol=2e-2
-    )
+    ph3.mesh_numbers = [5, 5, 5]
+    ph3.init_phph_interaction(nac_q_direction=nac_q_direction, **V5_SETTINGS)
+    values = ph3.run_imag_self_energy(ph3.grid.grg2bzg[grid_points], [300], **kwargs)
+    return values.gammas[0, 0]
 
 
 @pytest.mark.parametrize("average_degenerate_weights", [False, True])
