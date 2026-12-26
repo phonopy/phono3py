@@ -13,51 +13,6 @@ from phono3py.other.isotope import Isotope, get_mass_variances
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon.solver import PhononData
 
-si_pbesol_iso = [
-    [
-        9.29165496e-07,
-        8.91095194e-07,
-        1.59076880e-05,
-        1.37564273e-03,
-        1.22769818e-03,
-        6.78849406e-04,
-    ],
-    [
-        3.02404246e-05,
-        1.58721060e-04,
-        3.99215630e-04,
-        1.03909232e-02,
-        4.58409106e-03,
-        2.89547273e-03,
-    ],
-]
-si_pbesol_iso_sigma = [
-    [
-        1.57262391e-06,
-        1.64031282e-06,
-        2.02007165e-05,
-        1.41999212e-03,
-        1.26361419e-03,
-        7.91243161e-04,
-    ],
-    [
-        3.10266472e-05,
-        1.53059329e-04,
-        3.80963936e-04,
-        1.05238031e-02,
-        6.72552880e-03,
-        3.21592329e-03,
-    ],
-]
-si_pbesol_grg_iso = [
-    [0.000140, 0.000162, 0.000524, 0.001383, 0.017868, 0.015051],
-    [0.000228, 0.000379, 0.000203, 0.001178, 0.010589, 0.013985],
-]
-si_pbesol_grg_iso_sigma = [
-    [0.000129, 0.000154, 0.000677, 0.001306, 0.011859, 0.010465],
-    [0.000227, 0.000395, 0.000181, 0.001216, 0.010474, 0.012425],
-]
-
 
 def test_get_mass_variances_from_primitive(si_pbesol):
     """get_mass_variances returns correct shape and regression value from primitive."""
@@ -117,88 +72,123 @@ def test_get_mass_variances_no_args_raises():
         get_mass_variances()
 
 
-@pytest.mark.parametrize("lang", ["C", "Rust"])
-def test_Phono3pyIsotope(si_pbesol, lang):
-    """Phono3pyIsotope with tetrahedron method."""
-    si_pbesol.mesh_numbers = [21, 21, 21]
+@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
+@pytest.mark.parametrize(
+    "mesh,use_grg,sigma,ref_gamma",
+    [
+        (
+            [5, 5, 5],
+            False,
+            None,
+            [
+                [
+                    9.5296353e-06,
+                    9.5296353e-06,
+                    6.7895464e-04,
+                    1.6998595e-02,
+                    2.2720203e-03,
+                    2.2720203e-03,
+                ],
+                [
+                    2.6962377e-04,
+                    4.4271694e-04,
+                    3.0179131e-04,
+                    1.1767808e-03,
+                    9.6555982e-03,
+                    1.2221470e-02,
+                ],
+            ],
+        ),
+        (
+            [5, 5, 5],
+            False,
+            0.1,
+            [
+                [
+                    7.6204360e-05,
+                    7.6204360e-05,
+                    6.2018436e-04,
+                    1.5843411e-02,
+                    4.1243356e-03,
+                    4.1243356e-03,
+                ],
+                [
+                    3.6613430e-04,
+                    6.7456903e-04,
+                    1.4559751e-03,
+                    4.4019773e-03,
+                    1.4036070e-02,
+                    1.3652837e-02,
+                ],
+            ],
+        ),
+        (
+            20,
+            True,
+            None,
+            [
+                [
+                    2.8854794e-05,
+                    2.8854794e-05,
+                    6.8925132e-05,
+                    1.0854500e-02,
+                    3.8451756e-03,
+                    3.8451756e-03,
+                ],
+                [
+                    5.1867278e-04,
+                    3.6688839e-04,
+                    1.0109313e-03,
+                    1.3378158e-03,
+                    1.0622743e-02,
+                    1.2990141e-02,
+                ],
+            ],
+        ),
+        (
+            20,
+            True,
+            0.1,
+            [
+                [
+                    4.9579209e-05,
+                    4.9579209e-05,
+                    1.4708614e-04,
+                    8.0242753e-03,
+                    4.3178810e-03,
+                    4.3178810e-03,
+                ],
+                [
+                    5.6292266e-04,
+                    2.9496959e-04,
+                    1.0997668e-03,
+                    1.5588534e-03,
+                    9.2868865e-03,
+                    1.3645032e-02,
+                ],
+            ],
+        ),
+    ],
+)
+def test_Phono3pyIsotope(si_pbesol, lang, mesh, use_grg, sigma, ref_gamma):
+    """Phono3pyIsotope with the tetrahedron and smearing methods."""
     iso = Phono3pyIsotope(
-        si_pbesol.mesh_numbers,
+        mesh,
         si_pbesol.phonon_primitive,
+        sigmas=[sigma],
+        use_grg=use_grg,
         symprec=si_pbesol.symmetry.tolerance,
+        average_degenerate_weights=True,
+        exclude_gamma_acoustic=True,
+        use_two_sided_weights=True,
+        is_symmetry_adapted=True,
         lang=lang,
         fc2=si_pbesol.fc2,
         supercell=si_pbesol.phonon_supercell,
         nac_params=si_pbesol.nac_params,
     )
-    iso.run([23, 103])
-    # print(iso.gamma[0])
-    np.testing.assert_allclose(si_pbesol_iso, iso.gamma[0], atol=3e-4)
-
-
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
-def test_Phono3pyIsotope_with_sigma(si_pbesol, lang):
-    """Phono3pyIsotope with smearing method."""
-    si_pbesol.mesh_numbers = [21, 21, 21]
-    iso = Phono3pyIsotope(
-        si_pbesol.mesh_numbers,
-        si_pbesol.phonon_primitive,
-        sigmas=[
-            0.1,
-        ],
-        symprec=si_pbesol.symmetry.tolerance,
-        lang=lang,
-        fc2=si_pbesol.fc2,
-        supercell=si_pbesol.phonon_supercell,
-        nac_params=si_pbesol.nac_params,
-    )
-    iso.run([23, 103])
-    # print(iso.gamma[0])
-    np.testing.assert_allclose(si_pbesol_iso_sigma, iso.gamma[0], atol=3e-4)
-
-
-@pytest.mark.parametrize("lang", ["C", "Rust"])
-def test_Phono3pyIsotope_grg(si_pbesol_grg, lang):
-    """Phono3pyIsotope with tetrahedron method and GR-grid."""
-    ph3 = si_pbesol_grg
-    iso = Phono3pyIsotope(
-        80,
-        ph3.phonon_primitive,
-        symprec=ph3.symmetry.tolerance,
-        use_grg=True,
-        lang=lang,
-        fc2=ph3.fc2,
-        supercell=ph3.phonon_supercell,
-        nac_params=ph3.nac_params,
-    )
-    np.testing.assert_equal(
-        iso.grid.grid_matrix, [[-15, 15, 15], [15, -15, 15], [15, 15, -15]]
-    )
-    iso.run([23, 103])
-    np.testing.assert_allclose(si_pbesol_grg_iso, iso.gamma[0], atol=3e-3)
-
-
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
-def test_Phono3pyIsotope_grg_with_sigma(si_pbesol_grg, lang):
-    """Phono3pyIsotope with smearing method and GR-grid."""
-    ph3 = si_pbesol_grg
-    iso = Phono3pyIsotope(
-        80,
-        ph3.phonon_primitive,
-        sigmas=[
-            0.1,
-        ],
-        symprec=ph3.symmetry.tolerance,
-        use_grg=True,
-        lang=lang,
-        fc2=ph3.fc2,
-        supercell=ph3.phonon_supercell,
-        nac_params=ph3.nac_params,
-    )
-    iso.run([23, 103])
-    np.testing.assert_equal(
-        iso.grid.grid_matrix, [[-15, 15, 15], [15, -15, 15], [15, 15, -15]]
-    )
-    np.testing.assert_allclose(si_pbesol_grg_iso_sigma, iso.gamma[0], atol=3e-4)
+    iso.run([1, 7])
+    np.testing.assert_allclose(iso.gamma[0], ref_gamma, rtol=1e-5)
 
 
 def test_Phono3pyIsotope_exclude_gamma_acoustic(nacl_pbe):
