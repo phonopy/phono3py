@@ -26,12 +26,11 @@ mesh = [9, 7, 9]
 
 # Reference kappa at 300 K for mesh 9x7x9 (xx, yy, zz) in W/m-K.
 # The diagonal (intra) part is identical for both variants.
-ref_intra = [3.022, 3.230, 3.234]
+ref_intra = [3.0303, 3.2380, 3.2452]
 ref_inter = {
-    "NJC23": [0.702, 0.746, 0.740],
-    "IBDB19": [0.698, 0.742, 0.736],
+    "NJC23": [0.7005, 0.7160, 0.7367],
+    "IBDB19": [0.6967, 0.7116, 0.7327],
 }
-TOLERANCE = 0.05
 
 
 @pytest.fixture(scope="module")
@@ -81,34 +80,17 @@ def namgf3_kappa(tmp_path_factory) -> dict[str, tuple[np.ndarray, np.ndarray]]:
 
 
 @pytest.mark.parametrize("transport_type", ["NJC23", "IBDB19"])
-def test_namgf3_kappa_intra(namgf3_kappa, transport_type: str):
-    """Diagonal (intra-band) kappa is the same for both variants."""
-    kappa_intra = namgf3_kappa[transport_type][0]
-    np.testing.assert_allclose(ref_intra, kappa_intra[:3], atol=TOLERANCE)
-    np.testing.assert_allclose([0, 0, 0], kappa_intra[3:], atol=TOLERANCE)
+def test_namgf3_kappa(namgf3_kappa, transport_type: str):
+    """Intra-band and inter-band kappa match the reference values.
 
-
-@pytest.mark.parametrize("transport_type", ["NJC23", "IBDB19"])
-def test_namgf3_kappa_inter(namgf3_kappa, transport_type: str):
-    """Off-diagonal (inter-band) kappa matches the reference values."""
-    kappa_inter = namgf3_kappa[transport_type][1]
-    np.testing.assert_allclose(
-        ref_inter[transport_type], kappa_inter[:3], atol=TOLERANCE
-    )
-    np.testing.assert_allclose([0, 0, 0], kappa_inter[3:], atol=TOLERANCE)
-
-
-def test_namgf3_kappa_inter_ordering(namgf3_kappa):
-    """IBDB19 inter-band kappa is below NJC23.
-
-    The variants differ only in the heat capacity matrix prefactor:
-    IBDB19 uses the geometric-mean-square ``w_j w_j'`` while NJC23 uses
-    the arithmetic-mean-square ``(w_j + w_j')^2 / 4``. Since
-    ``w_j w_j' <= (w_j + w_j')^2 / 4`` with equality only on the diagonal,
-    IBDB19 gives a strictly smaller off-diagonal contribution.
+    The variants differ only in the heat capacity matrix prefactor: IBDB19 uses
+    ``w_j w_j'`` while NJC23 uses ``(w_j + w_j')^2 / 4``. They are equal only on
+    the diagonal, so the intra-band kappa is the same, and the inter-band kappa
+    of IBDB19 is smaller.
 
     """
-    inter_njc23 = namgf3_kappa["NJC23"][1][:3]
-    inter_ibdb19 = namgf3_kappa["IBDB19"][1][:3]
-
-    assert np.all(inter_ibdb19 < inter_njc23)
+    kappa_intra, kappa_inter = namgf3_kappa[transport_type]
+    np.testing.assert_allclose(kappa_intra, ref_intra + [0, 0, 0], atol=1e-3)
+    np.testing.assert_allclose(
+        kappa_inter, ref_inter[transport_type] + [0, 0, 0], atol=1e-3
+    )

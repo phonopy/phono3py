@@ -16,6 +16,7 @@ import pytest
 
 import phono3py
 from phono3py import Phono3py
+from phono3py.phonon3.imag_self_energy import average_by_degeneracy
 
 test_dir = pathlib.Path(__file__).parents[2]
 mesh = [5, 5, 5]
@@ -121,12 +122,14 @@ def test_interband_rta_gamma_band_by_band(
 
     assert np.abs(gamma_written).max() > 1e-3
     np.testing.assert_allclose(tc.gamma, gamma_written, rtol=0, atol=1e-10)
-    # Gamma is not averaged over degenerate bands computed in different runs,
-    # so kappa differs slightly from that computed with all bands at once.
-    # xx, yy, and zz components are compared.
+    # Gamma is averaged over degenerate bands only when they are computed at once.
+    degenerate_ids = ph3.phph_interaction.phonons.degenerate_ids[tc.grid_points]
+    averaged = [
+        average_by_degeneracy(gamma, np.arange(num_band), ids)
+        for gamma, ids in zip(tc.gamma[0, 0], degenerate_ids, strict=True)
+    ]
+    np.testing.assert_allclose(averaged, tc_ref.gamma[0, 0], rtol=0, atol=1e-10)
+    # The inter-band kappa (xx, yy, zz) is almost independent of the average.
     np.testing.assert_allclose(
         tc.kappa_inter[0, 0, :3], tc_ref.kappa_inter[0, 0, :3], rtol=1e-3
-    )
-    np.testing.assert_allclose(
-        tc.kappa_intra[0, 0, :3], tc_ref.kappa_intra[0, 0, :3], rtol=3e-2
     )
