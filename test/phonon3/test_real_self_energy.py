@@ -11,42 +11,14 @@ from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.real_self_energy import ImagToReal, RealSelfEnergy
 
 
-def test_real_self_energy_with_band_indices(si_pbesol: Phono3py):
-    """Real part of self energy spectrum of Si.
-
-    * at frequencies of band indices.
-
-    """
-    ref_Delta = [
-        [
-            -0.0057326,
-            -0.0057326,
-            -0.01633157,
-            -0.14797815,
-            -0.15086179,
-            -0.15086179,
-        ],
-        [
-            -0.02080177,
-            -0.02104276,
-            -0.06575259,
-            -0.11439863,
-            -0.13666415,
-            -0.14372152,
-        ],
+def test_real_self_energy_at_bands(si_pbesol: Phono3py):
+    """Frequency shifts of Si at the phonon frequencies."""
+    ref_deltas = [
+        [-0.00961555, -0.00961555, -0.03892103, -0.14657403, -0.15313440, -0.15313440],
+        [-0.02575498, -0.01776059, -0.06924701, -0.11807897, -0.14181264, -0.13079737],
     ]
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    _, delta = si_pbesol.run_real_self_energy(
-        si_pbesol.grid.grg2bzg[[1, 103]],
-        [
-            300,
-        ],
-        write_hdf5=False,
-        frequency_points_at_bands=True,
-    )
-    # print(delta[0, 0, :])
-    np.testing.assert_allclose(ref_Delta, delta[0, 0, :], atol=0.01)
+    deltas = _get_deltas(si_pbesol, [1, 7], frequency_points_at_bands=True)
+    np.testing.assert_allclose(deltas, ref_deltas, rtol=0, atol=1e-6)
 
 
 @pytest.mark.parametrize("frequency_points", [None, [2.0, 5.0]])
@@ -77,195 +49,62 @@ def test_real_self_energy_averaged_by_degenerate_ids(
         )
 
 
-def test_real_self_energy_with_frequency_points(si_pbesol: Phono3py):
-    """Real part of self energy spectrum of Si.
+def test_real_self_energy_si(si_pbesol: Phono3py):
+    """Frequency shifts of Si at frequency points."""
+    ref_deltas = [
+        [
+            [-0.00993712, -0.00767748, -0.01917719, 0.02210059, 0.00640635],
+            [-0.00993712, -0.00767748, -0.01917719, 0.02210059, 0.00640635],
+            [-0.03014229, -0.01887726, -0.03603788, -0.00329003, 0.01847190],
+            [-0.13205881, -0.08375395, -0.14572877, -0.22519603, -0.50215067],
+            [-0.11788630, -0.06608389, -0.10122437, -0.18189342, -0.07835468],
+            [-0.11788630, -0.06608389, -0.10122437, -0.18189342, -0.07835468],
+        ],
+        [
+            [-0.02140304, -0.02447383, -0.02106723, 0.01948910, 0.02002412],
+            [-0.01658127, -0.02206800, -0.01975395, 0.01968373, -0.00145689],
+            [-0.05339802, -0.04811332, -0.06219395, -0.05562618, -0.08700247],
+            [-0.09008648, -0.08655155, -0.11855787, -0.14718464, -0.23029469],
+            [-0.10672510, -0.07313750, -0.14786026, -0.17717228, -0.23034443],
+            [-0.10723535, -0.08638803, -0.15098396, -0.15620930, -0.20621030],
+        ],
+    ]
+    deltas = _get_deltas(si_pbesol, [1, 7], frequency_points=[5, 10, 15, 20, 25])
+    np.testing.assert_allclose(deltas, ref_deltas, rtol=0, atol=1e-6)
 
-    * specified frequency points
+
+def test_real_self_energy_nacl_nac(nacl_pbe: Phono3py):
+    """Frequency shifts of NaCl at q->0 with the direction for NAC."""
+    ref_deltas = [
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [0.00000000, 0.00000000, 0.00000000, 0.00000000, 0.00000000],
+        [-0.34430021, -0.27143118, -0.97037376, -0.04340191, 0.38028067],
+        [-0.34430021, -0.27143118, -0.97037376, -0.04340191, 0.38028067],
+        [-0.21344489, -0.16827058, -0.60157185, -0.02690651, 0.23575055],
+    ]
+    deltas = _get_deltas(
+        nacl_pbe, [0], nac_q_direction=[1, 0, 0], frequency_points=[2, 4, 6, 8, 10]
+    )
+    np.testing.assert_allclose(deltas[0], ref_deltas, rtol=0, atol=1e-6)
+
+
+def _get_deltas(
+    ph3: Phono3py,
+    grid_points: list[int],
+    nac_q_direction: list[float] | None = None,
+    **kwargs,
+) -> np.ndarray:
+    """Return frequency shifts at 300 K on the 5x5x5 mesh.
+
+    grid_points are indices of generalized regular grid. kwargs are passed to
+    run_real_self_energy. shape=(grid_points, bands[, frequency_points])
 
     """
-    ref_Delta_fps = [
-        [
-            -0.00573260,
-            -0.00589756,
-            -0.00839449,
-            -0.00966402,
-            -0.00573260,
-            -0.00589756,
-            -0.00839449,
-            -0.00966402,
-            -0.01486569,
-            -0.01633157,
-            -0.01993995,
-            -0.02073417,
-            -0.15512961,
-            -0.14758526,
-            -0.14797816,
-            -0.14222444,
-            -0.15683457,
-            -0.15691468,
-            -0.15974324,
-            -0.15086181,
-            -0.15683457,
-            -0.15691468,
-            -0.15974324,
-            -0.15086181,
-        ],
-        [
-            -0.01990876,
-            -0.02077841,
-            -0.01798683,
-            -0.01933049,
-            -0.02158770,
-            -0.02193100,
-            -0.02186381,
-            -0.01877096,
-            -0.05743552,
-            -0.05244391,
-            -0.06241623,
-            -0.05643933,
-            -0.13068294,
-            -0.11925247,
-            -0.13470590,
-            -0.13105466,
-            -0.15192994,
-            -0.14204618,
-            -0.14364976,
-            -0.14173656,
-            -0.14762541,
-            -0.13904288,
-            -0.14284911,
-            -0.14112034,
-        ],
-    ]
-    si_pbesol.mesh_numbers = [9, 9, 9]
-    si_pbesol.init_phph_interaction()
-    frequency_points = [1.469947, 3.085309, 14.997187, 15.129080]
-    fps, delta = si_pbesol.run_real_self_energy(
-        si_pbesol.grid.grg2bzg[[1, 103]],
-        [
-            300,
-        ],
-        frequency_points=frequency_points,
-        write_hdf5=False,
-        frequency_points_at_bands=False,
-    )
-
-    # for b in delta[0, 0, 0]:
-    #     print("".join(f"{s:.8f}, " % s for s in b))
-    # for b in delta[0, 0, 1]:
-    #     print("".join(f"{s:.8f}, " % s for s in b))
-
-    np.testing.assert_allclose(frequency_points, fps, atol=1e-5)
-    np.testing.assert_allclose(ref_Delta_fps[0], delta[0, 0, 0].ravel(), atol=0.01)
-    np.testing.assert_allclose(ref_Delta_fps[1], delta[0, 0, 1].ravel(), atol=0.01)
-
-
-def test_real_self_energy_nacl_nac_npoints(nacl_pbe: Phono3py):
-    """Real part of self energy spectrum of NaCl.
-
-    * at 10 frequency points sampled uniformly.
-    * at q->0
-
-    """
-    ref_freq_points_nacl_nac = [
-        0.0,
-        1.63223063,
-        3.26446125,
-        4.89669188,
-        6.5289225,
-        8.16115313,
-        9.79338375,
-        11.42561438,
-        13.057845,
-        14.69007563,
-    ]
-
-    ref_delta_nacl_nac = [
-        [
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-            0.00000000,
-        ],
-        [
-            0.00000000,
-            -0.43955299,
-            -0.24659961,
-            -0.45227602,
-            -0.80296691,
-            -0.35433156,
-            0.54514663,
-            0.29417714,
-            0.16346531,
-            0.11216578,
-        ],
-        [
-            0.00000000,
-            -0.43955299,
-            -0.24659961,
-            -0.45227602,
-            -0.80296691,
-            -0.35433156,
-            0.54514663,
-            0.29417714,
-            0.16346531,
-            0.11216578,
-        ],
-        [
-            0.00000000,
-            -0.27249573,
-            -0.15287654,
-            -0.28038322,
-            -0.49778992,
-            -0.21966368,
-            0.33795727,
-            0.18237167,
-            0.10133841,
-            0.06953586,
-        ],
-    ]
-
-    nacl_pbe.mesh_numbers = [9, 9, 9]
-    nacl_pbe.init_phph_interaction(nac_q_direction=[1, 0, 0])
-    fps, delta = nacl_pbe.run_real_self_energy(
-        [nacl_pbe.grid.gp_Gamma], [300], num_frequency_points=10
-    )
-
-    # for line in delta[0, 0, 0]:
-    #     print("[", ",".join([f"{val:.8f}" for val in line]), "],")
-
-    np.testing.assert_allclose(ref_freq_points_nacl_nac, fps.ravel(), rtol=0, atol=1e-5)
-    np.testing.assert_allclose(ref_delta_nacl_nac, delta[0, 0, 0], rtol=0, atol=1e-2)
+    ph3.mesh_numbers = [5, 5, 5]
+    ph3.init_phph_interaction(nac_q_direction=nac_q_direction)
+    _, deltas = ph3.run_real_self_energy(ph3.grid.grg2bzg[grid_points], [300], **kwargs)
+    return deltas[0, 0]
 
 
 def test_real_self_energy_write_txt_default_epsilon(
