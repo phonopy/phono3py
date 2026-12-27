@@ -640,6 +640,8 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
         default=None,
         help="Disable taking average in fc3-r2q transformation around three atoms",
     )
+    # CHANGE-AT-V5: say in the help that this option has no effect.
+    # REMOVE-AT-V6
     parser.add_argument(
         "--v5",
         dest="v5",
