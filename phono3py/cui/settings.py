@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 from phonopy.cui.settings import ConfParser, Settings, fracval
 
+# REMOVE-AT-V6
 # Conf keys turned on by V5 = .TRUE. (--v5) unless given explicitly.
 V5_DEFAULT_KEYS = (
     "exclude_gamma_acoustic",
@@ -124,11 +125,13 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             self._read_file(filename)
         if args is not None:
             self._read_options(args)
-        self._set_v5_defaults()
+        self._set_v5_defaults()  # REMOVE-AT-V6
         self._parse_conf()
         self.settings = Phono3pySettings(load_phono3py_yaml=load_phono3py_yaml)
         self._set_settings(self.settings)
 
+    # CHANGE-AT-V5: only print a warning that V5 and --v5 have no effect.
+    # REMOVE-AT-V6: delete this method.
     def _set_v5_defaults(self) -> None:
         """Turn on the options that will be on by default in v5.0.
 
@@ -251,7 +254,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             elif args.use_isotope_two_sided_weights is False:
                 self._confs["isotope_two_sided_weights"] = ".false."
 
-        if "v5" in arg_list:
+        if "v5" in arg_list:  # REMOVE-AT-V6
             if args.v5:
                 self._confs["v5"] = ".true."
 

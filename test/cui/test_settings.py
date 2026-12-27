@@ -18,7 +18,7 @@ BOOLEAN_OPTIONS = {
     "average_degenerate_weights": "average_degenerate_weights",
     "isotope_two_sided_weights": "use_isotope_two_sided_weights",
 }
-V5_OPTIONS = [
+V5_OPTIONS = [  # REMOVE-AT-V6
     "exclude_gamma_acoustic",
     "symmetry_adapted",
     "average_degenerate_weights",
@@ -52,6 +52,8 @@ def test_boolean_tag(tmp_path: pathlib.Path, name: str, override: bool, expected
     assert getattr(settings, BOOLEAN_OPTIONS[name]) is expected
 
 
+# CHANGE-AT-V5: V5 and --v5 have no effect and print a warning.
+# REMOVE-AT-V6
 @pytest.mark.parametrize("v5", [False, True])
 def test_v5_option(v5: bool):
     """--v5 turns on the options that will be on by default in v5.0."""
@@ -62,6 +64,8 @@ def test_v5_option(v5: bool):
         assert getattr(settings, BOOLEAN_OPTIONS[name]) is v5
 
 
+# CHANGE-AT-V5: V5 and --v5 have no effect and print a warning.
+# REMOVE-AT-V6
 @pytest.mark.parametrize("name", V5_OPTIONS)
 def test_v5_option_overridden(name: str):
     """--no-name given with --v5 turns off only that option."""
@@ -72,6 +76,8 @@ def test_v5_option_overridden(name: str):
         assert getattr(settings, BOOLEAN_OPTIONS[other]) is (other != name)
 
 
+# CHANGE-AT-V5: V5 and --v5 have no effect and print a warning.
+# REMOVE-AT-V6
 @pytest.mark.parametrize("name", V5_OPTIONS)
 def test_v5_tag(tmp_path: pathlib.Path, name: str):
     """V5 = .TRUE. in a conf file, where a tag given as .FALSE. takes precedence."""

@@ -597,6 +597,12 @@ An option given explicitly takes priority over `--v5`. For example,
 `--v5 --no-average-degenerate-weights` turns on the other options and turns off
 the averaging over degenerate modes. See {ref}`--v5 <v5_option>`.
 
+In v5.0, these options will be on by default. `--v5` and `V5` will still be
+accepted there, so that a script with `--v5` runs without changes. They will
+have no effect in v5.0 and a warning will be printed. They will be removed in
+v6.0. After updating to v5.0, delete them from the scripts and the
+configuration files.
+
 From Python, pass each option. Pass `exclude_gamma_acoustic=True`,
 `is_symmetry_adapted=True` and `average_degenerate_weights=True` to
 `Phono3py.init_phph_interaction`, and

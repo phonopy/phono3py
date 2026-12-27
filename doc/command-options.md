@@ -809,6 +809,9 @@ The option is used only for the isotope scattering, and it has no effect with
 scattering. It is off by default, and `--no-isotope-two-sided-weights` turns it
 off explicitly. It will be on by default in v5.0, see {ref}`migration_v5`.
 
+% CHANGE-AT-V5: say that this option has no effect.
+% REMOVE-AT-V6: delete this section.
+
 (v5_option)=
 
 ### `--v5` (`V5 = .TRUE.`)
@@ -836,6 +839,10 @@ file, `V5 = .TRUE.` works in the same way, and a tag such as
 
 The Python API has no option that corresponds to `--v5`. From Python, pass each
 option, see {ref}`migration_v5`.
+
+In v5.0, the options in this list will be on by default. `--v5` and `V5` will
+still be accepted there, but they will have no effect and a warning will be
+printed. They will be removed in v6.0.
 
 (sigma_option)=
 

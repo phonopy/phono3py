@@ -21,16 +21,16 @@ from phono3py.cui.show_log import show_phono3py_settings
         ([], "", "0.01", False),
         (["--exclude-gamma-acoustic"], "", "0.0", False),
         ([], "EXCLUDE_GAMMA_ACOUSTIC = .TRUE.", "0.0", False),
-        (["--v5"], "", "0.0", False),
-        (["--v5", "--no-exclude-gamma-acoustic"], "", "0.01", False),
-        (["--v5", "--cutoff-frequency", "1e-4"], "", "0.0001", False),
+        (["--v5"], "", "0.0", False),  # REMOVE-AT-V6
+        (["--v5", "--no-exclude-gamma-acoustic"], "", "0.01", False),  # REMOVE-AT-V6
+        (["--v5", "--cutoff-frequency", "1e-4"], "", "0.0001", False),  # REMOVE-AT-V6
         (["--cutoff-frequency", "1e-4"], "", "0.0001", False),
         (["--cutoff-frequency", "0"], "", "0.0", True),
         ([], "CUTOFF_FREQUENCY = 0", "0.0", True),
         (["--cutoff-frequency", "0", "--exclude-gamma-acoustic"], "", "0.0", False),
         (["--cutoff-frequency", "0"], "EXCLUDE_GAMMA_ACOUSTIC = .TRUE.", "0.0", False),
-        (["--cutoff-frequency", "0", "--v5"], "", "0.0", False),
-        (
+        (["--cutoff-frequency", "0", "--v5"], "", "0.0", False),  # REMOVE-AT-V6
+        (  # REMOVE-AT-V6
             ["--cutoff-frequency", "0", "--v5", "--no-exclude-gamma-acoustic"],
             "",
             "0.0",
