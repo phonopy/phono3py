@@ -19,6 +19,7 @@ from phono3py import Phono3py
 from phono3py._lang import have_c_ext
 from phono3py.conductivity.calculators import LBTECalculator
 from phono3py.conductivity.factory import conductivity_calculator
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction
 
 pytest.importorskip("phonors")
@@ -41,8 +42,14 @@ def _build_interaction(
         fc3=ph3.fc3,
         cutoff_frequency=1e-4,
         lang=lang,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+            lang=lang,
+        ),
     )
-    itr.init_dynamical_matrix(ph3.fc2, ph3.phonon_supercell, ph3.phonon_primitive)
     itr.run_phonon_solver()
     return itr
 

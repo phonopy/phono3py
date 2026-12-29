@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from phonopy.harmonic.dynamical_matrix import get_dynamical_matrix
+from phonopy.harmonic.dynamical_matrix import DynamicalMatrixGL, get_dynamical_matrix
 from phonopy.phonon.grid import BZGrid
 from phonopy.physical_units import get_physical_units
 
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon.solver import (
+    run_phonon_solver_c,
     run_phonon_solver_py,
     run_phonon_solver_rust,
     run_phonon_solver_with_eigvec_rotation,
@@ -69,6 +70,26 @@ def test_run_phonon_solver_py_matches_rust(request, ph3_name, exclude_gamma_acou
             assert np.count_nonzero(frequencies[bz_grid.gp_Gamma] == 0) == 3
 
 
+def test_run_phonon_solver_c_gonze_lee(nacl_pbe):
+    """The C solver leaves the Gonze-Lee NAC to the Rust solver.
+
+    The C code does not have the real-space sum of the dipole-dipole interaction.
+
+    """
+    dm = get_dynamical_matrix(
+        nacl_pbe.fc2,
+        nacl_pbe.phonon_supercell,
+        nacl_pbe.phonon_primitive,
+        nac_params=nacl_pbe.nac_params,
+    )
+    assert isinstance(dm, DynamicalMatrixGL)
+    grid_address = np.array([[0, 0, 0], [1, 0, 0], [1, 2, 1]], dtype="int64")
+    QDinv = np.eye(3) / 4
+    frequencies, _ = run_phonon_solver_c(dm, grid_address, QDinv)
+    frequencies_rust, _ = run_phonon_solver_rust(dm, grid_address, QDinv)
+    np.testing.assert_array_equal(frequencies, frequencies_rust)
+
+
 @pytest.mark.parametrize(
     "ph3_name,mesh",
     [("si_pbesol", [4, 4, 4]), ("nacl_pbe", [4, 4, 4]), ("aln_lda", [4, 4, 3])],
@@ -106,8 +127,11 @@ def test_run_phonon_solver_with_eigvec_rotation(
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     )
     ref = GridPhonons(
-        dm,
+        ph3.fc2,
+        ph3.phonon_supercell,
+        ph3.phonon_primitive,
         bz_grid,
+        nac_params=ph3.nac_params,
         frequency_factor_to_THz=factor,
         exclude_gamma_acoustic=exclude_gamma_acoustic,
     ).phonons

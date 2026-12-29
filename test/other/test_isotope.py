@@ -3,58 +3,15 @@
 import numpy as np
 import pytest
 from phonopy.phonon.degeneracy import get_degenerate_ids
+from phonopy.phonon.grid import BZGrid
 from phonopy.structure.atoms import PhonopyAtoms
+from phonopy.structure.symmetry import Symmetry
 
 from phono3py import Phono3pyIsotope
 from phono3py.other import isotope as isotope_module
 from phono3py.other.isotope import Isotope, get_mass_variances
-from phono3py.phonon.grid_phonons import Phonons
+from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon.solver import PhononData
-
-si_pbesol_iso = [
-    [
-        9.29165496e-07,
-        8.91095194e-07,
-        1.59076880e-05,
-        1.37564273e-03,
-        1.22769818e-03,
-        6.78849406e-04,
-    ],
-    [
-        3.02404246e-05,
-        1.58721060e-04,
-        3.99215630e-04,
-        1.03909232e-02,
-        4.58409106e-03,
-        2.89547273e-03,
-    ],
-]
-si_pbesol_iso_sigma = [
-    [
-        1.57262391e-06,
-        1.64031282e-06,
-        2.02007165e-05,
-        1.41999212e-03,
-        1.26361419e-03,
-        7.91243161e-04,
-    ],
-    [
-        3.10266472e-05,
-        1.53059329e-04,
-        3.80963936e-04,
-        1.05238031e-02,
-        6.72552880e-03,
-        3.21592329e-03,
-    ],
-]
-si_pbesol_grg_iso = [
-    [0.000140, 0.000162, 0.000524, 0.001383, 0.017868, 0.015051],
-    [0.000228, 0.000379, 0.000203, 0.001178, 0.010589, 0.013985],
-]
-si_pbesol_grg_iso_sigma = [
-    [0.000129, 0.000154, 0.000677, 0.001306, 0.011859, 0.010465],
-    [0.000227, 0.000395, 0.000181, 0.001216, 0.010474, 0.012425],
-]
 
 
 def test_get_mass_variances_from_primitive(si_pbesol):
@@ -115,100 +72,123 @@ def test_get_mass_variances_no_args_raises():
         get_mass_variances()
 
 
-@pytest.mark.parametrize("lang", ["C", "Rust"])
-def test_Phono3pyIsotope(si_pbesol, lang):
-    """Phono3pyIsotope with tetrahedron method."""
-    si_pbesol.mesh_numbers = [21, 21, 21]
+@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
+@pytest.mark.parametrize(
+    "mesh,use_grg,sigma,ref_gamma",
+    [
+        (
+            [5, 5, 5],
+            False,
+            None,
+            [
+                [
+                    9.5296353e-06,
+                    9.5296353e-06,
+                    6.7895464e-04,
+                    1.6998595e-02,
+                    2.2720203e-03,
+                    2.2720203e-03,
+                ],
+                [
+                    2.6962377e-04,
+                    4.4271694e-04,
+                    3.0179131e-04,
+                    1.1767808e-03,
+                    9.6555982e-03,
+                    1.2221470e-02,
+                ],
+            ],
+        ),
+        (
+            [5, 5, 5],
+            False,
+            0.1,
+            [
+                [
+                    7.6204360e-05,
+                    7.6204360e-05,
+                    6.2018436e-04,
+                    1.5843411e-02,
+                    4.1243356e-03,
+                    4.1243356e-03,
+                ],
+                [
+                    3.6613430e-04,
+                    6.7456903e-04,
+                    1.4559751e-03,
+                    4.4019773e-03,
+                    1.4036070e-02,
+                    1.3652837e-02,
+                ],
+            ],
+        ),
+        (
+            20,
+            True,
+            None,
+            [
+                [
+                    2.8854794e-05,
+                    2.8854794e-05,
+                    6.8925132e-05,
+                    1.0854500e-02,
+                    3.8451756e-03,
+                    3.8451756e-03,
+                ],
+                [
+                    5.1867278e-04,
+                    3.6688839e-04,
+                    1.0109313e-03,
+                    1.3378158e-03,
+                    1.0622743e-02,
+                    1.2990141e-02,
+                ],
+            ],
+        ),
+        (
+            20,
+            True,
+            0.1,
+            [
+                [
+                    4.9579209e-05,
+                    4.9579209e-05,
+                    1.4708614e-04,
+                    8.0242753e-03,
+                    4.3178810e-03,
+                    4.3178810e-03,
+                ],
+                [
+                    5.6292266e-04,
+                    2.9496959e-04,
+                    1.0997668e-03,
+                    1.5588534e-03,
+                    9.2868865e-03,
+                    1.3645032e-02,
+                ],
+            ],
+        ),
+    ],
+)
+def test_Phono3pyIsotope(si_pbesol, lang, mesh, use_grg, sigma, ref_gamma):
+    """Phono3pyIsotope with the tetrahedron and smearing methods."""
     iso = Phono3pyIsotope(
-        si_pbesol.mesh_numbers,
+        mesh,
         si_pbesol.phonon_primitive,
+        sigmas=[sigma],
+        use_grg=use_grg,
         symprec=si_pbesol.symmetry.tolerance,
+        average_degenerate_weights=True,
+        exclude_gamma_acoustic=True,
+        use_two_sided_weights=True,
+        is_symmetry_adapted=True,
         lang=lang,
-    )
-    iso.init_dynamical_matrix(
-        si_pbesol.fc2,
-        si_pbesol.phonon_supercell,
-        si_pbesol.phonon_primitive,
+        fc2=si_pbesol.fc2,
+        supercell=si_pbesol.phonon_supercell,
         nac_params=si_pbesol.nac_params,
     )
-    iso.run([23, 103])
-    # print(iso.gamma[0])
-    np.testing.assert_allclose(si_pbesol_iso, iso.gamma[0], atol=3e-4)
-
-
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
-def test_Phono3pyIsotope_with_sigma(si_pbesol, lang):
-    """Phono3pyIsotope with smearing method."""
-    si_pbesol.mesh_numbers = [21, 21, 21]
-    iso = Phono3pyIsotope(
-        si_pbesol.mesh_numbers,
-        si_pbesol.phonon_primitive,
-        sigmas=[
-            0.1,
-        ],
-        symprec=si_pbesol.symmetry.tolerance,
-        lang=lang,
-    )
-    iso.init_dynamical_matrix(
-        si_pbesol.fc2,
-        si_pbesol.phonon_supercell,
-        si_pbesol.phonon_primitive,
-        nac_params=si_pbesol.nac_params,
-    )
-    iso.run([23, 103])
-    # print(iso.gamma[0])
-    np.testing.assert_allclose(si_pbesol_iso_sigma, iso.gamma[0], atol=3e-4)
-
-
-@pytest.mark.parametrize("lang", ["C", "Rust"])
-def test_Phono3pyIsotope_grg(si_pbesol_grg, lang):
-    """Phono3pyIsotope with tetrahedron method and GR-grid."""
-    ph3 = si_pbesol_grg
-    iso = Phono3pyIsotope(
-        80,
-        ph3.phonon_primitive,
-        symprec=ph3.symmetry.tolerance,
-        use_grg=True,
-        lang=lang,
-    )
-    iso.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        nac_params=ph3.nac_params,
-    )
-    np.testing.assert_equal(
-        iso.grid.grid_matrix, [[-15, 15, 15], [15, -15, 15], [15, 15, -15]]
-    )
-    iso.run([23, 103])
-    np.testing.assert_allclose(si_pbesol_grg_iso, iso.gamma[0], atol=3e-3)
-
-
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
-def test_Phono3pyIsotope_grg_with_sigma(si_pbesol_grg, lang):
-    """Phono3pyIsotope with smearing method and GR-grid."""
-    ph3 = si_pbesol_grg
-    iso = Phono3pyIsotope(
-        80,
-        ph3.phonon_primitive,
-        sigmas=[
-            0.1,
-        ],
-        symprec=ph3.symmetry.tolerance,
-        use_grg=True,
-        lang=lang,
-    )
-    iso.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        nac_params=ph3.nac_params,
-    )
-    iso.run([23, 103])
-    np.testing.assert_equal(
-        iso.grid.grid_matrix, [[-15, 15, 15], [15, -15, 15], [15, 15, -15]]
-    )
-    np.testing.assert_allclose(si_pbesol_grg_iso_sigma, iso.gamma[0], atol=3e-4)
+    iso.run([1, 7])
+    np.testing.assert_allclose(iso.gamma[0], ref_gamma, rtol=1e-5)
 
 
 def test_Phono3pyIsotope_exclude_gamma_acoustic(nacl_pbe):
@@ -218,16 +198,30 @@ def test_Phono3pyIsotope_exclude_gamma_acoustic(nacl_pbe):
         nacl_pbe.phonon_primitive,
         symprec=nacl_pbe.symmetry.tolerance,
         exclude_gamma_acoustic=True,
-    )
-    iso.init_dynamical_matrix(
-        nacl_pbe.fc2,
-        nacl_pbe.phonon_supercell,
-        nacl_pbe.phonon_primitive,
+        fc2=nacl_pbe.fc2,
+        supercell=nacl_pbe.phonon_supercell,
         nac_params=nacl_pbe.nac_params,
     )
     iso.run([iso.grid.gp_Gamma, 1])
     np.testing.assert_array_equal(iso.frequencies[0, :3], 0)
     assert (iso.frequencies[0, 3:] > 1).all()
+
+
+def test_Phono3pyIsotope_band_indices(si_pbesol):
+    """Phono3pyIsotope runs with selected bands."""
+    gammas = []
+    for band_indices in (None, [1, 4]):
+        iso = Phono3pyIsotope(
+            [7, 7, 7],
+            si_pbesol.phonon_primitive,
+            band_indices=band_indices,
+            symprec=si_pbesol.symmetry.tolerance,
+            fc2=si_pbesol.fc2,
+            supercell=si_pbesol.phonon_supercell,
+        )
+        iso.run([1, 10])
+        gammas.append(iso.gamma)
+    np.testing.assert_allclose(gammas[1], gammas[0][:, :, [1, 4]], rtol=1e-10)
 
 
 def test_Phono3pyIsotope_symmetrize_tetrahedra(aln_lda):
@@ -239,11 +233,8 @@ def test_Phono3pyIsotope_symmetrize_tetrahedra(aln_lda):
             aln_lda.phonon_primitive,
             symprec=aln_lda.symmetry.tolerance,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
-        )
-        iso.init_dynamical_matrix(
-            aln_lda.fc2,
-            aln_lda.phonon_supercell,
-            aln_lda.phonon_primitive,
+            fc2=aln_lda.fc2,
+            supercell=aln_lda.phonon_supercell,
             nac_params=aln_lda.nac_params,
         )
         iso.run([1])
@@ -274,33 +265,48 @@ def test_Isotope_python_matches_rust(
 
     """
     ph3 = request.getfixturevalue(ph3_name)
-    isotopes = {}
+    grid_phonons = _get_grid_phonons(ph3, mesh, use_grg=use_grg)
+    gammas = {}
     for lang in ("Rust", "Python"):
         iso = Isotope(
             mesh,
             ph3.phonon_primitive,
+            bz_grid=grid_phonons.bz_grid,
             symprec=ph3.symmetry.tolerance,
-            use_grg=use_grg,
             symmetrize_tetrahedra=symmetrize_tetrahedra,
             use_two_sided_weights=use_two_sided_weights,
             lang=lang,
+            phonons=grid_phonons.phonons,
         )
-        iso.init_dynamical_matrix(
-            ph3.fc2,
-            ph3.phonon_supercell,
-            ph3.phonon_primitive,
-            nac_params=ph3.nac_params,
-        )
-        isotopes[lang] = iso
+        for grid_point in (1, 10):
+            iso.set_grid_point(grid_point)
+            iso.run()
+            gammas[lang, grid_point] = iso.gamma
     for grid_point in (1, 10):
-        isotopes["Rust"].set_grid_point(grid_point)
-        isotopes["Rust"].run()
-        isotopes["Python"].set_phonons(_copy_phonons(isotopes["Rust"].phonons))
-        isotopes["Python"].set_grid_point(grid_point)
-        isotopes["Python"].run()
         np.testing.assert_allclose(
-            isotopes["Python"].gamma, isotopes["Rust"].gamma, rtol=1e-10, atol=1e-16
+            gammas["Python", grid_point],
+            gammas["Rust", grid_point],
+            rtol=1e-10,
+            atol=1e-16,
         )
+
+
+def _get_grid_phonons(ph3, mesh, use_grg=False, exclude_gamma_acoustic=False):
+    primitive = ph3.phonon_primitive
+    bz_grid = BZGrid(
+        mesh,
+        lattice=primitive.cell,
+        symmetry_dataset=Symmetry(primitive, ph3.symmetry.tolerance).dataset,
+        use_grg=use_grg,
+    )
+    return GridPhonons(
+        ph3.fc2,
+        ph3.phonon_supercell,
+        primitive,
+        bz_grid,
+        nac_params=ph3.nac_params,
+        exclude_gamma_acoustic=exclude_gamma_acoustic,
+    )
 
 
 def _copy_phonons(phonons):
@@ -311,26 +317,105 @@ def _copy_phonons(phonons):
     )
 
 
-def test_Isotope_set_phonons(si_pbesol):
+def test_Isotope_given_phonons(si_pbesol):
     """The given phonons are used without copying and without solving."""
     iso_ref = _run_isotope(si_pbesol, "Rust", False, 10)
     ref = iso_ref.phonons
-    iso = Isotope(
-        [6, 6, 6], si_pbesol.phonon_primitive, symprec=si_pbesol.symmetry.tolerance
-    )
     phonons = Phonons(
         frequencies=ref.frequencies * 2,
         eigenvectors=ref.eigenvectors.copy(),
         degenerate_ids=ref.degenerate_ids.copy(),
     )
-    iso.set_phonons(phonons)
+    iso = _run_isotope(si_pbesol, "Rust", False, 10, phonons=phonons)
     assert iso.phonons is phonons
-    iso.set_grid_point(10)
-    iso.run()
     # The scattering rate is omega^2 times the DOS, which is halved.
     np.testing.assert_allclose(iso.gamma, iso_ref.gamma * 2, rtol=1e-8, atol=1e-14)
 
 
+def test_Isotope_phonons_with_wrong_parameters(si_pbesol):
+    """The grid is required, and parameters of GridPhonons are not accepted."""
+    grid_phonons = _get_grid_phonons(si_pbesol, [4, 4, 4])
+    args = ([4, 4, 4], si_pbesol.phonon_primitive)
+    kwargs = {"phonons": grid_phonons.phonons}
+    with pytest.raises(ValueError, match="bz_grid"):
+        Isotope(*args, **kwargs)
+    kwargs["bz_grid"] = grid_phonons.bz_grid
+    Isotope(*args, **kwargs)
+    # REMOVE-AT-V5
+    for wrong in ({"frequency_factor_to_THz": 1.0}, {"exclude_gamma_acoustic": True}):
+        with pytest.raises(ValueError, match="GridPhonons"):
+            Isotope(*args, **kwargs, **wrong)
+
+
+def test_Isotope_phonons_with_nac(nacl_pbe):
+    """Phonons with NAC along a q-direction change gamma only at Gamma."""
+    grid_phonons = _get_grid_phonons(nacl_pbe, [7, 7, 7])
+    bz_grid = grid_phonons.bz_grid
+    gammas = []
+    for phonons in (
+        grid_phonons.phonons,
+        grid_phonons.copy_with_nac([1, 0, 0]).phonons,
+    ):
+        iso = Isotope(
+            [7, 7, 7], nacl_pbe.phonon_primitive, bz_grid=bz_grid, phonons=phonons
+        )
+        iso.set_grid_point(bz_grid.gp_Gamma)
+        iso.run()
+        gammas.append(iso.gamma)
+    assert abs(gammas[0][5] - gammas[1][5]) > 1e-5
+
+
+def test_Phono3pyIsotope_without_phonons(si_pbesol):
+    """RuntimeError is raised when fc2 is not given."""
+    iso = Phono3pyIsotope([4, 4, 4], si_pbesol.phonon_primitive)
+    assert iso.dynamical_matrix is None
+    with pytest.raises(RuntimeError, match="fc2 was not given"):
+        iso.run([1])
+    for kwargs in (
+        {"fc2": si_pbesol.fc2},
+        {"supercell": si_pbesol.phonon_supercell},
+    ):
+        with pytest.raises(ValueError, match="given together"):
+            Phono3pyIsotope([4, 4, 4], si_pbesol.phonon_primitive, **kwargs)
+
+
+# REMOVE-AT-V5
+def test_Phono3pyIsotope_init_dynamical_matrix_deprecated(nacl_pbe):
+    """init_dynamical_matrix gives the same result as the parameters."""
+    args = ([5, 5, 5], nacl_pbe.phonon_primitive)
+    kwargs = {"nac_params": nacl_pbe.nac_params, "frequency_scale_factor": 1.1}
+    fc2, supercell = nacl_pbe.fc2, nacl_pbe.phonon_supercell
+    iso = Phono3pyIsotope(*args, fc2=fc2, supercell=supercell, **kwargs)
+    iso_old = Phono3pyIsotope(*args)
+    with pytest.warns(DeprecationWarning, match="init_dynamical_matrix"):
+        iso_old.init_dynamical_matrix(
+            fc2, supercell, nacl_pbe.phonon_primitive, **kwargs
+        )
+    for _iso in (iso, iso_old):
+        _iso.run([1, 7])
+    np.testing.assert_array_equal(iso.frequencies, iso_old.frequencies)
+    np.testing.assert_array_equal(iso.gamma, iso_old.gamma)
+
+
+# REMOVE-AT-V5
+def test_Phono3pyIsotope_set_sigma_deprecated(si_pbesol):
+    """set_sigma emits a warning and has no effect."""
+    iso = Phono3pyIsotope(
+        [4, 4, 4],
+        si_pbesol.phonon_primitive,
+        fc2=si_pbesol.fc2,
+        supercell=si_pbesol.phonon_supercell,
+    )
+    iso.run([1])
+    gamma = iso.gamma
+    with pytest.warns(DeprecationWarning, match="set_sigma"):
+        iso.set_sigma(0.1)
+    iso.run([1])
+    np.testing.assert_array_equal(iso.gamma, gamma)
+
+
+# REMOVE-AT-V5
+@pytest.mark.filterwarnings("ignore:Isotope:DeprecationWarning")
 def test_Isotope_set_phonons_exclude_gamma_acoustic(si_pbesol):
     """The acoustic modes at Gamma are set to zero, not in the given arrays."""
     phonons = _copy_phonons(_run_isotope(si_pbesol, "Rust", False, 10).phonons)
@@ -358,20 +443,30 @@ def test_Isotope_without_phonons(si_pbesol):
     )
     assert iso.phonons is None
     iso.set_grid_point(10)
-    with pytest.raises(RuntimeError, match="init_dynamical_matrix"):
+    with pytest.raises(RuntimeError, match="not given"):
         iso.run()
 
 
+# REMOVE-AT-V5
+@pytest.mark.filterwarnings("ignore:Isotope:DeprecationWarning")
 def test_Isotope_init_dynamical_matrix_twice(si_pbesol):
     """Phonons are solved again. Scaling fc2 by 4 doubles the frequencies."""
-    iso = _run_isotope(si_pbesol, "Rust", False, 10)
-    freqs = iso.phonons.frequencies
-    iso.init_dynamical_matrix(
-        si_pbesol.fc2 * 4, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+    iso = Isotope(
+        [6, 6, 6], si_pbesol.phonon_primitive, symprec=si_pbesol.symmetry.tolerance
     )
-    np.testing.assert_allclose(iso.phonons.frequencies[10], freqs[10] * 2, rtol=1e-10)
+    freqs = []
+    for scale in (1, 4):
+        iso.init_dynamical_matrix(
+            si_pbesol.fc2 * scale,
+            si_pbesol.phonon_supercell,
+            si_pbesol.phonon_primitive,
+        )
+        freqs.append(iso.phonons.frequencies[10])
+    np.testing.assert_allclose(freqs[1], freqs[0] * 2, rtol=1e-10)
 
 
+# REMOVE-AT-V5
+@pytest.mark.filterwarnings("ignore:Isotope:DeprecationWarning")
 def test_Isotope_nac_q_direction(nacl_pbe):
     """NAC along the q-direction is used only when Gamma is the grid point.
 
@@ -406,7 +501,7 @@ def test_Isotope_nac_q_direction(nacl_pbe):
 
 # REMOVE-AT-V5
 def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
-    """get_phonons and set_phonons of arrays are deprecated but still work."""
+    """The methods to get and set phonons are deprecated but still work."""
     iso = _run_isotope(si_pbesol, "Rust", False, 10)
     with pytest.warns(DeprecationWarning, match="get_phonons"):
         frequencies, eigenvectors, phonon_done = iso.get_phonons()
@@ -418,21 +513,28 @@ def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
         symprec=si_pbesol.symmetry.tolerance,
         exclude_gamma_acoustic=True,
     )
-    iso_old.init_dynamical_matrix(
-        si_pbesol.fc2,
-        si_pbesol.phonon_supercell,
-        si_pbesol.phonon_primitive,
-        nac_params=si_pbesol.nac_params,
-    )
+    with pytest.warns(DeprecationWarning, match="init_dynamical_matrix"):
+        iso_old.init_dynamical_matrix(
+            si_pbesol.fc2,
+            si_pbesol.phonon_supercell,
+            si_pbesol.phonon_primitive,
+            nac_params=si_pbesol.nac_params,
+        )
+    with pytest.warns(DeprecationWarning, match="set_nac__qdirection"):
+        iso_old.set_nac__qdirection([1, 0, 0])
+    iso_old.set_grid_point(10)
+    iso_old.run()
+    np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
     with pytest.warns(DeprecationWarning, match="set_phonons"):
         iso_old.set_phonons(frequencies.copy(), eigenvectors.copy(), phonon_done.copy())
     iso_old.set_grid_point(10)
     iso_old.run()
     np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
-    with pytest.raises(TypeError):
+    with pytest.warns(DeprecationWarning), pytest.raises(TypeError):
         iso_old.set_phonons(frequencies)
-    with pytest.warns(DeprecationWarning, match="dm parameter"):
-        iso_old.set_phonons(iso.phonons, dm=iso.dynamical_matrix)
+    with pytest.warns(DeprecationWarning, match="set_phonons"):
+        iso_old.set_phonons(iso.phonons, dm=iso_old.dynamical_matrix)
+    assert iso_old.phonons.eigenvectors is iso.phonons.eigenvectors
 
     phonon_data = PhononData(
         frequencies=frequencies,
@@ -440,7 +542,7 @@ def test_Isotope_get_phonons_and_set_phonons_deprecated(si_pbesol):
         phonon_done=phonon_done,
         degenerate_ids=iso.phonons.degenerate_ids,
     )
-    with pytest.warns(DeprecationWarning, match="PhononData"):
+    with pytest.warns(DeprecationWarning, match="set_phonons"):
         iso_old.set_phonons(phonon_data)
     iso_old.run()
     np.testing.assert_allclose(iso_old.gamma, iso.gamma, rtol=1e-10, atol=1e-16)
@@ -476,23 +578,19 @@ def _run_isotope(
     phonons=None,
     use_two_sided_weights=False,
 ):
+    grid_phonons = _get_grid_phonons(ph3, [6, 6, 6], exclude_gamma_acoustic=True)
+    if phonons is None:
+        phonons = grid_phonons.phonons
     iso = Isotope(
         [6, 6, 6],
         ph3.phonon_primitive,
+        bz_grid=grid_phonons.bz_grid,
         symprec=ph3.symmetry.tolerance,
         average_degenerate_weights=average_degenerate_weights,
-        exclude_gamma_acoustic=True,
         use_two_sided_weights=use_two_sided_weights,
         lang=lang,
+        phonons=phonons,
     )
-    iso.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
-        nac_params=ph3.nac_params,
-    )
-    if phonons is not None:
-        iso.set_phonons(phonons)
     iso.set_grid_point(grid_point)
     iso.run()
     return iso
@@ -550,6 +648,7 @@ def test_Isotope_average_degenerate_weights_band_indices(
     Depending on the grid point, band_indices include degenerate bands or not.
 
     """
+    grid_phonons = _get_grid_phonons(si_pbesol, [6, 6, 6], exclude_gamma_acoustic=True)
     gammas = []
     for bi in (None, band_indices):
         iso = Isotope(
@@ -557,14 +656,9 @@ def test_Isotope_average_degenerate_weights_band_indices(
             si_pbesol.phonon_primitive,
             symprec=si_pbesol.symmetry.tolerance,
             band_indices=bi,
+            bz_grid=grid_phonons.bz_grid,
             average_degenerate_weights=average_degenerate_weights,
-            exclude_gamma_acoustic=True,
-        )
-        iso.init_dynamical_matrix(
-            si_pbesol.fc2,
-            si_pbesol.phonon_supercell,
-            si_pbesol.phonon_primitive,
-            nac_params=si_pbesol.nac_params,
+            phonons=grid_phonons.phonons,
         )
         iso.set_grid_point(grid_point)
         iso.run()

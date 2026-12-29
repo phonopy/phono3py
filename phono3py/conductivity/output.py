@@ -257,7 +257,9 @@ class ConductivityRTAWriter:
         gp = grid_points[i]
         sigmas = br.sigmas
         sigma_cutoff = br.sigma_cutoff_width
-        triplets, weights, _, _ = interaction.get_triplets_at_q()
+        assert interaction.triplets_at_q is not None
+        triplets = interaction.triplets_at_q.triplets
+        weights = interaction.triplets_at_q.weights
         all_triplets = get_all_triplets(gp, interaction.bz_grid)
         gamma_detail = _require_ndarray_not_none(gamma_detail, "gamma_detail")
 

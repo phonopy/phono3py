@@ -20,20 +20,16 @@ pytest.importorskip("phono3py._phono3py")
 def _build_iso(
     ph3: Phono3py, *, sigmas, lang: str, mesh=(21, 21, 21)
 ) -> Phono3pyIsotope:
-    iso = Phono3pyIsotope(
+    return Phono3pyIsotope(
         mesh,
         ph3.phonon_primitive,
         sigmas=sigmas,
         symprec=ph3.symmetry.tolerance,
         lang=lang,
-    )
-    iso.init_dynamical_matrix(
-        ph3.fc2,
-        ph3.phonon_supercell,
-        ph3.phonon_primitive,
+        fc2=ph3.fc2,
+        supercell=ph3.phonon_supercell,
         nac_params=ph3.nac_params,
     )
-    return iso
 
 
 # Spread of grid points across the BZ; enough to average out the

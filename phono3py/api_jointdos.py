@@ -59,6 +59,7 @@ class Phono3pyJointDos:
         symmetrize_tetrahedra: bool = False,
         exclude_gamma_acoustic: bool = False,
         lang: Literal["C", "Python", "Rust"] = "Rust",
+        is_symmetry_adapted: bool = False,
     ) -> None:
         """Init method.
 
@@ -139,6 +140,12 @@ class Phono3pyJointDos:
         lang : str, optional, default='Rust'
             Backend, 'C', 'Python' or 'Rust'. 'C' is deprecated, will be
             removed in v5.0, and emits a ``DeprecationWarning``.
+        is_symmetry_adapted : bool, optional, default=False
+            When True, the degenerate bands at each q-point are found from the
+            symmetry of the q-point, not from how close the frequencies are,
+            and they have the same frequency. It is not used, with
+            a warning, with the NAC method of Wang or when the primitive cell is
+            not primitive.
 
         """
         warn_if_lang_c(lang)  # REMOVE-AT-V5
@@ -182,6 +189,7 @@ class Phono3pyJointDos:
         self._log_level = log_level
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
         self._exclude_gamma_acoustic = exclude_gamma_acoustic
+        self._is_symmetry_adapted = is_symmetry_adapted
         if lang in ("C", "Rust"):
             lang = resolve_lang(lang)
         self._lang: Literal["C", "Python", "Rust"] = lang
@@ -273,6 +281,8 @@ class Phono3pyJointDos:
             log_level=self._log_level,
             symmetrize_tetrahedra=self._symmetrize_tetrahedra,
             exclude_gamma_acoustic=self._exclude_gamma_acoustic,
+            primitive_symmetry=self._primitive_symmetry,
+            is_symmetry_adapted=self._is_symmetry_adapted,
             lang=self._lang,
         )
         if self._log_level:
@@ -340,7 +350,8 @@ class Phono3pyJointDos:
             jdos.set_grid_point(gp)
 
             if self._log_level:
-                weights = jdos.get_triplets_at_q()[1]
+                assert jdos.triplets_at_q is not None
+                weights = jdos.triplets_at_q.weights
                 print(
                     "======================= "
                     "Grid point %d (%d/%d) "
@@ -349,7 +360,6 @@ class Phono3pyJointDos:
                 adrs = jdos.bz_grid.addresses[gp]
                 q = np.dot(adrs, self._bz_grid.QDinv.T)
                 print("q-point: (%5.2f %5.2f %5.2f)" % tuple(q))
-                assert weights is not None
                 print("Number of triplets: %d" % len(weights))
                 print("Frequency")
                 assert jdos.phonons is not None

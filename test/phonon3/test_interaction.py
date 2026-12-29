@@ -11,6 +11,7 @@ from phonopy.phonon.degeneracy import degenerate_sets
 from phonopy.structure.cells import get_smallest_vectors
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon.solver import zero_gamma_acoustic_frequencies
 from phono3py.phonon3.interaction import Interaction
 
@@ -168,9 +169,8 @@ def test_interaction_at_gamma_triplets(nacl_pbe: Phono3py, is_mesh_symmetry: boo
         if nac_q_direction is not None:
             itr = itr.get_interaction_at_gamma(nac_q_direction)
         itr.set_grid_point(0)
-        triplets, weights = itr.get_triplets_at_q()[:2]
-        assert weights.sum() == 125
-        num_triplets.append(len(triplets))
+        assert itr.triplets_at_q.weights.sum() == 125
+        num_triplets.append(len(itr.triplets_at_q.triplets))
     if is_mesh_symmetry:
         assert num_triplets[0] < num_triplets[1] < 125
     else:
@@ -184,12 +184,12 @@ def test_interaction_at_gamma_does_not_change_original(nacl_pbe: Phono3py):
     itr.run()
     freqs_ref = itr.phonons.frequencies.copy()
     eigvecs_ref = itr.phonons.eigenvectors.copy()
-    triplets_ref = itr.get_triplets_at_q()[0].copy()
+    triplets_ref = itr.triplets_at_q.triplets.copy()
     strength_ref = itr.interaction_strength.copy()
 
     itr_gamma = itr.get_interaction_at_gamma([1, 0, 0])
     assert itr_gamma.interaction_strength is None
-    assert itr_gamma.get_triplets_at_q()[0] is None
+    assert itr_gamma.triplets_at_q is None
     assert itr_gamma.fc3 is itr.fc3
     itr_gamma.set_grid_point(0)
     itr_gamma.run()
@@ -199,7 +199,7 @@ def test_interaction_at_gamma_does_not_change_original(nacl_pbe: Phono3py):
 
     np.testing.assert_array_equal(itr.phonons.frequencies, freqs_ref)
     np.testing.assert_array_equal(itr.phonons.eigenvectors, eigvecs_ref)
-    np.testing.assert_array_equal(itr.get_triplets_at_q()[0], triplets_ref)
+    np.testing.assert_array_equal(itr.triplets_at_q.triplets, triplets_ref)
     np.testing.assert_array_equal(itr.interaction_strength, strength_ref)
 
 
@@ -275,6 +275,50 @@ def test_solve_by_rotation_deprecated(nacl_pbe: Phono3py):
         )
 
 
+def test_set_grid_point_discards_previous_results(si_pbesol: Phono3py):
+    """Nothing calculated at the previous grid point is left."""
+    itr = _get_irt(si_pbesol, [4, 4, 4])
+    itr.set_grid_point(1)
+    itr.run()
+    itr.set_grid_point(2)
+    assert itr.interaction_strength is None
+    with pytest.raises(RuntimeError, match="Run Interaction.run"):
+        _ = itr.averaged_interaction
+
+
+# REMOVE-AT-V5
+def test_get_triplets_at_q_deprecated(si_pbesol: Phono3py):
+    """get_triplets_at_q and store_triplets_map are deprecated."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")
+    with pytest.warns(DeprecationWarning, match="store_triplets_map"):
+        itr.set_grid_point(1, store_triplets_map=False)
+    with pytest.warns(DeprecationWarning, match="Use the triplets_at_q attribute"):
+        triplets, weights, triplets_map, q_map = itr.get_triplets_at_q()
+    assert triplets is itr.triplets_at_q.triplets
+    assert weights is itr.triplets_at_q.weights
+    assert triplets_map is itr.triplets_at_q.triplets_map
+    assert q_map is itr.triplets_at_q.q_map
+
+
+def test_symmetrize_fc3q_ignores_g_zero(si_pbesol: Phono3py):
+    """All elements are calculated, and zero_value_positions is None."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="Rust")
+    itr.set_grid_point(1)
+    itr.run()
+    strength_ref = itr.interaction_strength.copy()
+    itr.run(g_zero=np.ones(strength_ref.shape, dtype="byte", order="C"))
+    np.testing.assert_array_equal(itr.interaction_strength, strength_ref)
+    assert itr.zero_value_positions is None
+
+
+# REMOVE-AT-V5
+def test_symmetrize_fc3q_not_supported_with_c(si_pbesol: Phono3py):
+    """The C backend gives wrong values, and it is not allowed."""
+    pytest.importorskip("phono3py._phono3py")
+    with pytest.raises(RuntimeError, match="symmetrize_fc3q is not supported"):
+        _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="C")
+
+
 # REMOVE-AT-V5
 def test_delete_interaction_strength_deprecated(si_pbesol: Phono3py):
     """The deprecated method warns and deletes the interaction strength."""
@@ -347,6 +391,7 @@ def _get_irt(
     lang: Literal["C", "Python", "Rust"] = "C",
     exclude_gamma_acoustic: bool = False,
     is_mesh_symmetry: bool = True,
+    symmetrize_fc3q: bool = False,
 ):
     ph3.mesh_numbers = mesh
     assert ph3.grid is not None
@@ -357,23 +402,19 @@ def _get_irt(
         fc3=ph3.fc3,
         make_r0_average=make_r0_average,
         cutoff_frequency=1e-4,
-        exclude_gamma_acoustic=exclude_gamma_acoustic,
         is_mesh_symmetry=is_mesh_symmetry,
+        symmetrize_fc3q=symmetrize_fc3q,
         lang=lang,
-    )
-    if nac_params is None:
-        itr.init_dynamical_matrix(
+        grid_phonons=GridPhonons(
             ph3.fc2,
             ph3.phonon_supercell,
             ph3.phonon_primitive,
-        )
-    else:
-        itr.init_dynamical_matrix(
-            ph3.fc2,
-            ph3.phonon_supercell,
-            ph3.phonon_primitive,
+            ph3.grid,
             nac_params=nac_params,
-        )
+            exclude_gamma_acoustic=exclude_gamma_acoustic,
+            lang=lang,
+        ),
+    )
     if solve_dynamical_matrices:
         itr.run_phonon_solver()
     return itr
@@ -387,6 +428,106 @@ def _show(itr: Interaction):
             print("")
 
 
+def test_grid_phonons_of_another_grid(si_pbesol: Phono3py):
+    """grid_phonons made with another BZGrid instance is rejected."""
+    grid_phonons = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")._grid_phonons
+    si_pbesol.mesh_numbers = [5, 5, 5]
+    assert si_pbesol.grid is not None
+    with pytest.raises(ValueError, match="same bz_grid"):
+        Interaction(
+            si_pbesol.primitive,
+            si_pbesol.grid,
+            si_pbesol.primitive_symmetry,
+            grid_phonons=grid_phonons,
+        )
+
+
+# REMOVE-AT-V5
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"frequency_factor_to_THz": 1.0},
+        {"frequency_scale_factor": 1.1},
+        {"exclude_gamma_acoustic": True},
+    ],
+)
+def test_grid_phonons_with_its_parameters(si_pbesol: Phono3py, kwargs: dict):
+    """Parameters of GridPhonons are not accepted together with grid_phonons."""
+    itr = _get_irt(si_pbesol, [4, 4, 4], lang="Rust")
+    with pytest.raises(ValueError, match="to GridPhonons"):
+        Interaction(
+            si_pbesol.primitive,
+            itr.bz_grid,
+            si_pbesol.primitive_symmetry,
+            grid_phonons=itr._grid_phonons,
+            **kwargs,
+        )
+
+
+def test_frequency_scale_factor(si_pbesol: Phono3py):
+    """fc3 is scaled by the factor of grid_phonons."""
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    assert si_pbesol.grid is not None
+    assert si_pbesol.fc3 is not None
+    itr = Interaction(
+        si_pbesol.primitive,
+        si_pbesol.grid,
+        si_pbesol.primitive_symmetry,
+        fc3=si_pbesol.fc3,
+        grid_phonons=GridPhonons(
+            si_pbesol.fc2,
+            si_pbesol.phonon_supercell,
+            si_pbesol.phonon_primitive,
+            si_pbesol.grid,
+            frequency_scale_factor=1.1,
+        ),
+    )
+    np.testing.assert_allclose(itr.fc3, si_pbesol.fc3 * 1.1**2, rtol=1e-12, atol=0)
+
+
+# REMOVE-AT-V5
+def test_deprecated_attributes(nacl_pbe: Phono3py):
+    """nac_params and exclude_gamma_acoustic warn and still return the values."""
+    itr = _get_irt(
+        nacl_pbe,
+        [4, 4, 4],
+        nac_params=nacl_pbe.nac_params,
+        exclude_gamma_acoustic=True,
+        lang="Rust",
+    )
+    with pytest.warns(DeprecationWarning, match="nac_params is deprecated"):
+        born = itr.nac_params["born"]
+    np.testing.assert_allclose(born, nacl_pbe.nac_params["born"])
+    with pytest.warns(DeprecationWarning, match="exclude_gamma_acoustic is dep"):
+        assert itr.exclude_gamma_acoustic
+
+
+# REMOVE-AT-V5
+def test_init_dynamical_matrix(nacl_pbe: Phono3py):
+    """The deprecated method warns and gives the same phonons as grid_phonons."""
+    nac_params = nacl_pbe.nac_params
+    itr_ref = _get_irt(nacl_pbe, [4, 4, 4], nac_params=nac_params, lang="Rust")
+    itr = Interaction(
+        nacl_pbe.primitive,
+        itr_ref.bz_grid,
+        nacl_pbe.primitive_symmetry,
+        fc3=nacl_pbe.fc3,
+    )
+    assert itr.phonons is None
+    with pytest.warns(DeprecationWarning, match="init_dynamical_matrix"):
+        itr.init_dynamical_matrix(
+            nacl_pbe.fc2,
+            nacl_pbe.phonon_supercell,
+            nacl_pbe.phonon_primitive,
+            nac_params=nac_params,
+        )
+    assert itr.phonons is not None
+    assert itr_ref.phonons is not None
+    np.testing.assert_array_equal(itr.phonons.frequencies, itr_ref.phonons.frequencies)
+
+
+# REMOVE-AT-V5
+@pytest.mark.filterwarnings("ignore:Interaction.init_dynamical_matrix")
 def test_init_dynamical_matrix_twice(si_pbesol: Phono3py):
     """A second init_dynamical_matrix replaces the phonons.
 

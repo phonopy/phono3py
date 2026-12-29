@@ -1,4 +1,4 @@
-"""Tests of the default cutoff frequency."""
+"""Tests of the cutoff frequency."""
 
 from __future__ import annotations
 
@@ -20,16 +20,11 @@ from phono3py import Phono3py, Phono3pyJointDos
 )
 def test_default_cutoff_frequency(
     si_pbesol: Phono3py,
-    capsys: pytest.CaptureFixture[str],
     cutoff_frequency: float | None,
     exclude_gamma_acoustic: bool,
     expected: float,
 ):
-    """The default is zero when the acoustic modes at Gamma are excluded.
-
-    Excluded modes must not be reported as having unexpected frequencies.
-
-    """
+    """The default is zero when the acoustic modes at Gamma are excluded."""
     ph3 = Phono3py(
         si_pbesol.unitcell,
         supercell_matrix=si_pbesol.supercell_matrix,
@@ -42,8 +37,6 @@ def test_default_cutoff_frequency(
     ph3.init_phph_interaction(exclude_gamma_acoustic=exclude_gamma_acoustic)
     assert ph3.phph_interaction is not None
     assert ph3.phph_interaction.cutoff_frequency == expected
-    if exclude_gamma_acoustic:
-        assert "Acoustic modes at Gamma" not in capsys.readouterr().out
 
     assert si_pbesol.fc2 is not None
     jdos = Phono3pyJointDos(
@@ -57,31 +50,34 @@ def test_default_cutoff_frequency(
     assert jdos._cutoff_frequency == expected
 
 
-def test_warn_gamma_acoustic_above_cutoff(
-    si_pbesol: Phono3py, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(
+    "spring_constant,exclude_gamma_acoustic,is_warned",
+    [(0.0, False, False), (1.0, False, True), (1.0, True, False)],
+)
+def test_warning_of_acoustic_modes_at_gamma(
+    si_pbesol: Phono3py,
+    capsys: pytest.CaptureFixture[str],
+    spring_constant: float,
+    exclude_gamma_acoustic: bool,
+    is_warned: bool,
 ):
-    """Acoustic modes at Gamma not below the cutoff frequency are reported.
+    """Warn if the acoustic modes at Gamma are not at zero frequency.
 
-    A negative cutoff frequency puts all three acoustic modes at Gamma above the
-    cutoff frequency. The reported frequencies must be kept, not set to zero.
+    In fc2, each atom is bound only to its own site by a spring.  Without the
+    spring, all frequencies are zero.
 
     """
     ph3 = Phono3py(
         si_pbesol.unitcell,
         supercell_matrix=si_pbesol.supercell_matrix,
         primitive_matrix=si_pbesol.primitive_matrix,
-        cutoff_frequency=-1.0,
     )
-    ph3.fc2 = si_pbesol.fc2
+    fc2 = np.zeros((len(ph3.primitive), len(ph3.supercell), 3, 3))
+    for i, i_super in enumerate(ph3.primitive.p2s_map):
+        fc2[i, i_super] = spring_constant * np.eye(3)
+    ph3.fc2 = fc2
     ph3.fc3 = si_pbesol.fc3
     ph3.mesh_numbers = [3, 3, 3]
-    ph3.init_phph_interaction()
+    ph3.init_phph_interaction(exclude_gamma_acoustic=exclude_gamma_acoustic)
     out = capsys.readouterr().out
-    assert "Acoustic modes at Gamma" in out
-    for i in range(3):
-        assert f"band {i + 1}:" in out
-    assert ph3.phph_interaction is not None
-    assert ph3.phonons is not None
-    freqs = ph3.phonons.frequencies
-    gp_Gamma = ph3.phph_interaction.bz_grid.gp_Gamma
-    assert np.count_nonzero(freqs[gp_Gamma, :3]) == 3
+    assert ("Acoustic modes at Gamma" in out) == is_warned

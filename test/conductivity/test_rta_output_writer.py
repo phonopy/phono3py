@@ -28,11 +28,9 @@ def test_write_gamma_detail_all_bands(monkeypatch):
 
     interaction = SimpleNamespace(
         bz_grid=SimpleNamespace(),
-        get_triplets_at_q=lambda: (
-            np.array([[0, 1, 2]], dtype="int64"),
-            np.array([1], dtype="int64"),
-            None,
-            None,
+        triplets_at_q=SimpleNamespace(
+            triplets=np.array([[0, 1, 2]], dtype="int64"),
+            weights=np.array([1], dtype="int64"),
         ),
     )
     gamma_detail = np.ones((2, 1, 1, 1, 1), dtype="double")
@@ -77,11 +75,9 @@ def test_write_gamma_detail_band_resolved(monkeypatch):
 
     interaction = SimpleNamespace(
         bz_grid=SimpleNamespace(),
-        get_triplets_at_q=lambda: (
-            np.array([[0, 1, 2]], dtype="int64"),
-            np.array([1], dtype="int64"),
-            None,
-            None,
+        triplets_at_q=SimpleNamespace(
+            triplets=np.array([[0, 1, 2]], dtype="int64"),
+            weights=np.array([1], dtype="int64"),
         ),
         band_indices=np.array([3, 7], dtype="int64"),
     )

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from phono3py import Phono3py
+from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction, run_interaction_rust
 
 pytest.importorskip("phonors")
@@ -27,8 +28,13 @@ def _make_interaction(
         cutoff_frequency=1e-4,
         symmetrize_fc3q=symmetrize_fc3q,
         make_r0_average=make_r0_average,
+        grid_phonons=GridPhonons(
+            ph3.fc2,
+            ph3.phonon_supercell,
+            ph3.phonon_primitive,
+            ph3.grid,
+        ),
     )
-    itr.init_dynamical_matrix(ph3.fc2, ph3.phonon_supercell, ph3.phonon_primitive)
     itr.run_phonon_solver()
     itr.set_grid_point(1)
     return itr
@@ -50,7 +56,7 @@ def _run_c_and_capture(itr: Interaction) -> np.ndarray:
 
 def _run_rust(itr: Interaction) -> np.ndarray:
     num_band = len(itr.primitive) * 3
-    triplets_at_q, *_ = itr.get_triplets_at_q()
+    triplets_at_q = itr.triplets_at_q.triplets
     assert triplets_at_q is not None
     num_triplets = len(triplets_at_q)
     num_band0 = len(itr.band_indices)
@@ -122,9 +128,13 @@ def test_phonon_solver_rust_vs_c(si_pbesol: Phono3py):
             fc3=si_pbesol.fc3,
             cutoff_frequency=1e-4,
             lang=lang,
-        )
-        itr.init_dynamical_matrix(
-            si_pbesol.fc2, si_pbesol.phonon_supercell, si_pbesol.phonon_primitive
+            grid_phonons=GridPhonons(
+                si_pbesol.fc2,
+                si_pbesol.phonon_supercell,
+                si_pbesol.phonon_primitive,
+                si_pbesol.grid,
+                lang=lang,
+            ),
         )
         itr.run_phonon_solver()
         return itr

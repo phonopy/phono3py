@@ -56,6 +56,35 @@ From Python, pass `exclude_gamma_acoustic=True` to
 keep the v4.x result after v5.0, use `--no-exclude-gamma-acoustic`,
 `EXCLUDE_GAMMA_ACOUSTIC = .FALSE.` or `exclude_gamma_acoustic=False`.
 
+## Changed default: degenerate modes found from symmetry
+
+At some q-points, two or three phonon modes have the same frequency because of
+crystal symmetry. In v4.x, two modes at a q-point are taken as degenerate when
+the difference of their frequencies is smaller than a threshold. The threshold
+is a small value chosen for convenience, such as 0.0001 THz, and it has no
+physical meaning. Two modes that are not degenerate by symmetry are also taken
+as degenerate when their frequencies happen to be close.
+
+The option `is_symmetry_adapted` finds the degenerate modes from the symmetry of
+the q-point. The modes of one degenerate set then have the same frequency. The
+calculated thermal conductivity can change slightly when the option is turned
+on, because the choice of the eigenvectors of degenerate modes changes. The
+option is described under
+{ref}`--symmetry-adapted <symmetry_adapted_option>`. It is off by default in
+v4.x and will be on by default in v5.0.
+
+To get the v5.0 result now, add `--symmetry-adapted` to the command, or
+`SYMMETRY_ADAPTED = .TRUE.` to the configuration file:
+
+```bash
+% phono3py --mesh 19 19 19 --br --symmetry-adapted
+```
+
+From Python, pass `is_symmetry_adapted=True` to
+`Phono3py.init_phph_interaction`, `Phono3pyJointDos` or `Phono3pyIsotope`. To
+keep the v4.x result after v5.0, use `--no-symmetry-adapted`,
+`SYMMETRY_ADAPTED = .FALSE.` or `is_symmetry_adapted=False`.
+
 ## Changed default: triplet tetrahedron weights averaged over degenerate modes
 
 At some q-points, two or three phonon modes have the same frequency. Any
@@ -117,7 +146,7 @@ From Python, pass `use_isotope_two_sided_weights=True` to
 `--no-isotope-two-sided-weights`, `ISOTOPE_TWO_SIDED_WEIGHTS = .FALSE.`,
 `use_isotope_two_sided_weights=False` or `use_two_sided_weights=False`.
 
-## Deprecated API: `get_phonons` and the old `set_phonons`
+## Deprecated API: `get_phonons`
 
 `Interaction.get_phonons()`, `JointDos.get_phonons()` and `Isotope.get_phonons()`
 return the tuple of frequencies, eigenvectors and `phonon_done`. They emit a
@@ -140,23 +169,226 @@ frequencies = phonons.frequencies
 eigenvectors = phonons.eigenvectors
 ```
 
-Passing frequencies, eigenvectors and `phonon_done` to
-`Isotope.set_phonons(frequencies, eigenvectors, phonon_done, dm=None)` is
-deprecated in the same way. Pass a `Phonons` instance,
-`Isotope.set_phonons(phonons)`. The phonons have to be solved at all grid
-points. The `dm` parameter is also deprecated. It has no effect because no
-phonons are solved after `set_phonons`.
-
 `phono3py.phonon.solver.PhononData` will be removed in v5.0. Before phono3py
 v4.15, the `phonons` property of `Interaction`, `JointDos` and `Isotope`
-returned it. Passing it to `Isotope.set_phonons` is deprecated. Pass a `Phonons`
-instance.
+returned it.
 
-## Deprecated API: `Interaction.phonon_all_done`
+## Deprecated API: setting phonons of `Phono3pyIsotope` and `Isotope` after creation
 
-`Interaction.phonon_all_done` is deprecated and will be removed in v5.0. It is not
-necessary to check whether the phonons have been solved: the `phonons` property
-solves them first if needed.
+This section is for scripts that create `Phono3pyIsotope` or `Isotope`. Scripts
+that use `Phono3py.run_thermal_conductivity` do not need to be changed.
+
+`Phono3pyIsotope.init_dynamical_matrix()` is deprecated and will be removed in
+v5.0. Pass the second-order force constants and their supercell to
+`Phono3pyIsotope`.
+
+```python
+# v4.x
+iso = Phono3pyIsotope(mesh, primitive)
+iso.init_dynamical_matrix(fc2, supercell, primitive, nac_params=nac_params)
+
+# v5.0
+iso = Phono3pyIsotope(
+    mesh, primitive, fc2=fc2, supercell=supercell, nac_params=nac_params
+)
+```
+
+`Isotope.init_dynamical_matrix()`, `Isotope.set_phonons()` and
+`Isotope.set_nac__qdirection()` are deprecated and will be removed in v5.0. Pass
+the phonons to `Isotope` as `phonons`, together with the grid as `bz_grid`.
+
+```python
+# v4.x
+isotope = Isotope(mesh, primitive, bz_grid=bz_grid)
+isotope.init_dynamical_matrix(fc2, supercell, primitive, nac_params=nac_params)
+
+# v5.0
+from phono3py.phonon.grid_phonons import GridPhonons
+
+grid_phonons = GridPhonons(fc2, supercell, primitive, bz_grid, nac_params=nac_params)
+isotope = Isotope(mesh, primitive, bz_grid=bz_grid, phonons=grid_phonons.phonons)
+```
+
+For the non-analytical term correction along a q-direction at $\Gamma$, pass
+`grid_phonons.copy_with_nac(nac_q_direction).phonons`.
+
+The `frequency_factor_to_THz` and `exclude_gamma_acoustic` parameters of `Isotope`
+will also be removed in v5.0. Pass them to `GridPhonons`. Passing them to `Isotope`
+together with `phonons` raises a `ValueError`.
+
+`Phono3pyIsotope.set_sigma()` is deprecated and will be removed in v5.0. It has no
+effect. Pass `sigmas` to `Phono3pyIsotope`.
+
+## Deprecated API: attributes of `Interaction`
+
+The following attributes of `Interaction` are deprecated and will be removed in
+v5.0.
+
+- `phonon_all_done`: It is not necessary to check whether the phonons have been
+  solved. The `phonons` property solves them first if needed.
+- `nac_params`: Use `Phono3py.nac_params`.
+- `exclude_gamma_acoustic`: There is no replacement.
+
+## Deprecated API: `get_triplets_at_q` of `Interaction` and `JointDos`
+
+`Interaction.get_triplets_at_q()` and `JointDos.get_triplets_at_q()` are deprecated
+and will be removed in v5.0. Use the `triplets_at_q` attribute, whose arrays are
+obtained by their names.
+
+```python
+# v4.x
+interaction.set_grid_point(grid_point, store_triplets_map=True)
+triplets, weights, triplets_map, ir_map = interaction.get_triplets_at_q()
+
+# v5.0
+interaction.set_grid_point(grid_point)
+interaction.triplets_at_q.triplets
+interaction.triplets_at_q.weights
+interaction.triplets_at_q.triplets_map
+interaction.triplets_at_q.q_map
+```
+
+The `store_triplets_map` parameter of `Interaction.set_grid_point()` is also
+deprecated. It has no effect, and the maps are always stored. The function
+`phono3py.phonon3.triplets.get_triplets_at_q` is not changed.
+
+## Deprecated API: methods of `ImagSelfEnergy` that compute its inputs
+
+The integration weights and the ph-ph interaction strengths are computed outside
+`ImagSelfEnergy` and given to it. The following methods of `ImagSelfEnergy` and
+`CollisionMatrix` are deprecated and will be removed in v5.0:
+`set_sigma()`, `run_integration_weights()`, `run_interaction()`,
+`set_interaction_strength()`, `set_averaged_pp_interaction()`, and
+`delete_integration_weights()`.
+
+```python
+from phono3py.phonon3.imag_self_energy import ImagSelfEnergy
+from phono3py.phonon3.triplets import compute_integration_weights
+
+# v4.x
+ise = ImagSelfEnergy(interaction)
+ise.set_grid_point(grid_point)
+ise.set_sigma(sigma)
+ise.run_integration_weights()
+ise.run_interaction(is_full_pp=False)
+ise.temperature = 300
+ise.run()
+
+# v5.0
+ise = ImagSelfEnergy(interaction)
+ise.set_grid_point(grid_point)
+frequencies_at = interaction.phonons.frequencies[grid_point][interaction.band_indices]
+weights = compute_integration_weights(
+    interaction.triplets_at_q,
+    interaction.phonons,
+    interaction.bz_grid,
+    frequencies_at,
+    sigma,
+    symmetrize_tetrahedra=interaction.symmetrize_tetrahedra,
+    average_degenerate_weights=interaction.average_degenerate_weights,
+)
+interaction.run(g_zero=weights.g_zero)
+ise.integration_weights = weights
+ise.interaction_strength = interaction.interaction_strength
+ise.temperature = 300
+ise.run()
+```
+
+For `CollisionMatrix`, `is_collision_matrix=True` is given to
+`compute_integration_weights`. In v5.0, `run()` no longer computes the
+interaction strengths when they are not given.
+
+`ImagSelfEnergy.get_integration_weights()` is also deprecated. Use
+`integration_weights.g` and `integration_weights.g_zero`.
+
+## Deprecated API: `ImagSelfEnergy.frequency_points`
+
+The `frequency_points` attribute and the `set_frequency_points()` method of
+`ImagSelfEnergy` are deprecated and will be removed in v5.0. To compute a
+spectrum, give the integration weights at the sampling frequency points, and give
+the index of a frequency point to `run()`.
+
+```python
+# v4.x
+ise.frequency_points = frequency_points
+ise.integration_weights = weights  # computed at frequency_points
+ise.run()
+spectrum = ise.imag_self_energy
+
+# v5.0
+ise.integration_weights = weights  # computed at frequency_points
+spectrum = []
+for i in range(len(frequency_points)):
+    ise.run(frequency_point_index=i)
+    spectrum.append(ise.imag_self_energy)
+```
+
+## Deprecated API: `get_triplets_integration_weights`
+
+`phono3py.phonon3.triplets.get_triplets_integration_weights()` is deprecated and
+will be removed in v5.0. Use `compute_integration_weights()` in the same module as
+above. It does not take `Interaction` or `JointDos`, but the triplets, the phonons,
+and the grid, and it returns `IntegrationWeights` with the attributes `g` and
+`g_zero`.
+
+## Deprecated parameter: `openmp_per_triplets`
+
+The `openmp_per_triplets` parameter of `Phono3py.init_phph_interaction()` and
+`Interaction` is deprecated and will be removed in v5.0. It is used only by the C
+extension.
+
+## Deprecated API: `Interaction.init_dynamical_matrix`
+
+This section is for scripts that create `Interaction` directly. Scripts that use
+`Phono3py.init_phph_interaction` do not need to be changed.
+
+`Interaction.init_dynamical_matrix()` is deprecated and will be removed in v5.0.
+Make a `GridPhonons` instance from the second-order force constants, and pass it
+to `Interaction` as `grid_phonons`. The phonons are solved when they are first
+needed.
+
+```python
+# v4.x
+interaction = Interaction(primitive, bz_grid, primitive_symmetry, fc3=fc3)
+interaction.init_dynamical_matrix(
+    fc2, phonon_supercell, phonon_primitive, nac_params=nac_params
+)
+
+# v5.0
+from phono3py.phonon.grid_phonons import GridPhonons
+
+grid_phonons = GridPhonons(
+    fc2, phonon_supercell, phonon_primitive, bz_grid, nac_params=nac_params
+)
+interaction = Interaction(
+    primitive, bz_grid, primitive_symmetry, fc3=fc3, grid_phonons=grid_phonons
+)
+```
+
+The `frequency_factor_to_THz`, `frequency_scale_factor` and
+`exclude_gamma_acoustic` parameters of `Interaction` will also be removed in v5.0.
+Pass them to `GridPhonons`. Passing them to `Interaction` together with
+`grid_phonons` raises a `ValueError`.
+
+## Changed behavior: changing force constants, `nac_params` or `masses` after `init_phph_interaction`
+
+In v5.0, changing `Phono3py.fc2`, `Phono3py.fc3`, `Phono3py.nac_params` or
+`Phono3py.masses` after `Phono3py.init_phph_interaction` will discard the prepared
+calculation, as setting `Phono3py.mesh_numbers` does now. Call
+`init_phph_interaction` again after the change. This works in the same way in v4.x
+and v5.0:
+
+```python
+ph3.nac_params = None
+ph3.init_phph_interaction()
+```
+
+In v4.x, `init_phph_interaction` does not need to be called again after a change of
+`nac_params`. This is also the case for `masses` since v4.15. In earlier versions,
+changing `masses` after `init_phph_interaction` gave wrong results or had no effect.
+After a change of `fc2` or `fc3`, including one by a method such as `produce_fc3` or
+`symmetrize_fc2`, call it again to use the new force constants. Since v4.15, a
+warning is shown when they are changed.
 
 ## Changed API: functions in `phono3py.phonon.solver`
 
@@ -259,6 +491,22 @@ no effect: the phonons on all grid points are solved. Remove it from the call.
 `Interaction.delete_interaction_strength()` is deprecated and will be removed in
 v5.0. There is no replacement.
 
+## Deprecated API: `set_permutation_symmetry` and `set_translational_invariance`
+
+`Phono3py.set_permutation_symmetry()` and `Phono3py.set_translational_invariance()`
+are deprecated and will be removed in v5.0. Use `Phono3py.symmetrize_fc2()` and
+`Phono3py.symmetrize_fc3()`. The resulting force constants are not the same,
+because the new methods apply both symmetries, three times alternately by default.
+
+The deprecated methods do not support compact force constants. Since v4.15, they
+raise a `RuntimeError` for them. In earlier versions, `set_translational_invariance`
+gave wrong compact force constants without an error.
+
+## Deprecated API: `Phono3py.force_constants`
+
+`Phono3py.force_constants`, which returns fc2, is deprecated and will be removed in
+v5.0. Use `Phono3py.fc2`.
+
 ## Deprecated: the C extension
 
 The C extension, the legacy backend of phono3py, is deprecated and will be
@@ -267,6 +515,10 @@ removed in v5.0. The Rust backend, phonors, has been the default since v4.0.
 Remove `--legacy-backend` from the command, `USE_LEGACY_BACKEND = .TRUE.` from
 the configuration file, and `lang="C"` from `Phono3py`, `phono3py.load`,
 `Phono3pyJointDos` and `Phono3pyIsotope`.
+
+The phonons with the non-analytical term correction of Gonze and Lee are solved
+by the Rust backend also with the C extension, because the C extension does not
+have the real-space sum of the dipole-dipole interaction.
 
 The LAPACKE solvers, `--pinv-solver=1` and `--pinv-solver=2`, need the C
 extension and will be removed with it. Use `--pinv-solver=4`, the default, or
@@ -345,8 +597,15 @@ An option given explicitly takes priority over `--v5`. For example,
 `--v5 --no-average-degenerate-weights` turns on the other options and turns off
 the averaging over degenerate modes. See {ref}`--v5 <v5_option>`.
 
-From Python, pass each option. Pass `exclude_gamma_acoustic=True` and
-`average_degenerate_weights=True` to `Phono3py.init_phph_interaction`, and
+In v5.0, these options will be on by default. `--v5` and `V5` will still be
+accepted there, so that a script with `--v5` runs without changes. They will
+have no effect in v5.0 and a warning will be printed. They will be removed in
+v6.0. After updating to v5.0, delete them from the scripts and the
+configuration files.
+
+From Python, pass each option. Pass `exclude_gamma_acoustic=True`,
+`is_symmetry_adapted=True` and `average_degenerate_weights=True` to
+`Phono3py.init_phph_interaction`, and
 `use_isotope_two_sided_weights=True` to `Phono3py.run_thermal_conductivity`.
 
 Tests that compare results with reference values made by v4.x will need new

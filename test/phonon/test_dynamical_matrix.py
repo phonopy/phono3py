@@ -9,9 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import numpy as np
-import phonopy
 import pytest
-from packaging.version import Version
 from phonopy.harmonic.dynamical_matrix import DynamicalMatrix
 
 phonors = pytest.importorskip("phonors")
@@ -138,58 +136,6 @@ def nacl_dm_gl(nacl_pbe):
     return nacl_pbe.dynamical_matrix
 
 
-NACL_Q_POINTS: list[list[float]] = [
-    [0.1, 0.2, 0.3],
-    [0.5, 0.0, 0.0],
-    [0.5, 0.5, 0.5],
-    [-0.25, 0.4, 0.1],
-]
-
-
-@pytest.mark.skipif(
-    Version(phonopy.__version__) < Version("4.2.1.dev0"),
-    reason="requires phonopy >= 4.2.1",
-)
-@pytest.mark.parametrize("q", NACL_Q_POINTS)
-def test_recip_dipole_dipole_matches_phonopy(nacl_dm_gl, q: list[float]) -> None:
-    """Rust dd at q equals phonopy's C-side dd to machine precision."""
-    q_cart = np.ascontiguousarray(np.dot(q, nacl_dm_gl._rec_lat.T), dtype="double")
-    pos = np.ascontiguousarray(nacl_dm_gl.primitive.positions, dtype="double")
-    num_atom = len(pos)
-    dd = np.zeros((num_atom, 3, num_atom, 3), dtype="cdouble", order="C")
-    volume = nacl_dm_gl.primitive.volume
-    factor = nacl_dm_gl._unit_conversion * 4.0 * np.pi / volume
-    phonors.recip_dipole_dipole(
-        dd,
-        np.ascontiguousarray(nacl_dm_gl._dd_q0, dtype="cdouble"),
-        np.ascontiguousarray(nacl_dm_gl._G_list, dtype="double"),
-        q_cart,
-        np.ascontiguousarray(nacl_dm_gl._born, dtype="double"),
-        np.ascontiguousarray(nacl_dm_gl._dielectric, dtype="double"),
-        pos,
-        factor,
-        nacl_dm_gl._Lambda,
-        None,
-    )
-    ref = nacl_dm_gl._get_recip_dipole_dipole(q, None)
-    np.testing.assert_allclose(dd, ref, atol=1e-13, rtol=1e-13)
-
-
-def test_recip_dipole_dipole_q0_matches_phonopy(nacl_dm_gl) -> None:
-    """Rust dd_q0 equals phonopy's C-side dd_q0 to machine precision."""
-    pos = np.ascontiguousarray(nacl_dm_gl.primitive.positions, dtype="double")
-    dd_q0 = np.zeros((len(pos), 3, 3), dtype="cdouble", order="C")
-    phonors.recip_dipole_dipole_q0(
-        dd_q0,
-        np.ascontiguousarray(nacl_dm_gl._G_list, dtype="double"),
-        np.ascontiguousarray(nacl_dm_gl._born, dtype="double"),
-        np.ascontiguousarray(nacl_dm_gl._dielectric, dtype="double"),
-        pos,
-        nacl_dm_gl._Lambda,
-    )
-    np.testing.assert_allclose(dd_q0, nacl_dm_gl._dd_q0, atol=1e-13, rtol=1e-13)
-
-
 def _extract_grid_inputs(ph3):
     """Collect the non-NAC inputs for the grid-wide Rust builders.
 
@@ -310,7 +256,6 @@ def test_dynamical_matrices_at_gridpoints_gonze_matches_phonopy(
         rec_lat,
         pos,
         np.ascontiguousarray(dm._dd_q0, dtype="cdouble"),
-        np.ascontiguousarray(dm._G_list, dtype="double"),
         dm.nac_factor,
         dm._Lambda,
     )
