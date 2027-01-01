@@ -285,6 +285,12 @@ values are calculated as follows. Note that if `FORCES_FC3` for full
 fc3 elements exists, the same `FORCES_FC3` file can be used for
 generating contracted fc3 for each special `phono3py_disp.yaml`.
 
+`phono3py` reads `fc3.hdf5` and `fc2.hdf5` when they exist. With `--no-read-fc3`
+and `--no-read-fc2`, the force constants are calculated again for each
+`phono3py_disp.yaml`. The thermal conductivities are first calculated without
+symmetrizing the force constants (`--no-fc-symmetry`), and then with the
+symmetrization, which is the default.
+
 ```bash
 % egrep '^\s+pair_distance' phono3py_disp.yaml|awk '{print $2}'|sort|uniq
 0.000000
@@ -315,7 +321,7 @@ number_of_pairs_in_cutoff: 95
 number_of_pairs_in_cutoff: 103
 number_of_pairs_in_cutoff: 108
 number_of_pairs_in_cutoff: 110
-% for i in {2..10};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --mesh="11 11 11" --br|tee std.$i.out;done
+% for i in {2..10};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --no-fc-symmetry --no-read-fc3 --no-read-fc2 --mesh="11 11 11" --br|tee std.$i.out;done
 % for i in {2..10};do egrep '^\s+300' std.$i.out;done
   300.0     123.606    123.606    123.606     -0.000     -0.000      0.000
   300.0     118.617    118.617    118.617     -0.000     -0.000      0.000
@@ -326,7 +332,7 @@ number_of_pairs_in_cutoff: 110
   300.0     119.501    119.501    119.501     -0.000     -0.000      0.000
   300.0     119.483    119.483    119.483     -0.000     -0.000      0.000
   300.0     119.481    119.481    119.481     -0.000     -0.000      0.000
-% for i in {2..10};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --fc-symmetry --mesh="11 11 11" --br|tee std.sym-$i.out;done
+% for i in {2..10};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --no-read-fc3 --no-read-fc2 --mesh="11 11 11" --br|tee std.sym-$i.out;done
 % for i in {2..10};do egrep '^\s+300' std.sym-$i.out;done
   300.0     124.650    124.650    124.650     -0.000     -0.000      0.000
   300.0     119.765    119.765    119.765     -0.000     -0.000      0.000

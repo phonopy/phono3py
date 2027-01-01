@@ -7,12 +7,15 @@ with Phono3py enables convenient access to anharmonic phonon properties.
 
 An example for CRYSTAL is found in the `example/Si-CRYSTAL` directory.
 
-To invoke the CRYSTAL interface, `--crystal` option has to be always
-specified:
+To invoke the CRYSTAL interface, `--crystal` option has to be specified when
+supercells with displacements are created by `phono3py-init`:
 
 ```bash
-% phono3py --crystal [options] [arguments]
+% phono3py-init --crystal [options] [arguments]
 ```
+
+The calculator is recorded in `phono3py_disp.yaml`. `--crystal` is therefore
+not necessary in the later steps.
 
 When the file name of the unit cell is different from the default one
 (see {ref}`default_unit_cell_file_name_for_calculator`), `-c` option
@@ -32,7 +35,7 @@ so the -c crystal.o parameter is not needed.
    (4x4x4 for 2nd order FC, 2x2x2 for 3rd order FC)
 
    ```bash
-   % phono3py --crystal --dim="2 2 2" --dim-fc2="4 4 4" -d
+   % phono3py-init --crystal --dim="2 2 2" --dim-fc2="4 4 4" -d
    ```
 
    57 supercell files (`supercell-xxx.d12/.ext`) for the third order
@@ -68,26 +71,29 @@ so the -c crystal.o parameter is not needed.
 3) Collect forces in `FORCES_FC3` and `FORCES_FC2`:
 
    ```bash
-   % phono3py --crystal --cf3 supercell-*o
-   % phono3py --crystal --cf2 supercell_fc2-*o
+   % phono3py-init --cf3 supercell-*o
+   % phono3py-init --cf2 supercell_fc2-*o
    ```
 
-   `disp_fc3.yaml` and `disp_fc2.yaml` are used to create `FORCES_FC3` and
-   `FORCES_FC2`, therefore they must exist in current directory.
+   `phono3py_disp.yaml` is used to create `FORCES_FC3` and `FORCES_FC2`, therefore
+   it must exist in current directory.
 
 4) Calculate 3rd and 2nd order force constants in files `fc3.hdf5` and `fc2.hdf5`:
 
    ```bash
-   % phono3py --crystal --dim="2 2 2" --dim-fc2="4 4 4" --fc-symmetry
+   % phono3py
    ```
 
-   `--fc-symmetry` is used to symmetrize second- and third-order force constants.
+   `phono3py_disp.yaml`, `FORCES_FC3` and `FORCES_FC2` are read from the current
+   directory. Second- and third-order force constants are symmetrized by default.
 
 5) Thermal conductivity calculation:
 
    ```bash
-   % phono3py --crystal --fc3 --fc2 --dim="2 2 2" --dim-fc2="4 4 4" --mesh="20 20 20" --br
+   % phono3py --mesh="20 20 20" --br
    ```
+
+   `fc3.hdf5` and `fc2.hdf5` are read from the current directory.
 
    `--br` invokes the Relaxation Time Approximation.
    Add `--isotope` for isotope scattering.
