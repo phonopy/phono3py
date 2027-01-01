@@ -230,7 +230,7 @@ automatically. Since supercell dimension is written in this file, `--dim` is
 unnecessary to specify. For example, just
 
 ```bash
-% phono3py --fc-symmetry
+% phono3py
 ```
 
 or
@@ -452,9 +452,10 @@ size, and the reduction grows with supercell dimension. If the input crystal
 structure has centring, {ref}`--pa <pa_option>` is necessary to have the
 smallest data size. In this case, `--pa` option has to be specified on reading.
 Otherwise phono3py can recognize if `fc2.hdf5` and `fc3.hdf5` are compact or
-full automatically. When using with `--fc-symmetry`, the calculated results will
-become slightly different due to the imperfect symmetrization scheme that
-phono3py employs.
+full automatically. The results with and without `--full-fc` are slightly
+different when force constants are symmetrized in the simple way described in
+{ref}`--no-fc-symmetry <symmetrization_option>`, because this symmetrization is
+not perfect.
 
 ```bash
 % phono3py --full-fc
@@ -473,19 +474,23 @@ default. Phono3py stops with an error message when one of them is given. Use
 
 (symmetrization_option)=
 
-### `--fc-symmetry` (`FC_SYMMETRY = .TRUE.`)
+### `--no-fc-symmetry` (`FC_SYMMETRY = .FALSE.`)
 
-Second- and third-order force constants are symmetrized. The index exchange of
-real space force constants and translational invariance symmetry are applied in a
-simple way. This symmetrization just removes drift force constants evenly from
-all elements and then applies averaging index-exchange equivalent elements.
-Therefore the different symmetries are not simultaneously enforced. For better
-symmetrization, it is recommended to use an external force constants calculator
-like ALM.
+By default, second- and third-order force constants are symmetrized after they
+are calculated from displacements and forces by the finite difference method
+(`traditional`). With `--no-fc-symmetry`, they are not symmetrized. This option
+has no effect on force constants calculated by symfc or ALM, because phono3py
+does not apply this symmetrization to them.
 
-The symmetrizations for the second and third orders can be independently applied
-by `--sym-fc2` (`SYMMETRIZE_FC2 = .TRUE.`) and `--sym-fc3r`
-(`SYMMETRIZE_FC3 = .TRUE.`), , respectively.
+In this symmetrization, the index exchange of real space force constants and
+translational invariance symmetry are applied in a simple way. It just removes
+drift force constants evenly from all elements and then averages the elements
+that are equivalent by index exchange. Therefore the different symmetries are
+not simultaneously enforced. For better symmetrization, it is recommended to use
+an external force constants calculator like symfc or ALM.
+
+The options `--fc-symmetry`, `--sym-fc2` and `--sym-fc3r` of earlier versions are
+no longer accepted.
 
 ### `--symfc-projector` (`USE_SYMFC_PROJECTOR = .TRUE.`)
 

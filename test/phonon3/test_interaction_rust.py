@@ -1,6 +1,10 @@
 """Compare the Rust interaction backend against the C one."""
 
+# REMOVE-AT-V5: delete this file.
+
 from __future__ import annotations
+
+from typing import Literal
 
 import numpy as np
 import pytest
@@ -10,14 +14,21 @@ from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction, run_interaction_rust
 
 pytest.importorskip("phonors")
+pytest.importorskip("phono3py._phono3py")
 
 
 def _make_interaction(
     ph3: Phono3py,
     *,
     make_r0_average: bool,
-    symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5
+    lang: Literal["C", "Rust"],
 ) -> Interaction:
+    """Return Interaction whose strengths are computed by lang.
+
+    The phonons are always solved by Rust, because the strengths of degenerate
+    bands depend on the choice of their eigenvectors.
+
+    """
     ph3.mesh_numbers = [4, 4, 4]
     assert ph3.grid is not None
     itr = Interaction(
@@ -26,8 +37,8 @@ def _make_interaction(
         ph3.primitive_symmetry,
         fc3=ph3.fc3,
         cutoff_frequency=1e-4,
-        symmetrize_fc3q=symmetrize_fc3q,  # REMOVE-AT-V5
         make_r0_average=make_r0_average,
+        lang=lang,
         grid_phonons=GridPhonons(
             ph3.fc2,
             ph3.phonon_supercell,
@@ -43,11 +54,11 @@ def _make_interaction(
 def _run_c_and_capture(itr: Interaction) -> np.ndarray:
     """Run C interaction and return a copy of the raw strength.
 
-    Matches ``Interaction._run_c``: ``_g_zero`` is all zeros when
-    symmetrize_fc3q is True or when g_zero is not supplied.  The unit
+    All elements are computed, because g_zero is not given.  The unit
     conversion factor is applied in-place by ``_run_c`` after the C
     call; we divide it back out so the Rust comparison is against the
     pre-multiplied C kernel output.
+
     """
     itr.run()
     assert itr.interaction_strength is not None
@@ -87,7 +98,7 @@ def _run_rust(itr: Interaction) -> np.ndarray:
         np.asarray(itr.primitive.p2s_map, dtype="int64"),
         np.asarray(itr.primitive.s2p_map, dtype="int64"),
         np.asarray(itr.band_indices, dtype="int64"),
-        itr.symmetrize_fc3q,  # REMOVE-AT-V5: give False
+        False,
         itr.make_r0_average,
         itr.all_shortest,
         itr.cutoff_frequency,
@@ -95,23 +106,15 @@ def _run_rust(itr: Interaction) -> np.ndarray:
     return out
 
 
-def test_interaction_rust_vs_c_plain(si_pbesol: Phono3py):
-    """Non-symmetrized, r0-average=True (default) matches C."""
-    itr_c = _make_interaction(si_pbesol, make_r0_average=True)
+@pytest.mark.parametrize("make_r0_average", [True, False])
+def test_interaction_rust_vs_c(si_pbesol: Phono3py, make_r0_average: bool):
+    """The strengths by Rust match those by C."""
+    itr_c = _make_interaction(si_pbesol, make_r0_average=make_r0_average, lang="C")
     c_out = _run_c_and_capture(itr_c)
 
-    itr_rust = _make_interaction(si_pbesol, make_r0_average=True)
-    rust_out = _run_rust(itr_rust)
-    np.testing.assert_allclose(rust_out, c_out, rtol=1e-10, atol=1e-18)
-
-
-# REMOVE-AT-V5
-def test_interaction_rust_vs_c_symmetrized(si_pbesol: Phono3py):
-    """symmetrize_fc3q=True path matches C."""
-    itr_c = _make_interaction(si_pbesol, symmetrize_fc3q=True, make_r0_average=True)
-    c_out = _run_c_and_capture(itr_c)
-
-    itr_rust = _make_interaction(si_pbesol, symmetrize_fc3q=True, make_r0_average=True)
+    itr_rust = _make_interaction(
+        si_pbesol, make_r0_average=make_r0_average, lang="Rust"
+    )
     rust_out = _run_rust(itr_rust)
     np.testing.assert_allclose(rust_out, c_out, rtol=1e-10, atol=1e-18)
 
