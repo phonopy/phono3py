@@ -1033,7 +1033,7 @@ def _init_phph_interaction(
             print("  [ %d %d %d ]" % tuple(bz_grid.grid_matrix[1]))
             print("  [ %d %d %d ]" % tuple(bz_grid.grid_matrix[2]))
 
-        if settings.is_symmetrize_fc3_q:
+        if settings.is_symmetrize_fc3_q:  # REMOVE-AT-V5
             print("Permutation symmetry of ph-ph interaction strengths: True")
         if settings.symmetrize_tetrahedra:
             print("Tetrahedron weights averaged over point group: True")
@@ -1067,7 +1067,7 @@ def _init_phph_interaction(
         nac_q_direction=settings.nac_q_direction,
         constant_averaged_interaction=ave_pp,
         frequency_scale_factor=updated_settings["frequency_scale_factor"],
-        symmetrize_fc3q=settings.is_symmetrize_fc3_q,
+        symmetrize_fc3q=settings.is_symmetrize_fc3_q or None,  # REMOVE-AT-V5
         symmetrize_tetrahedra=settings.symmetrize_tetrahedra,
         exclude_gamma_acoustic=settings.exclude_gamma_acoustic,
         average_degenerate_weights=settings.average_degenerate_weights,
@@ -1684,6 +1684,7 @@ def main(**argparse_control: Any) -> None:
                 is_reducible_collision_matrix=settings.is_reducible_collision_matrix,  # noqa E501
                 is_kappa_star=settings.is_kappa_star,
                 gv_delta_q=settings.group_velocity_delta_q,  # REMOVE-AT-V5
+                # REMOVE-AT-V5: give only settings.is_full_pp.
                 is_full_pp=(settings.is_full_pp or settings.is_symmetrize_fc3_q),
                 pinv_cutoff=settings.pinv_cutoff,
                 pinv_solver=settings.pinv_solver,

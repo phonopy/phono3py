@@ -79,7 +79,8 @@ def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
     confs : dict
         Tags as written in the configuration file, in lower case, and those set
         by the command options. MP and COMPACT_FC are found here, because they
-        are set only in the configuration file.
+        are set only in the configuration file. SYMMETRIZE_FC3_Q is also found
+        here, so that SYMMETRIZE_FC3_Q = .FALSE. shows the warning.
 
     """
     # REMOVE-AT-V5
@@ -116,6 +117,13 @@ def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
         messages.append(
             "WARNING: --uplo (LAPACK_ZHEEV_UPLO) is deprecated and will be removed "
             "in phono3py v5.0. It has no effect."
+        )
+    if "symmetrize_fc3_q" in confs:
+        messages.append(
+            "WARNING: --sym-fc3q (SYMMETRIZE_FC3_Q) is deprecated and will be "
+            "removed in phono3py v5.0. Remove the option. It changes the results "
+            "only when --v2 (FC3_R0_AVERAGE = .FALSE.) is used or when fc3 is not "
+            "symmetric under index exchange."
         )
     if "compact_fc" in confs:
         messages.append(

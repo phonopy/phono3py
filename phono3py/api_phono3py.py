@@ -1173,7 +1173,7 @@ class Phono3py:
         nac_q_direction: NDArray[np.double] | Sequence[float] | None = None,
         constant_averaged_interaction: float | None = None,
         frequency_scale_factor: float | None = None,
-        symmetrize_fc3q: bool = False,
+        symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
         openmp_per_triplets: bool | None = None,  # REMOVE-AT-V5
         symmetrize_tetrahedra: bool = False,
@@ -1209,9 +1209,15 @@ class Phono3py:
         frequency_scale_factor : float, optional
             All phonon frequencies are scaled by this value. Default is None,
             which means phonon frequencies are not scaled.
-        symmetrize_fc3q : bool, optional
-            Ph-ph interaction strength is symmetrized by permutation of the
-            three phonons. Not available with ``lang='C'``. Default is False.
+        symmetrize_fc3q : bool or None, optional, default is None
+            Deprecated and will be removed in v5.0. When True, ph-ph
+            interaction strength is symmetrized by permutation of the three
+            phonons. Not available with ``lang='C'``. With
+            ``make_r0_average=True``, the strength is symmetric without it
+            when fc3 is symmetric under index exchange. The symmetrization
+            needs all elements of the strength. They are stored at each grid
+            point, and the RTA calculation of the thermal conductivity then
+            needs more memory.
         lapack_zheev_uplo : str, optional
             Deprecated. It has no effect and will be removed in v5.0.
         openmp_per_triplets : bool or None, optional, default is None
@@ -1267,6 +1273,17 @@ class Phono3py:
             )
 
         # REMOVE-AT-V5
+        if symmetrize_fc3q is not None:
+            warnings.warn(
+                "symmetrize_fc3q parameter is deprecated and will be removed in "
+                "v5.0. With make_r0_average=True, the ph-ph interaction strengths "
+                "are symmetric without it when fc3 is symmetric under index "
+                "exchange.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        # REMOVE-AT-V5
         if openmp_per_triplets is not None:
             warnings.warn(
                 "openmp_per_triplets parameter is deprecated and will be removed in "
@@ -1315,7 +1332,7 @@ class Phono3py:
                 default=1e-4,  # CHANGE-AT-V5: default 1e-2
             ),
             is_mesh_symmetry=self._is_mesh_symmetry,
-            symmetrize_fc3q=symmetrize_fc3q,
+            symmetrize_fc3q=symmetrize_fc3q,  # REMOVE-AT-V5
             make_r0_average=self._make_r0_average,
             openmp_per_triplets=openmp_per_triplets,
             symmetrize_tetrahedra=symmetrize_tetrahedra,

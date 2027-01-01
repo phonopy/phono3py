@@ -315,6 +315,14 @@ class RTAScatteringSolver:
     # ------------------------------------------------------------------
 
     def _requires_full_gamma_path(self) -> bool:
+        """Return whether the interaction strengths are stored in an array.
+
+        The low-memory path computes only the elements needed for the
+        integration weights and does not store them. It is not used with
+        symmetrize_fc3q, for which all elements are needed. symmetrize_fc3q
+        is deprecated and will be removed in v5.0.
+
+        """
         return (
             self._is_full_pp
             or self._read_pp
@@ -322,6 +330,7 @@ class RTAScatteringSolver:
             or self._use_ave_pp
             or self._use_const_ave_pp
             or self._is_gamma_detail
+            or self._pp.symmetrize_fc3q  # REMOVE-AT-V5
         )
 
     def _run_sigmas(

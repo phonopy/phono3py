@@ -551,12 +551,13 @@ def _add_run_options(parser: argparse.ArgumentParser) -> None:
             "Show reduced number of triplets to be calculated at specified grid points"
         ),
     )
+    # REMOVE-AT-V5
     parser.add_argument(
         "--sym-fc3q",
         dest="is_symmetrize_fc3_q",
         action="store_true",
         default=None,
-        help="Symmetrize fc3 in reciprocal space by index exchange",
+        help="Deprecated. Symmetrize fc3 in reciprocal space by index exchange",
     )
     add_option(parser, "--exclude-gamma-acoustic", prog="phono3py")
     parser.add_argument(

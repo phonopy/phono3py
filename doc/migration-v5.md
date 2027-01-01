@@ -580,6 +580,32 @@ phono3py v4.15. The option selected the upper or lower triangle of the dynamical
 matrix used to solve the phonons. The matrix is Hermitian, so both give the same
 phonons. The attribute `Interaction.lapack_zheev_uplo` is also deprecated.
 
+## Deprecated: `--sym-fc3q` and `symmetrize_fc3q`
+
+The option `--sym-fc3q` (`SYMMETRIZE_FC3_Q`) and the `symmetrize_fc3q` parameter of
+`Phono3py.init_phph_interaction` and `Interaction` are deprecated and will be
+removed in v5.0. The attribute `Interaction.symmetrize_fc3q` is also deprecated.
+
+The option averages the ph-ph interaction strength over the permutations of the
+three phonons. By default, the transformation of fc3 to reciprocal space is
+averaged over the three atoms of each triplet. With this average, the strength is
+already symmetric under the permutations when fc3 is symmetric under index
+exchange. Removing `--sym-fc3q` then changes the results only within the rounding
+errors.
+
+The results change in the following two cases.
+
+- The average over the three atoms is turned off by `--v2`
+  (`FC3_R0_AVERAGE = .FALSE.`) or `make_r0_average=False`. Turn on the average to
+  obtain symmetric strengths.
+- fc3 is not symmetric under index exchange, for example because
+  `--no-fc-symmetry` was used when fc3 was calculated. Calculate fc3 without
+  `--no-fc-symmetry`, or call `Phono3py.symmetrize_fc3()` from Python.
+
+In a thermal conductivity calculation, `--sym-fc3q` also turns on
+{ref}`--full-pp <full_pp_option>`. Add `--full-pp` to the command if the averaged
+ph-ph interaction strengths are needed.
+
 ## Deprecated: `--disp`
 
 The option `--disp` is deprecated and will be removed in v5.0. Use `-d` or
