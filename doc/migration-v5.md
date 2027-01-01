@@ -337,6 +337,18 @@ The `openmp_per_triplets` parameter of `Phono3py.init_phph_interaction()` and
 `Interaction` is deprecated and will be removed in v5.0. It is used only by the C
 extension.
 
+## Deprecated parameter: `rust_gp_batch_size`
+
+The `rust_gp_batch_size` parameter of `conductivity_calculator()` is deprecated
+and will be removed in v5.0. It set the number of grid points that were computed
+in one call of the Rust backend. The grid points are now computed one by one, and
+the parameter has no effect. Remove it from the call.
+
+The environment variable `PHONO3PY_RUST_GP_BATCH_SIZE` set the same number. It is
+no longer read, and no warning is shown when it is set.
+
+The thermal conductivity does not depend on this number.
+
 ## Deprecated API: `Interaction.init_dynamical_matrix`
 
 This section is for scripts that create `Interaction` directly. Scripts that use

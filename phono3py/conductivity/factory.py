@@ -34,6 +34,7 @@ framework handles base-component construction and Calculator assembly.
 from __future__ import annotations
 
 import os
+import warnings
 from collections.abc import Callable, Sequence
 from typing import Any, Literal, TypeAlias, get_args
 
@@ -138,7 +139,6 @@ def _build_rta_calculator(
         sigma_cutoff_width=config.sigma_cutoff,
         log_level=config.log_level,
         lang=config.lang,
-        rust_gp_batch_size=config.rust_gp_batch_size,
     )
 
 
@@ -357,7 +357,7 @@ def conductivity_calculator(
     pinv_method: int = 0,
     lang: Literal["C", "Python", "Rust"] = "Rust",
     log_level: int = 0,
-    rust_gp_batch_size: int | None = None,
+    rust_gp_batch_size: int | None = None,  # REMOVE-AT-V5
 ) -> RTACalculator | LBTECalculator:
     """Create a conductivity calculator with the appropriate building blocks.
 
@@ -433,11 +433,9 @@ def conductivity_calculator(
     log_level : int, optional
         Verbosity.  Default 0.
     rust_gp_batch_size : int or None, optional
-        Batch size for the Rust batched grid-point path (RTA only).
-        ``None`` defers to the ``PHONO3PY_RUST_GP_BATCH_SIZE`` env var
-        (default 0 = batching disabled).  ``0`` forces the non-batched
-        per-gp path; a positive integer enables batched
-        ``compute_batched`` calls of that size.  Default None.
+        Deprecated and has no effect.  The grid points are computed one by
+        one.  A value other than None emits a ``DeprecationWarning``.  This
+        parameter will be removed in v5.0.  Default None.
 
     Returns
     -------
@@ -446,6 +444,16 @@ def conductivity_calculator(
         registered factory.
 
     """
+    # REMOVE-AT-V5
+    if rust_gp_batch_size is not None:
+        warnings.warn(
+            "The rust_gp_batch_size parameter of conductivity_calculator is "
+            "deprecated and has no effect. It will be removed in phono3py v5.0. "
+            "Remove it from the call.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+
     if method.lower() not in _REGISTRY:
         if method.lower() in _REMOVED_METHODS:
             raise NotImplementedError(_REMOVED_METHODS[method.lower()])
@@ -498,7 +506,6 @@ def conductivity_calculator(
         pinv_method=pinv_method,
         lang=lang,
         log_level=log_level,
-        rust_gp_batch_size=rust_gp_batch_size,
     )
 
     return _REGISTRY[method.lower()](interaction, config)
