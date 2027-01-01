@@ -7,6 +7,8 @@ are compared with ``phonors.collision_at_grid_point`` (lang="Rust").
 
 """
 
+# REMOVE-AT-V5: delete this file.
+
 from __future__ import annotations
 
 import numpy as np
