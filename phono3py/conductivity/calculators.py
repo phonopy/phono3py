@@ -11,7 +11,6 @@ _post_main_loop, _finalize).
 from __future__ import annotations
 
 import abc
-import os
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
@@ -45,7 +44,6 @@ from phono3py.conductivity.utils import (
 from phono3py.conductivity.velocity_solvers import GroupVelocitySolver
 from phono3py.other.isotope import Isotope
 from phono3py.phonon3.interaction import Interaction, all_bands_exist
-from phono3py.phonon3.triplets import get_triplets_at_q
 
 # ------------------------------------------------------------------
 # Shared helper functions
@@ -256,7 +254,12 @@ class ConductivityCalculatorBase(abc.ABC):
         """
         self._run_before_main_loop()
         self._grid_point_count = 0
-        self._iterate_grid_points(on_grid_point)
+        for count, i_gp in enumerate(self._get_grid_point_indices()):
+            i_gp = int(i_gp)
+            self._compute_at_grid_point(i_gp)
+            self._grid_point_count = count + 1
+            if on_grid_point is not None:
+                on_grid_point(i_gp)
         self._run_after_main_loop()
 
     def solve(self) -> None:
@@ -516,19 +519,6 @@ class ConductivityCalculatorBase(abc.ABC):
         """Run post-main-loop computation (e.g. counting ignored modes)."""
 
     # ------------------------------------------------------------------
-    # Main-loop iteration hook
-    # ------------------------------------------------------------------
-
-    def _iterate_grid_points(self, on_grid_point: Callable[[int], None] | None) -> None:
-        """Default per-gp iteration; subclasses may override for batching."""
-        for count, i_gp in enumerate(self._get_grid_point_indices()):
-            i_gp = int(i_gp)
-            self._compute_at_grid_point(i_gp)
-            self._grid_point_count = count + 1
-            if on_grid_point is not None:
-                on_grid_point(i_gp)
-
-    # ------------------------------------------------------------------
     # Abstract methods
     # ------------------------------------------------------------------
 
@@ -575,14 +565,12 @@ class RTACalculator(ConductivityCalculatorBase):
         sigma_cutoff_width: float | None = None,
         log_level: int = 0,
         lang: Literal["C", "Python", "Rust"] = "Rust",
-        rust_gp_batch_size: int | None = None,
     ):
         """Init method."""
         self._scattering_solver = scattering_solver
         self._kappa_solver = kappa_solver
         self._is_N_U = is_N_U
         self._is_gamma_detail = is_gamma_detail
-        self._rust_gp_batch_size = rust_gp_batch_size
 
         # Read flags (set via property setters when gamma is loaded from file).
         self._read_gamma = False
@@ -824,77 +812,6 @@ class RTACalculator(ConductivityCalculatorBase):
         ave_pp = scat_result.averaged_pp_interaction
         if ave_pp is not None and self._averaged_pp_interaction is not None:
             self._averaged_pp_interaction[i_gp] = ave_pp
-
-    def _iterate_grid_points(self, on_grid_point: Callable[[int], None] | None) -> None:
-        """Batched main loop when the Rust low-memory path is active.
-
-        Batch size is resolved in this order:
-        1. ``rust_gp_batch_size`` constructor argument (if not None).
-        2. ``PHONO3PY_RUST_GP_BATCH_SIZE`` env var (default ``0``).
-
-        A value of ``0`` (or negative) falls back to the per-gp
-        ``_compute_at_grid_point`` loop; a positive integer enables
-        batched ``compute_batched`` calls of that size.
-        """
-        if self._rust_gp_batch_size is not None:
-            batch_size_resolved = self._rust_gp_batch_size
-        else:
-            batch_size_resolved = int(
-                os.environ.get("PHONO3PY_RUST_GP_BATCH_SIZE", "0")
-            )
-        if (
-            batch_size_resolved <= 0
-            or self._read_gamma
-            or not getattr(self._scattering_solver, "supports_rust_batching", False)
-        ):
-            super()._iterate_grid_points(on_grid_point)
-            return
-
-        batch_size = max(1, batch_size_resolved)
-        n_gp = len(self._kappa_settings.grid_points)
-        i = 0
-        while i < n_gp:
-            end = min(i + batch_size, n_gp)
-            i_gp_list = list(range(i, end))
-            gp_list = [int(self._kappa_settings.grid_points[j]) for j in i_gp_list]
-            num_triplets_list: list[int] = []
-            if self._log_level:
-                num_triplets_list = [
-                    len(get_triplets_at_q(gp, self._kappa_settings.bz_grid)[0])
-                    for gp in gp_list
-                ]
-                print(
-                    "Batch: %d grid points, %d triplets."
-                    % (len(gp_list), sum(num_triplets_list)),
-                    flush=True,
-                )
-            batched = self._scattering_solver.compute_batched(gp_list)
-            for idx, i_gp in enumerate(i_gp_list):
-                payload = batched[idx]
-                if self._log_level:
-                    _show_log_header(
-                        i_gp,
-                        self._kappa_settings,
-                        self._isotope_solver,
-                        self._log_level,
-                    )
-                    print(
-                        "Number of triplets: %d" % num_triplets_list[idx],
-                        flush=True,
-                    )
-                self._store_scattering_result(
-                    i_gp,
-                    payload["result"],
-                    payload["gamma_N"],
-                    payload["gamma_U"],
-                )
-                self._gamma_detail_at_q = None
-                if self._log_level:
-                    self._show_log(i_gp, self._gv[i_gp], None)
-                self._grid_point_count = i_gp + 1
-                if on_grid_point is not None:
-                    on_grid_point(i_gp)
-            i = end
 
     def _finalize(self) -> None:
         aggregates = self._build_grid_point_aggregates()

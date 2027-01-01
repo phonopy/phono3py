@@ -147,30 +147,6 @@ The trace is silent by default. It is attached to a dedicated logger
 `log_level` setting, so enabling it does not affect the rest of the
 run log.
 
-### Batched grid-point path (opt-in)
-
-The RTA low-memory scattering path can optionally process several grid points
-per Rust call. This is disabled by default. It is useful on many-core machines
-where individual per-grid-point calls do not fully saturate the thread pool.
-
-The batch size can be set either through
-`conductivity_calculator(..., rust_gp_batch_size=<int>)` or through
-the `PHONO3PY_RUST_GP_BATCH_SIZE` environment variable. Resolution
-order:
-
-1. The `rust_gp_batch_size` argument if it is not `None`.
-2. Otherwise the `PHONO3PY_RUST_GP_BATCH_SIZE` env var (default `0`).
-3. A value `<= 0` falls back to the per-grid-point loop.
-
-Example:
-
-```bash
-% PHONO3PY_RUST_GP_BATCH_SIZE=8 phono3py ...
-```
-
-The batched path applies only to the low-memory RTA solver and is
-skipped automatically when `read_gamma` is set.
-
 (rust_backend_no_c_ext)=
 
 ## phono3py without the C extension
