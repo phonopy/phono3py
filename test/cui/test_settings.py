@@ -118,6 +118,7 @@ def test_degenerate_intraband_tag(tmp_path: pathlib.Path):
     "get_parser,abbreviation,option",
     [
         (get_init_parser, "--amp", "--amplitude"),
+        # REMOVE-AT-V5: delete the line of --sym-fc3q.
         (get_run_parser, "--sym-fc", "--sym-fc3q"),
         (get_run_parser, "--io", "--ion-clamped"),
     ],

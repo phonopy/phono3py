@@ -2,6 +2,7 @@
 
 import h5py
 import numpy as np
+import phonors
 import pytest
 
 from phono3py.api_phono3py import Phono3py
@@ -71,3 +72,47 @@ def test_interaction_runs_once_for_sigmas(
         gammas[tuple(sigmas)] = tc.gamma.copy()
     np.testing.assert_allclose(gammas[None, 0.5][0], gammas[None,][0], rtol=1e-10)
     np.testing.assert_allclose(gammas[None, 0.5][1], gammas[0.5,][0], rtol=1e-10)
+
+
+# REMOVE-AT-V5
+@pytest.mark.parametrize("sigmas", [[None], [0.5], [None, 0.5]])
+def test_symmetrize_fc3q_stores_strength_in_RTA(
+    si_pbesol_no_r0avg: Phono3py, monkeypatch, sigmas: list[float | None]
+):
+    """The low-memory path of phonors is not used with symmetrize_fc3q.
+
+    The path is used without symmetrize_fc3q, which shows that its calls are
+    counted. Gamma is the same as that with is_full_pp, and is different from
+    that without symmetrize_fc3q. The difference appears only with
+    make_r0_average=False.
+
+    """
+    ph3 = si_pbesol_no_r0avg
+    num_calls = []
+    collision_at_grid_point = phonors.collision_at_grid_point
+
+    def count_calls(*args, **kwargs):
+        num_calls.append(1)
+        return collision_at_grid_point(*args, **kwargs)
+
+    monkeypatch.setattr(phonors, "collision_at_grid_point", count_calls)
+    monkeypatch.setattr(ph3, "sigmas", sigmas)
+    ph3.mesh_numbers = [4, 4, 4]
+
+    def run_gamma(symmetrize_fc3q: bool | None, is_full_pp: bool = False):
+        num_calls.clear()
+        ph3.init_phph_interaction(symmetrize_fc3q=symmetrize_fc3q)
+        ph3.run_thermal_conductivity(temperatures=[300], is_full_pp=is_full_pp)
+        return ph3.thermal_conductivity.gamma.copy()
+
+    try:
+        gamma = run_gamma(True)
+        assert len(num_calls) == 0
+        gamma_full_pp = run_gamma(True, is_full_pp=True)
+        gamma_no_sym = run_gamma(None)
+        assert len(num_calls) == len(ph3.thermal_conductivity.grid_points)
+    finally:
+        ph3.mesh_numbers = [4, 4, 4]
+    assert gamma.max() > 1e-3
+    np.testing.assert_allclose(gamma, gamma_full_pp, rtol=1e-10)
+    assert np.abs(gamma - gamma_no_sym).max() > 1e-4 * gamma.max()

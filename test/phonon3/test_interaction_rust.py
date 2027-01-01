@@ -15,8 +15,8 @@ pytest.importorskip("phonors")
 def _make_interaction(
     ph3: Phono3py,
     *,
-    symmetrize_fc3q: bool,
     make_r0_average: bool,
+    symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5
 ) -> Interaction:
     ph3.mesh_numbers = [4, 4, 4]
     assert ph3.grid is not None
@@ -26,7 +26,7 @@ def _make_interaction(
         ph3.primitive_symmetry,
         fc3=ph3.fc3,
         cutoff_frequency=1e-4,
-        symmetrize_fc3q=symmetrize_fc3q,
+        symmetrize_fc3q=symmetrize_fc3q,  # REMOVE-AT-V5
         make_r0_average=make_r0_average,
         grid_phonons=GridPhonons(
             ph3.fc2,
@@ -87,7 +87,7 @@ def _run_rust(itr: Interaction) -> np.ndarray:
         np.asarray(itr.primitive.p2s_map, dtype="int64"),
         np.asarray(itr.primitive.s2p_map, dtype="int64"),
         np.asarray(itr.band_indices, dtype="int64"),
-        itr.symmetrize_fc3q,
+        itr.symmetrize_fc3q,  # REMOVE-AT-V5: give False
         itr.make_r0_average,
         itr.all_shortest,
         itr.cutoff_frequency,
@@ -97,14 +97,15 @@ def _run_rust(itr: Interaction) -> np.ndarray:
 
 def test_interaction_rust_vs_c_plain(si_pbesol: Phono3py):
     """Non-symmetrized, r0-average=True (default) matches C."""
-    itr_c = _make_interaction(si_pbesol, symmetrize_fc3q=False, make_r0_average=True)
+    itr_c = _make_interaction(si_pbesol, make_r0_average=True)
     c_out = _run_c_and_capture(itr_c)
 
-    itr_rust = _make_interaction(si_pbesol, symmetrize_fc3q=False, make_r0_average=True)
+    itr_rust = _make_interaction(si_pbesol, make_r0_average=True)
     rust_out = _run_rust(itr_rust)
     np.testing.assert_allclose(rust_out, c_out, rtol=1e-10, atol=1e-18)
 
 
+# REMOVE-AT-V5
 def test_interaction_rust_vs_c_symmetrized(si_pbesol: Phono3py):
     """symmetrize_fc3q=True path matches C."""
     itr_c = _make_interaction(si_pbesol, symmetrize_fc3q=True, make_r0_average=True)

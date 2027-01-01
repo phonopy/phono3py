@@ -170,7 +170,7 @@ class Interaction:
         frequency_scale_factor: float | None = None,  # REMOVE-AT-V5
         unit_conversion: float | None = None,
         is_mesh_symmetry: bool = True,
-        symmetrize_fc3q: bool = False,
+        symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5
         make_r0_average: bool = False,
         cutoff_frequency: float | None = None,
         lapack_zheev_uplo: Literal["L", "U"] | None = None,  # REMOVE-AT-V5
@@ -220,9 +220,10 @@ class Interaction:
         is_mesh_symmetry : bool, optional, default=True
             Use the triplets reduced by the stabilizer of the grid point. When
             False, all triplets are used.
-        symmetrize_fc3q : bool, optional, default=False
-            Symmetrize |Phi|^2 by permutation of the three phonons. Not
-            available with ``lang='C'``.
+        symmetrize_fc3q : bool, optional
+            Deprecated and will be removed in v5.0. Symmetrize |Phi|^2 by
+            permutation of the three phonons when True. Not available with
+            ``lang='C'``.
         make_r0_average : bool, optional, default=False
             Average the transformation of fc3 to reciprocal space over the
             three atoms of each triplet instead of taking it at the first.
@@ -265,6 +266,17 @@ class Interaction:
             warnings.warn(
                 "lapack_zheev_uplo parameter is deprecated and will be removed in "
                 "v5.0. It has no effect.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        # REMOVE-AT-V5
+        if symmetrize_fc3q is not None:
+            warnings.warn(
+                "symmetrize_fc3q parameter is deprecated and will be removed in "
+                "v5.0. With make_r0_average=True, the ph-ph interaction strengths "
+                "are symmetric without it when fc3 is symmetric under index "
+                "exchange.",
                 DeprecationWarning,
                 stacklevel=2,
             )
@@ -338,7 +350,7 @@ class Interaction:
         else:
             self._cutoff_frequency = cutoff_frequency
         self._is_mesh_symmetry = is_mesh_symmetry
-        self._symmetrize_fc3q = symmetrize_fc3q
+        self._symmetrize_fc3q = bool(symmetrize_fc3q)  # REMOVE-AT-V5
         self._make_r0_average = make_r0_average
         self._openmp_per_triplets = openmp_per_triplets
         self._symmetrize_tetrahedra = symmetrize_tetrahedra
@@ -382,6 +394,7 @@ class Interaction:
         if self._triplets_at_q is None:
             raise RuntimeError("Set grid point first by set_grid_point().")
 
+        # REMOVE-AT-V5
         # Bands are exchanged to symmetrize |Phi|^2, and all elements are needed.
         if self._symmetrize_fc3q:
             g_zero = None
@@ -653,9 +666,14 @@ class Interaction:
         """
         return self._openmp_per_triplets
 
+    # REMOVE-AT-V5
     @property
     def symmetrize_fc3q(self) -> bool:
-        """Return boolean of symmetrize_fc3q."""
+        """Return boolean of symmetrize_fc3q.
+
+        Deprecated and will be removed in v5.0.
+
+        """
         return self._symmetrize_fc3q
 
     @property
@@ -1151,7 +1169,7 @@ class Interaction:
             self._p2s,
             self._s2p,
             self._band_indices,
-            self._symmetrize_fc3q,
+            self._symmetrize_fc3q,  # REMOVE-AT-V5: give False
             self._make_r0_average,
             self._all_shortest,
             self._cutoff_frequency,

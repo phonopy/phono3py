@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from typing import Literal
 
@@ -300,6 +301,39 @@ def test_get_triplets_at_q_deprecated(si_pbesol: Phono3py):
     assert q_map is itr.triplets_at_q.q_map
 
 
+# REMOVE-AT-V5
+@pytest.mark.parametrize("value", [None, False, True])
+def test_symmetrize_fc3q_deprecated(si_pbesol: Phono3py, value: bool | None):
+    """The parameter warns at the caller when it is given, and not by default."""
+    si_pbesol.mesh_numbers = [4, 4, 4]
+    kwargs = {} if value is None else {"symmetrize_fc3q": value}
+
+    def init_phph_interaction():
+        si_pbesol.init_phph_interaction(**kwargs)
+        return si_pbesol.phph_interaction
+
+    def interaction():
+        return Interaction(
+            si_pbesol.primitive, si_pbesol.grid, si_pbesol.primitive_symmetry, **kwargs
+        )
+
+    try:
+        for create in (init_phph_interaction, interaction):
+            with warnings.catch_warnings(record=True) as record:
+                warnings.simplefilter("always")
+                itr = create()
+            assert itr.symmetrize_fc3q is bool(value)
+            messages = [w for w in record if "symmetrize_fc3q" in str(w.message)]
+            assert all(w.category is DeprecationWarning for w in messages)
+            at_caller = [w for w in messages if w.filename == __file__]
+            assert len(at_caller) == (0 if value is None else 1)
+            if value is None:
+                assert not messages
+    finally:
+        si_pbesol.mesh_numbers = [4, 4, 4]
+
+
+# REMOVE-AT-V5
 def test_symmetrize_fc3q_ignores_g_zero(si_pbesol: Phono3py):
     """All elements are calculated, and zero_value_positions is None."""
     itr = _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="Rust")
@@ -391,7 +425,7 @@ def _get_irt(
     lang: Literal["C", "Python", "Rust"] = "C",
     exclude_gamma_acoustic: bool = False,
     is_mesh_symmetry: bool = True,
-    symmetrize_fc3q: bool = False,
+    symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5
 ):
     ph3.mesh_numbers = mesh
     assert ph3.grid is not None
@@ -403,7 +437,7 @@ def _get_irt(
         make_r0_average=make_r0_average,
         cutoff_frequency=1e-4,
         is_mesh_symmetry=is_mesh_symmetry,
-        symmetrize_fc3q=symmetrize_fc3q,
+        symmetrize_fc3q=symmetrize_fc3q,  # REMOVE-AT-V5
         lang=lang,
         grid_phonons=GridPhonons(
             ph3.fc2,
