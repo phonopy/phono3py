@@ -4,15 +4,18 @@
 The riper module of TURBOMOLE can be used to study periodic structures.
 An example for TURBOMOLE is found in the `example/Si-TURBOMOLE` directory.
 
-To invoke the TURBOMOLE interface, `--turbomole` option has to be always
-specified:
+To invoke the TURBOMOLE interface, `--turbomole` option has to be specified when
+supercells with displacements are created by `phono3py-init`:
 
 ```bash
-% phono3py --turbomole [options] [arguments]
+% phono3py-init --turbomole [options] [arguments]
 ```
 
+The calculator is recorded in `phono3py_disp.yaml`. `--turbomole` is therefore
+not necessary in the later steps.
+
 When the file name of the unit cell is different from the default one
-(see :ref:`default_unit_cell_file_name_for_calculator`), `-c` option
+(see {ref}`default_unit_cell_file_name_for_calculator`), `-c` option
 is used to specify the file name. TURBOMOLE unit cell file parser used in
 phono3py is the same as that in phonopy. It reads a limited number of
 keywords that are documented in the phonopy web site
@@ -29,7 +32,7 @@ so the `-c control` parameter is not needed.
    3rd order FC and 3x3x3 conventional cell for 2nd order FC)
 
    ```bash
-   % phono3py --turbomole --dim="2 2 2" --dim-fc2="3 3 3" -d
+   % phono3py-init --turbomole --dim="2 2 2" --dim-fc2="3 3 3" -d
    ```
 
    111 supercell directories (`supercell-00xxx`) for the third order
@@ -58,28 +61,31 @@ so the `-c control` parameter is not needed.
 3) Collect forces in `FORCES_FC3` and `FORCES_FC2`::
 
    ```bash
-   % phono3py --turbomole --cf3 supercell-*
-   % phono3py --turbomole --cf2 supercell_fc2-*
+   % phono3py-init --cf3 supercell-*
+   % phono3py-init --cf2 supercell_fc2-*
    ```
 
-   `disp_fc3.yaml` and `disp_fc2.yaml` are used to create `FORCES_FC3` and
-   `FORCES_FC2`, therefore they must exist in current directory. The Si-TURBOMOLE
+   `phono3py_disp.yaml` is used to create `FORCES_FC3` and `FORCES_FC2`, therefore
+   it must exist in current directory. The Si-TURBOMOLE
    example contains pre-calculated force files.
 
 4) Calculate 3rd and 2nd order force constants in files `fc3.hdf5` and `fc2.hdf5`:
 
    ```bash
-   % phono3py --turbomole --dim="2 2 2" --dim-fc2="3 3 3" --fc-symmetry
+   % phono3py
    ```
 
-   `--fc-symmetry` is used to symmetrize second- and third-order force constants.
+   `phono3py_disp.yaml`, `FORCES_FC3` and `FORCES_FC2` are read from the current
+   directory. Second- and third-order force constants are symmetrized by default.
 
 5) Thermal conductivity calculation:
 
    ```bash
-   % phono3py --turbomole --primitive-axis="0 1/2 1/2  1/2 0 1/2  1/2 1/2 0" --fc3 --fc2 --dim="2 2 2" --dim-fc2="3 3 3" --mesh="20 20 20" --br
+   % phono3py --mesh="20 20 20" --br
    ```
 
-   `--primitive-axis` is used to get the results for the primitive 2-atom cell
+   `fc3.hdf5` and `fc2.hdf5` are read from the current directory.
+
+   The results are for the primitive 2-atom cell, which is found automatically.
    `--br` invokes the Relaxation Time Approximation.
    Carefully test the convergence with respect to `--mesh`!
