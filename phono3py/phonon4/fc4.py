@@ -153,9 +153,9 @@ def set_translational_invariance_compact_fc4(
     log_dispatch(lang, "set_translational_invariance_compact_fc4")
     transpose = phonors.transpose_compact_fc4
     p2s_map = primitive.p2s_map
-    transpose(fc4, permutations, s2pp_map, p2s_map, nsym_list, 0)  # dim0 <-> dim1
+    transpose(fc4, permutations, s2pp_map, p2s_map, nsym_list)  # dim0 <-> dim1
     _set_translational_invariance_fc4_per_index(fc4, index=1)
-    transpose(fc4, permutations, s2pp_map, p2s_map, nsym_list, 0)  # dim0 <-> dim1
+    transpose(fc4, permutations, s2pp_map, p2s_map, nsym_list)  # dim0 <-> dim1
     _set_translational_invariance_fc4_per_index(fc4, index=1)
     _set_translational_invariance_fc4_per_index(fc4, index=2)
     _set_translational_invariance_fc4_per_index(fc4, index=3)

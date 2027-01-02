@@ -417,14 +417,7 @@ def test_symmetrize_fc_traditional(si_pbesol: Phono3py, is_compact_fc: bool):
     )
     ph3.symmetrize_fc3(options="level=3")
     v1_sym, v2_sym, v3_sym, _, _, _ = get_drift_fc3(ph3.fc3, primitive=ph3.primitive)
-    if is_compact_fc:
-        np.testing.assert_allclose(
-            np.abs([v1_sym, v2_sym, v3_sym]), 1.217081e-05, atol=1e-6
-        )
-    else:
-        np.testing.assert_allclose(
-            np.abs([v1_sym, v2_sym, v3_sym]), 1.421085e-14, atol=1e-6
-        )
+    np.testing.assert_allclose([v1_sym, v2_sym, v3_sym], 0, atol=1e-10)
 
     v1_sym, v2_sym, _, _ = get_drift_force_constants(ph3.fc2, primitive=ph3.primitive)
     if is_compact_fc:

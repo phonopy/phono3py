@@ -683,7 +683,7 @@ void py_transpose_compact_fc3(nb::ndarray<> py_fc3,
                               nb::ndarray<> py_permutations,
                               nb::ndarray<> py_s2pp_map,
                               nb::ndarray<> py_p2s_map,
-                              nb::ndarray<> py_nsym_list, int64_t t_type) {
+                              nb::ndarray<> py_nsym_list) {
     double *fc3;
     int64_t *s2pp;
     int64_t *p2s;
@@ -700,7 +700,7 @@ void py_transpose_compact_fc3(nb::ndarray<> py_fc3,
     n_satom = (int64_t)py_fc3.shape(1);
 
     ph3py_transpose_compact_fc3(fc3, p2s, s2pp, nsym_list, perms, n_satom,
-                                n_patom, t_type);
+                                n_patom);
 }
 
 void py_get_thm_relative_grid_address(nb::ndarray<> py_relative_grid_address,

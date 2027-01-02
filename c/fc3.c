@@ -30,16 +30,8 @@ static void set_permutation_symmetry_compact_fc3(
     double *fc3, const int64_t p2s[], const int64_t s2pp[],
     const int64_t nsym_list[], const int64_t perms[], const int64_t n_satom,
     const int64_t n_patom);
-static void transpose_compact_fc3_type01(
-    double *fc3, const int64_t p2s[], const int64_t s2pp[],
-    const int64_t nsym_list[], const int64_t perms[], const int64_t n_satom,
-    const int64_t n_patom, const int64_t t_type);
-static void transpose_compact_fc3_type2(double *fc3, const int64_t p2s[],
-                                        const int64_t s2pp[],
-                                        const int64_t nsym_list[],
-                                        const int64_t perms[],
-                                        const int64_t n_satom,
-                                        const int64_t n_patom);
+static void swap_blocks_lm(double *fc3, const int64_t adrs,
+                           const int64_t adrs_t);
 
 void fc3_distribute_fc3(double *fc3, const int64_t target, const int64_t source,
                         const int64_t *atom_mapping, const int64_t num_atom,
@@ -119,21 +111,39 @@ void fc3_set_permutation_symmetry_compact_fc3(double *fc3, const int64_t p2s[],
                                          n_satom, n_patom);
 }
 
+/* Transpose compact fc3 in place by exchanging dim[0] and dim[1].           */
+/*                                                                           */
+/* dim[0] has only the atoms of the primitive cell, so the counterpart of    */
+/* (i_p, j, k) is found by the pure translation that maps j to j' in the     */
+/* primitive cell. The same translation sends i to i', which is not          */
+/* necessarily in the primitive cell: i' = perms[nsym_list[j] * n_satom + i] */
+/*                                                                           */
+/* Each pair of 27-element blocks is visited twice and swapped only when     */
+/* adrs <= adrs_t. A block with adrs == adrs_t is its own counterpart, and   */
+/* its elements are transposed in place. This happens when atoms i and j are */
+/* half a lattice vector of the supercell apart.                             */
 void fc3_transpose_compact_fc3(double *fc3, const int64_t p2s[],
                                const int64_t s2pp[], const int64_t nsym_list[],
                                const int64_t perms[], const int64_t n_satom,
-                               const int64_t n_patom, const int64_t t_type) {
-    /* Three types of index permutations                       */
-    /*     t_type=0: dim[0] <-> dim[1]                         */
-    /*     t_type=1: dim[0] <-> dim[2]                         */
-    /*     t_type=2: dim[1] <-> dim[2]                         */
-    if (t_type == 0 || t_type == 1) {
-        transpose_compact_fc3_type01(fc3, p2s, s2pp, nsym_list, perms, n_satom,
-                                     n_patom, t_type);
-    } else {
-        if (t_type == 2) {
-            transpose_compact_fc3_type2(fc3, p2s, s2pp, nsym_list, perms,
-                                        n_satom, n_patom);
+                               const int64_t n_patom) {
+    int64_t i, j, k, i_p, j_p, i_trans, k_trans;
+    int64_t adrs, adrs_t;
+
+    for (i_p = 0; i_p < n_patom; i_p++) {
+        i = p2s[i_p];
+        for (j = 0; j < n_satom; j++) {
+            j_p = s2pp[j];
+            i_trans = perms[nsym_list[j] * n_satom + i];
+            for (k = 0; k < n_satom; k++) {
+                k_trans = perms[nsym_list[j] * n_satom + k];
+                adrs = (i_p * n_satom * n_satom + j * n_satom + k) * 27;
+                adrs_t =
+                    (j_p * n_satom * n_satom + i_trans * n_satom + k_trans) *
+                    27;
+                if (adrs <= adrs_t) {
+                    swap_blocks_lm(fc3, adrs, adrs_t);
+                }
+            }
         }
     }
 }
@@ -369,157 +379,33 @@ static void set_permutation_symmetry_compact_fc3(
     done = NULL;
 }
 
-static void transpose_compact_fc3_type01(
-    double *fc3, const int64_t p2s[], const int64_t s2pp[],
-    const int64_t nsym_list[], const int64_t perms[], const int64_t n_satom,
-    const int64_t n_patom, const int64_t t_type) {
-    /* Three types of index permutations                       */
-    /*     t_type=0: dim[0] <-> dim[1]                         */
-    /*     t_type=1: dim[0] <-> dim[2]                         */
-    /*     t_type=2: dim[1] <-> dim[2]                         */
-    int64_t i, j, k, l, m, n, i_p, j_p, i_trans, k_trans;
-    int64_t adrs, adrs_t;
+/* Swap two 27-element blocks with index permutation (l, m, n) <-> (m, l, n). */
+static void swap_blocks_lm(double *fc3, const int64_t adrs,
+                           const int64_t adrs_t) {
+    int64_t l, m, n;
     double fc3_elem[3][3][3];
-    char *done;
 
-    done = NULL;
-    done = (char *)malloc(sizeof(char) * n_satom * n_patom);
-    for (i = 0; i < n_satom * n_patom; i++) {
-        done[i] = 0;
+    for (l = 0; l < 3; l++) {
+        for (m = 0; m < 3; m++) {
+            for (n = 0; n < 3; n++) {
+                fc3_elem[l][m][n] = fc3[adrs + l * 9 + m * 3 + n];
+            }
+        }
     }
-
-    for (i_p = 0; i_p < n_patom; i_p++) {
-        i = p2s[i_p];
-        for (j = 0; j < n_satom; j++) {
-            j_p = s2pp[j];
-            if (!done[i_p * n_satom + j]) {
-                /* (j, i) -- nsym_list[j] --> (j', i') */
-                /* nsym_list[j] translates j to j' where j' is in */
-                /* primitive cell. The same translation sends i to i' */
-                /* where i' is not necessarily to be in primitive cell. */
-                /* Thus, i' = perms[nsym_list[j] * n_satom + i] */
-                i_trans = perms[nsym_list[j] * n_satom + i];
-                done[i_p * n_satom + j] = 1;
-                done[j_p * n_satom + i_trans] = 1;
-                for (k = 0; k < n_satom; k++) {
-                    k_trans = perms[nsym_list[j] * n_satom + k];
-
-                    switch (t_type) {
-                        case 0:
-                            adrs = (i_p * n_satom * n_satom + j * n_satom + k) *
-                                   27;
-                            adrs_t = (j_p * n_satom * n_satom +
-                                      i_trans * n_satom + k_trans) *
-                                     27;
-                            for (l = 0; l < 3; l++) {
-                                for (m = 0; m < 3; m++) {
-                                    for (n = 0; n < 3; n++) {
-                                        fc3_elem[l][m][n] =
-                                            fc3[adrs + l * 9 + m * 3 + n];
-                                    }
-                                }
-                            }
-                            if (adrs != adrs_t) {
-                                for (l = 0; l < 3; l++) {
-                                    for (m = 0; m < 3; m++) {
-                                        for (n = 0; n < 3; n++) {
-                                            fc3[adrs + l * 9 + m * 3 + n] =
-                                                fc3[adrs_t + m * 9 + l * 3 + n];
-                                        }
-                                    }
-                                }
-                            }
-                            for (l = 0; l < 3; l++) {
-                                for (m = 0; m < 3; m++) {
-                                    for (n = 0; n < 3; n++) {
-                                        fc3[adrs_t + m * 9 + l * 3 + n] =
-                                            fc3_elem[l][m][n];
-                                    }
-                                }
-                            }
-                            break;
-                        case 1:
-                            adrs = (i_p * n_satom * n_satom + k * n_satom + j) *
-                                   27;
-                            adrs_t = (j_p * n_satom * n_satom +
-                                      k_trans * n_satom + i_trans) *
-                                     27;
-                            for (l = 0; l < 3; l++) {
-                                for (m = 0; m < 3; m++) {
-                                    for (n = 0; n < 3; n++) {
-                                        fc3_elem[l][m][n] =
-                                            fc3[adrs + l * 9 + m * 3 + n];
-                                    }
-                                }
-                            }
-                            if (adrs != adrs_t) {
-                                for (l = 0; l < 3; l++) {
-                                    for (m = 0; m < 3; m++) {
-                                        for (n = 0; n < 3; n++) {
-                                            fc3[adrs + l * 9 + m * 3 + n] =
-                                                fc3[adrs_t + n * 9 + m * 3 + l];
-                                        }
-                                    }
-                                }
-                            }
-                            for (l = 0; l < 3; l++) {
-                                for (m = 0; m < 3; m++) {
-                                    for (n = 0; n < 3; n++) {
-                                        fc3[adrs_t + n * 9 + m * 3 + l] =
-                                            fc3_elem[l][m][n];
-                                    }
-                                }
-                            }
-                            break;
-                    } /* end switch */
+    if (adrs != adrs_t) {
+        for (l = 0; l < 3; l++) {
+            for (m = 0; m < 3; m++) {
+                for (n = 0; n < 3; n++) {
+                    fc3[adrs + l * 9 + m * 3 + n] =
+                        fc3[adrs_t + m * 9 + l * 3 + n];
                 }
             }
         }
     }
-
-    free(done);
-    done = NULL;
-}
-
-static void transpose_compact_fc3_type2(double *fc3, const int64_t p2s[],
-                                        const int64_t s2pp[],
-                                        const int64_t nsym_list[],
-                                        const int64_t perms[],
-                                        const int64_t n_satom,
-                                        const int64_t n_patom) {
-    int64_t j, k, l, m, n, i_p;
-    int64_t adrs, adrs_t;
-    double fc3_elem[3][3][3];
-
-    for (i_p = 0; i_p < n_patom; i_p++) {
-        for (j = 0; j < n_satom; j++) {
-            for (k = j; k < n_satom; k++) { /* k >= j */
-                adrs = (i_p * n_satom * n_satom + j * n_satom + k) * 27;
-                adrs_t = (i_p * n_satom * n_satom + k * n_satom + j) * 27;
-                for (l = 0; l < 3; l++) {
-                    for (m = 0; m < 3; m++) {
-                        for (n = 0; n < 3; n++) {
-                            fc3_elem[l][m][n] = fc3[adrs + l * 9 + m * 3 + n];
-                        }
-                    }
-                }
-                if (k != j) {
-                    for (l = 0; l < 3; l++) {
-                        for (m = 0; m < 3; m++) {
-                            for (n = 0; n < 3; n++) {
-                                fc3[adrs + l * 9 + m * 3 + n] =
-                                    fc3[adrs_t + l * 9 + n * 3 + m];
-                            }
-                        }
-                    }
-                }
-                for (l = 0; l < 3; l++) {
-                    for (m = 0; m < 3; m++) {
-                        for (n = 0; n < 3; n++) {
-                            fc3[adrs_t + l * 9 + n * 3 + m] = fc3_elem[l][m][n];
-                        }
-                    }
-                }
+    for (l = 0; l < 3; l++) {
+        for (m = 0; m < 3; m++) {
+            for (n = 0; n < 3; n++) {
+                fc3[adrs_t + m * 9 + l * 3 + n] = fc3_elem[l][m][n];
             }
         }
     }

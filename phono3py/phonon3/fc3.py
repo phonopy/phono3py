@@ -489,9 +489,9 @@ def set_translational_invariance_compact_fc3(
             )
             raise RuntimeError(text) from exc
 
-    transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list, 0)  # dim[0] <--> dim[1]
+    transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list)  # dim[0] <--> dim[1]
     _set_translational_invariance_fc3_per_index(fc3, index=1)
-    transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list, 0)  # dim[0] <--> dim[1]
+    transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list)  # dim[0] <--> dim[1]
     _set_translational_invariance_fc3_per_index(fc3, index=1)
     _set_translational_invariance_fc3_per_index(fc3, index=2)
 
@@ -848,17 +848,13 @@ def get_drift_fc3(
                     "Corresponding python code is not implemented."
                 )
                 raise RuntimeError(text) from exc
-        transpose(
-            fc3, permutations, s2pp_map, p2s_map, nsym_list, 0
-        )  # dim[0] <--> dim[1]
+        transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list)  # dim[0] <--> dim[1]
         for i, j, k, ll, m in np.ndindex((num_patom, num_satom, 3, 3, 3)):
             val1 = fc3[i, :, j, k, ll, m].sum()
             if abs(val1) > abs(maxval1):
                 maxval1 = val1
                 xyz1 = [k, ll, m]
-        transpose(
-            fc3, permutations, s2pp_map, p2s_map, nsym_list, 0
-        )  # dim[0] <--> dim[1]
+        transpose(fc3, permutations, s2pp_map, p2s_map, nsym_list)  # dim[0] <--> dim[1]
         for i, j, k, ll, m in np.ndindex((num_patom, num_satom, 3, 3, 3)):
             val2 = fc3[i, :, j, k, ll, m].sum()
             val3 = fc3[i, j, :, k, ll, m].sum()
