@@ -165,6 +165,9 @@ class Phono3pyYamlLoader(PhonopyYamlLoaderBase):
                     if "duplicated_supercell_ids" in info_yaml:
                         dataset["duplicates"] = info_yaml["duplicated_supercell_ids"]
 
+                if dataset is not None:
+                    _complete_excluded_pairs(dataset)
+
             elif isinstance(disp, list):  # very old type2
                 warnings.warn(
                     "This phono3py.yaml format will be deprecated. "
@@ -258,6 +261,8 @@ class Phono3pyYamlLoader(PhonopyYamlLoaderBase):
             second_atom_dict["id"] = d2_id
         if "pair_distance" in d2:
             second_atom_dict["pair_distance"] = d2["pair_distance"]
+        if "included" in d2:
+            second_atom_dict["included"] = d2["included"]
         if "supercell_energy" in d2:
             second_atom_dict["supercell_energy"] = d2["supercell_energy"]
         disp2_id += 1
@@ -591,6 +596,40 @@ def _displacements_yaml_lines_type1_info(
     return lines
 
 
+def _complete_excluded_pairs(dataset: Fc3Type1DisplacementDataset) -> None:
+    """Complete information of the pairs excluded by the cutoff pair distance.
+
+    The forces of the excluded pairs are not calculated. In memory, these pairs
+    have ``included=False`` and zero forces, as they have when the forces are
+    read from FORCES_FC3. Files with forces can lack one of the two:
+
+    - Files written by phono3py-init with --sp have no forces.
+    - Files written by Phono3py.save of v4.16 or before have zero forces but not
+      ``included``. A pair is taken as excluded only when all its forces are
+      zero, because a cutoff can be given also to a dataset in which the forces
+      of all pairs were calculated.
+
+    """
+    cutoff_distance = dataset.get("cutoff_distance")
+    for d1 in dataset["first_atoms"]:
+        if "forces" not in d1:
+            continue
+        for d2 in d1["second_atoms"]:
+            if "forces" not in d2:
+                if not d2.get("included", True):
+                    d2["forces"] = np.zeros(
+                        (dataset["natom"], 3), dtype="double", order="C"
+                    )
+            elif (
+                cutoff_distance is not None
+                and "included" not in d2
+                and "pair_distance" in d2
+                and d2["pair_distance"] >= cutoff_distance
+                and not np.any(d2["forces"])
+            ):
+                d2["included"] = False
+
+
 def _second_displacements_yaml_lines(
     dataset2: list[SecondAtomDisplacementWithForces],
     id_offset: int,
@@ -609,6 +648,8 @@ def _second_displacements_yaml_lines(
                 disp2_id += 1
                 lines.append("  - atom: %4d" % (i + 1))
                 lines.append("    pair_distance: %.8f" % dataset2[j]["pair_distance"])
+                if not dataset2[j].get("included", True):
+                    lines.append("    included: false")
                 lines.append("    displacement:")
                 lines.append(
                     "      [ %19.16f, %19.16f, %19.16f ]"
