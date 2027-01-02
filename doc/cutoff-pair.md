@@ -54,10 +54,10 @@ can not be obtained and so they are simply set zero.
 
 `--cutoff-pair` option is employed when creating supercells with
 displacements, therefore this option must be used with `-d` option
-when running phono3py, for the Si-PBEsol example:
+when running `phono3py-init`, for the Si-PBEsol example:
 
 ```bash
-% phono3py --cutoff-pair=5 -d --dim="2 2 2" -c POSCAR-unitcell
+% phono3py-init --cutoff-pair=5 -d --dim="2 2 2" -c POSCAR-unitcell
 ...
 
 Unit cell was read from "POSCAR-unitcell".
@@ -214,11 +214,11 @@ Summary of calculation was written in "phono3py.yaml".
 ...
 ```
 
-Once `fc3.hdf5` and `fc2.hdf5` are created, `--cutoff-pair`
-option and the special `phono3py_disp.yaml` are not needed anymore.
+Once `fc3.hdf5` and `fc2.hdf5` are created, they are read automatically
+in the next run.
 
 ```bash
-% phono3py --mesh="11 11 11" --fc3 --fc2 --br
+% phono3py --mesh="11 11 11" --br
 ...
 
   300.0     108.051    108.051    108.051      0.000      0.000     -0.000
@@ -304,7 +304,7 @@ symmetrization, which is the default.
 7.730463
 9.467845
 % cp phono3py_disp.yaml phono3py_disp.orig.yaml
-% for i in {2..10};do d=`grep pair_distance phono3py_disp.orig.yaml|awk '{print $2}'|sort|uniq|sed "${i}q;d"`; d=$((d+0.1)); phono3py --cutoff-pair=$d -o $i -d --pa="F" --dim="2 2 2" -c POSCAR-unitcell; mv phono3py_disp.yaml phono3py_disp.$i.yaml; done
+% for i in {2..10};do d=`grep pair_distance phono3py_disp.orig.yaml|awk '{print $2}'|sort|uniq|sed "${i}q;d"`; d=$((d+0.1)); phono3py-init --cutoff-pair=$d -d --pa="F" --dim="2 2 2" -c POSCAR-unitcell; mv phono3py_disp.yaml phono3py_disp.$i.yaml; done
 % ls phono3py_disp.*.yaml
 % ls phono3py_disp.*.yaml
 phono3py_disp.10.yaml  phono3py_disp.5.yaml  phono3py_disp.9.yaml
@@ -372,7 +372,7 @@ number_of_pairs_in_cutoff: 110
 6.469591
 7.335901
 % cp phono3py_disp.yaml phono3py_disp.orig.yaml
-% for i in {2..21};do d=`grep pair_distance phono3py_disp.orig.yaml|awk '{print $2}'|sort|uniq|sed "${i}q;d"`; d=$((d+0.0001)); phono3py --cutoff-pair=$d -o $i -d --dim="3 3 2" -c POSCAR-unitcell; mv phono3py_disp.yaml phono3py_disp.$i.yaml; done
+% for i in {2..21};do d=`grep pair_distance phono3py_disp.orig.yaml|awk '{print $2}'|sort|uniq|sed "${i}q;d"`; d=$((d+0.0001)); phono3py-init --cutoff-pair=$d -d --dim="3 3 2" -c POSCAR-unitcell; mv phono3py_disp.yaml phono3py_disp.$i.yaml; done
 % for i in {2..21};do grep number_of_pairs_in_cutoff phono3py_disp.$i.yaml;done
 number_of_pairs_in_cutoff: 72
 number_of_pairs_in_cutoff: 92
@@ -394,7 +394,7 @@ number_of_pairs_in_cutoff: 1116
 number_of_pairs_in_cutoff: 1156
 number_of_pairs_in_cutoff: 1208
 number_of_pairs_in_cutoff: 1248
-% for i in {2..21};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --mesh="13 13 9" --br --nac --io $i|tee std.$i.out; done
+% for i in {2..21};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --no-fc-symmetry --no-read-fc3 --no-read-fc2 --mesh="13 13 9" --br|tee std.$i.out; done
 % for i in {2..21};do egrep '^\s+300\.0' std.$i.out;done
   300.0     205.550    205.550    193.665     -0.000     -0.000     -0.000
   300.0     218.963    218.963    204.942     -0.000     -0.000     -0.000
@@ -416,7 +416,7 @@ number_of_pairs_in_cutoff: 1248
   300.0     236.207    236.207    219.595     -0.000     -0.000     -0.000
   300.0     236.035    236.035    219.463     -0.000     -0.000     -0.000
   300.0     236.104    236.104    219.348     -0.000     -0.000     -0.000
-% for i in {2..21};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --mesh="13 13 9" --br --nac --io $i|tee std.$i.out; done|tee std.sym-$i.out; done
+% for i in {2..21};do cp phono3py_disp.$i.yaml phono3py_disp.yaml; phono3py --no-read-fc3 --no-read-fc2 --mesh="13 13 9" --br|tee std.sym-$i.out; done
 % for i in {2..21};do egrep '^\s+300\.0' std.sym-$i.out;done
   300.0     232.964    232.964    216.333      0.000     -0.000     -0.000
   300.0     235.442    235.442    219.602      0.000     -0.000     -0.000
