@@ -437,7 +437,7 @@ def test_fc3_lapacke_solver(si_pbesol_111: Phono3py):
 # REMOVE-AT-V5
 @requires_c_ext
 def test_distribute_fc3_rust_vs_c():
-    """Compare lang='Rust' and default (C) paths of distribute_fc3.
+    """Compare lang='Rust' and C paths of distribute_fc3.
 
     Build a synthetic fc3 and a small permutations/rotations set that maps
     every target atom back to the single first_disp_atom, then distribute
@@ -468,7 +468,16 @@ def test_distribute_fc3_rust_vs_c():
     lattice = np.eye(3, dtype="double")
     s2compact = np.arange(n_satom, dtype="int64")
 
-    distribute_fc3(fc3_c, [0], [1, 2, 3], lattice, rotations, permutations, s2compact)
+    distribute_fc3(
+        fc3_c,
+        [0],
+        [1, 2, 3],
+        lattice,
+        rotations,
+        permutations,
+        s2compact,
+        lang="C",
+    )
     distribute_fc3(
         fc3_rust,
         [0],
@@ -532,6 +541,7 @@ def test_distribute_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
         rotations,
         permutations,
         s2compact,
+        lang="C",
     )
     distribute_fc3(
         fc3_rust,
@@ -577,7 +587,9 @@ def test_distribute_fc3_rust_vs_c_rotated_lattice():
     )
     s2compact = np.arange(n_satom, dtype="int64")
 
-    distribute_fc3(fc3_c, [0], [1], lattice, rotations, permutations, s2compact)
+    distribute_fc3(
+        fc3_c, [0], [1], lattice, rotations, permutations, s2compact, lang="C"
+    )
     distribute_fc3(
         fc3_rust, [0], [1], lattice, rotations, permutations, s2compact, lang="Rust"
     )
@@ -590,19 +602,21 @@ def test_distribute_fc3_rust_vs_c_rotated_lattice():
 def test_set_translational_invariance_compact_fc3_rust_vs_c(si_pbesol: Phono3py):
     """Compare lang='Rust' and C paths of set_translational_invariance_compact_fc3.
 
-    Uses a real compact fc3 built from the si_pbesol fixture so the Rust
-    transpose kernel is exercised against genuine symmetry tables.
+    The symmetry tables are those of the si_pbesol fixture. The fc3 is random,
+    because the fc3 of the fixture is symmetric and does not change by the
+    transpose of the first two atoms, so that a wrong transpose is not found.
 
     """
     pytest.importorskip("phonors")
 
     assert si_pbesol.fc3 is not None
     primitive = si_pbesol.primitive
-    compact = np.ascontiguousarray(si_pbesol.fc3)
+    rng = np.random.default_rng(1)
+    compact = rng.standard_normal(si_pbesol.fc3.shape)
     compact_c = compact.copy(order="C")
     compact_rust = compact.copy(order="C")
 
-    set_translational_invariance_compact_fc3(compact_c, primitive)
+    set_translational_invariance_compact_fc3(compact_c, primitive, lang="C")
     set_translational_invariance_compact_fc3(compact_rust, primitive, lang="Rust")
 
     np.testing.assert_array_equal(compact_rust, compact_c)
@@ -611,16 +625,22 @@ def test_set_translational_invariance_compact_fc3_rust_vs_c(si_pbesol: Phono3py)
 # REMOVE-AT-V5
 @requires_c_ext
 def test_get_drift_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
-    """Compare lang='Rust' and C paths of get_drift_fc3 on a compact fc3."""
+    """Compare lang='Rust' and C paths of get_drift_fc3 on a compact fc3.
+
+    The fc3 is random for the same reason as in
+    test_set_translational_invariance_compact_fc3_rust_vs_c.
+
+    """
     pytest.importorskip("phonors")
 
     assert si_pbesol.fc3 is not None
     primitive = si_pbesol.primitive
-    compact = np.ascontiguousarray(si_pbesol.fc3)
+    rng = np.random.default_rng(1)
+    compact = rng.standard_normal(si_pbesol.fc3.shape)
     compact_c = compact.copy(order="C")
     compact_rust = compact.copy(order="C")
 
-    result_c = get_drift_fc3(compact_c, primitive=primitive)
+    result_c = get_drift_fc3(compact_c, primitive=primitive, lang="C")
     result_rust = get_drift_fc3(compact_rust, primitive=primitive, lang="Rust")
 
     assert result_c == result_rust
@@ -641,7 +661,7 @@ def test_set_permutation_symmetry_compact_fc3_rust_vs_c(si_pbesol: Phono3py):
     compact_c = compact.copy(order="C")
     compact_rust = compact.copy(order="C")
 
-    set_permutation_symmetry_compact_fc3(compact_c, primitive)
+    set_permutation_symmetry_compact_fc3(compact_c, primitive, lang="C")
     set_permutation_symmetry_compact_fc3(compact_rust, primitive, lang="Rust")
 
     np.testing.assert_array_equal(compact_rust, compact_c)
@@ -679,7 +699,7 @@ def test_get_fc3_rust_vs_c(si_pbesol_111: Phono3py):
 # REMOVE-AT-V5
 @requires_c_ext
 def test_set_permutation_symmetry_fc3_rust_vs_c():
-    """Compare lang='Rust' and default (C) paths of set_permutation_symmetry_fc3.
+    """Compare lang='Rust' and C paths of set_permutation_symmetry_fc3.
 
     Uses a synthetic random fc3 of moderate size; because the operation
     sums six doubles and divides by 6 in a deterministic order, Rust and
@@ -694,7 +714,7 @@ def test_set_permutation_symmetry_fc3_rust_vs_c():
     fc3_c = base.copy(order="C")
     fc3_rust = base.copy(order="C")
 
-    set_permutation_symmetry_fc3(fc3_c)
+    set_permutation_symmetry_fc3(fc3_c, lang="C")
     set_permutation_symmetry_fc3(fc3_rust, lang="Rust")
 
     np.testing.assert_array_equal(fc3_rust, fc3_c)

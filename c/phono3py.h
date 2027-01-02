@@ -131,7 +131,7 @@ void ph3py_transpose_compact_fc3(double *fc3, const int64_t p2s[],
                                  const int64_t s2pp[],
                                  const int64_t nsym_list[],
                                  const int64_t perms[], const int64_t n_satom,
-                                 const int64_t n_patom, const int64_t t_type);
+                                 const int64_t n_patom);
 int64_t ph3py_get_triplets_reciprocal_mesh_at_q(
     int64_t *map_triplets, int64_t *map_q, const int64_t grid_point,
     const int64_t mesh[3], const int64_t is_time_reversal,

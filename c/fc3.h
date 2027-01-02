@@ -22,6 +22,6 @@ void fc3_set_permutation_symmetry_compact_fc3(double *fc3, const int64_t p2s[],
 void fc3_transpose_compact_fc3(double *fc3, const int64_t p2s[],
                                const int64_t s2pp[], const int64_t nsym_list[],
                                const int64_t perms[], const int64_t n_satom,
-                               const int64_t n_patom, const int64_t t_type);
+                               const int64_t n_patom);
 
 #endif
