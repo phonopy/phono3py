@@ -198,6 +198,7 @@ def test_get_unique_grid_points_rust_vs_c(si_pbesol_111: Phono3py):
 
     """
     pytest.importorskip("phonors")
+    pytest.importorskip("phono3py._phono3py")
 
     lat = si_pbesol_111.primitive.cell
     mesh = [4, 4, 4]
@@ -210,14 +211,17 @@ def test_get_unique_grid_points_rust_vs_c(si_pbesol_111: Phono3py):
         np.testing.assert_array_equal(out_rust, out_c)
 
 
+# REMOVE-AT-V5
 def test_get_integration_weights_rust_vs_c(si_pbesol_111: Phono3py):
     """Compare lang='Rust' and C paths of get_integration_weights.
 
     Runs both function='I' (derivative) and 'J' (integral).  Per-value
-    FP rounding of one ULP is allowed.
+    FP rounding of one ULP is allowed.  The C path is in the C extension of
+    phonopy.
 
     """
     pytest.importorskip("phonors")
+    pytest.importorskip("phonopy._phonopy")
 
     si_pbesol_111.mesh_numbers = [4, 4, 4]
     si_pbesol_111.init_phph_interaction()

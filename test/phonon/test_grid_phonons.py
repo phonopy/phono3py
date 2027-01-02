@@ -145,7 +145,7 @@ def test_solve_gamma_directions(nacl_pbe: Phono3py):
 @pytest.mark.parametrize(
     "lang",
     [
-        pytest.param(
+        pytest.param(  # REMOVE-AT-V5
             "C",
             marks=pytest.mark.skipif(
                 not have_c_ext(), reason="C extension is not available"

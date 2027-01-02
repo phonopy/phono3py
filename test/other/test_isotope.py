@@ -8,10 +8,16 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py import Phono3pyIsotope
+from phono3py._lang import have_c_ext
 from phono3py.other import isotope as isotope_module
 from phono3py.other.isotope import Isotope, get_mass_variances
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
 from phono3py.phonon.solver import PhononData
+
+# REMOVE-AT-V5
+requires_c_ext = pytest.mark.skipif(
+    not have_c_ext(), reason="C extension phono3py._phono3py is not available"
+)
 
 
 def test_get_mass_variances_from_primitive(si_pbesol):
@@ -72,7 +78,14 @@ def test_get_mass_variances_no_args_raises():
         get_mass_variances()
 
 
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Python",
+        "Rust",
+    ],
+)
 @pytest.mark.parametrize(
     "mesh,use_grg,sigma,ref_gamma",
     [

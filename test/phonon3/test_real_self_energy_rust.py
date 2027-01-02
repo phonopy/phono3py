@@ -6,6 +6,8 @@ for finite and zero temperature.
 
 """
 
+# REMOVE-AT-V5: delete this file.
+
 from __future__ import annotations
 
 import numpy as np

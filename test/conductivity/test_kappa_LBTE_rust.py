@@ -24,15 +24,14 @@ from phono3py.phonon3.interaction import Interaction
 
 pytest.importorskip("phonors")
 
+# REMOVE-AT-V5
 requires_c_ext = pytest.mark.skipif(
     not have_c_ext(), reason="C extension phono3py._phono3py is not available"
 )
 
 
-def _build_interaction(
-    ph3: Phono3py, mesh: list[int], *, lang: str = "C"
-) -> Interaction:
-    """Build an Interaction with the given phonon-solver lang (default C)."""
+def _build_interaction(ph3: Phono3py, mesh: list[int], *, lang: str) -> Interaction:
+    """Build an Interaction with the given phonon-solver lang."""
     ph3.mesh_numbers = mesh
     assert ph3.grid is not None
     itr = Interaction(
@@ -59,7 +58,7 @@ def _run_lbte(
     mesh: list[int],
     *,
     lang: str,
-    interaction_lang: str = "C",
+    interaction_lang: str = "C",  # CHANGE-AT-V5: "Rust"
     is_reducible: bool = False,
     sigmas: Sequence[float | None] = (None,),
     is_isotope: bool = False,
@@ -83,6 +82,7 @@ def _run_lbte(
     return lbte.kappa.copy()
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c(si_pbesol: Phono3py):
     """Irreducible LBTE path: kappa from Rust matches C."""
@@ -91,6 +91,7 @@ def test_kappa_LBTE_rust_vs_c(si_pbesol: Phono3py):
     np.testing.assert_allclose(kappa_rust, kappa_c, rtol=1e-10, atol=1e-10)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_reducible_rust_vs_c(si_pbesol: Phono3py):
     """Reducible LBTE path: kappa from Rust matches C."""
@@ -100,7 +101,11 @@ def test_kappa_LBTE_reducible_rust_vs_c(si_pbesol: Phono3py):
 
 
 @pytest.mark.parametrize(
-    "lang", [pytest.param("C", marks=requires_c_ext), pytest.param("Rust")]
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Rust",
+    ],
 )
 def test_kappa_LBTE_irreducible_vs_reducible(si_pbesol: Phono3py, lang: str):
     """Irreducible and reducible collision matrices give the same kappa.
@@ -116,6 +121,7 @@ def test_kappa_LBTE_irreducible_vs_reducible(si_pbesol: Phono3py, lang: str):
     np.testing.assert_allclose(kappa_red, kappa_ir, rtol=1e-8, atol=1e-8)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c_sigma(si_pbesol: Phono3py):
     """Irreducible LBTE with Gaussian smearing: Rust kappa matches C."""
@@ -124,6 +130,7 @@ def test_kappa_LBTE_rust_vs_c_sigma(si_pbesol: Phono3py):
     np.testing.assert_allclose(kappa_rust, kappa_c, rtol=1e-10, atol=1e-10)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c_isotope(si_pbesol: Phono3py):
     """Irreducible LBTE + isotope scattering: Rust kappa matches C."""
@@ -132,6 +139,7 @@ def test_kappa_LBTE_rust_vs_c_isotope(si_pbesol: Phono3py):
     np.testing.assert_allclose(kappa_rust, kappa_c, rtol=1e-10, atol=1e-10)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c_full_pp(si_pbesol: Phono3py):
     """Irreducible LBTE with is_full_pp=True: Rust kappa matches C.
@@ -147,6 +155,7 @@ def test_kappa_LBTE_rust_vs_c_full_pp(si_pbesol: Phono3py):
     np.testing.assert_allclose(kappa_rust, kappa_c, rtol=1e-10, atol=1e-10)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c_multi_sigma(si_pbesol: Phono3py):
     """Irreducible LBTE with multiple sigmas in one call.
@@ -167,6 +176,7 @@ def test_kappa_LBTE_rust_vs_c_multi_sigma(si_pbesol: Phono3py):
     assert kappa_c.shape[0] == len(sigmas)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_kappa_LBTE_rust_vs_c_full_rust(si_pbesol: Phono3py):
     """All-Rust (phonon solver + conductivity) vs all-C, dense mesh.

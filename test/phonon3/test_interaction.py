@@ -12,16 +12,27 @@ from phonopy.phonon.degeneracy import degenerate_sets
 from phonopy.structure.cells import get_smallest_vectors
 
 from phono3py import Phono3py
+from phono3py._lang import have_c_ext
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon.solver import zero_gamma_acoustic_frequencies
 from phono3py.phonon3.interaction import Interaction
 
+# REMOVE-AT-V5
+requires_c_ext = pytest.mark.skipif(
+    not have_c_ext(), reason="C extension phono3py._phono3py is not available"
+)
 
-@pytest.mark.parametrize("lang", ["C", "Python", "Rust"])
+
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Python",
+        "Rust",
+    ],
+)
 def test_interaction_RTA_si(si_pbesol: Phono3py, lang: Literal["C", "Python", "Rust"]):
     """Test interaction_strength of Si."""
-    if lang == "C":
-        pytest.importorskip("phono3py._phono3py")
     ref_itr_RTA_Si = [
         4.522052e-08,
         4.896362e-08,
@@ -346,9 +357,9 @@ def test_symmetrize_fc3q_ignores_g_zero(si_pbesol: Phono3py):
 
 
 # REMOVE-AT-V5
+@requires_c_ext
 def test_symmetrize_fc3q_not_supported_with_c(si_pbesol: Phono3py):
     """The C backend gives wrong values, and it is not allowed."""
-    pytest.importorskip("phono3py._phono3py")
     with pytest.raises(RuntimeError, match="symmetrize_fc3q is not supported"):
         _get_irt(si_pbesol, [4, 4, 4], symmetrize_fc3q=True, lang="C")
 
@@ -422,7 +433,7 @@ def _get_irt(
     nac_params: dict | None = None,
     solve_dynamical_matrices: bool = True,
     make_r0_average: bool = False,
-    lang: Literal["C", "Python", "Rust"] = "C",
+    lang: Literal["C", "Python", "Rust"] = "Rust",
     exclude_gamma_acoustic: bool = False,
     is_mesh_symmetry: bool = True,
     symmetrize_fc3q: bool | None = None,  # REMOVE-AT-V5

@@ -21,6 +21,7 @@ V5_SETTINGS = {
 }
 
 
+# REMOVE-AT-V5
 def _c_ext_with_lapacke() -> bool:
     """Return True when the C extension is available and built with lapacke."""
     if not have_c_ext():
@@ -79,6 +80,7 @@ def test_kappa_LBTE(
     np.testing.assert_allclose(kappa, ref_kappa + [0, 0, 0], atol=0.01)
 
 
+# REMOVE-AT-V5
 @pytest.mark.skipif(
     not _c_ext_with_lapacke(), reason="test for phono3py compiled with lapacke"
 )
@@ -104,6 +106,7 @@ def _test_kappa_LBTE(si_pbesol: Phono3py, pinv_solver: int):
     np.testing.assert_allclose(kappa, [62.2030] * 3 + [0, 0, 0], atol=0.01)
 
 
+# REMOVE-AT-V5
 @pytest.mark.skipif(
     not have_c_ext() or _c_ext_with_lapacke(),
     reason="test for phono3py C extension compiled without lapacke",
