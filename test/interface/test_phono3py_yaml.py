@@ -1,14 +1,17 @@
 """Tests of PhonopyYaml."""
 
+import copy
 from io import StringIO
 from pathlib import Path
 
 import numpy as np
+import pytest
 import yaml
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import isclose
 from phonopy.structure.dataset import get_displacements_and_forces
 
+import phono3py
 from phono3py import Phono3py
 from phono3py.interface.phono3py_yaml import Phono3pyYaml, load_phono3py_yaml
 
@@ -74,6 +77,94 @@ def test_write_phono3py_yaml_extra_Si111_222(si_pbesol_111_222_fd: Phono3py):
 
     """
     _test_write_phono3py_yaml_extra(si_pbesol_111_222_fd)
+
+
+@pytest.fixture(scope="module")
+def si_cutoff_pair() -> Phono3py:
+    """Return Phono3py instance of Si 2x2x2 with the cutoff pair distance of 5.
+
+    As when forces are read from FORCES_FC3, the excluded pairs have zero forces.
+
+    """
+    ph3 = phono3py.load(
+        cwd / ".." / "phono3py_si_pbesol.yaml",
+        forces_fc3_filename=cwd / ".." / "FORCES_FC3_si_pbesol",
+        produce_fc=False,
+    )
+    forces = ph3.forces
+    ph3.generate_displacements(cutoff_pair_distance=5)
+    ph3.forces = forces
+    included = [d2["included"] for d2 in _get_second_atoms(ph3.dataset)]
+    assert (len(included), sum(included)) == (110, 50)
+    for d2 in _get_second_atoms(ph3.dataset):
+        assert np.any(d2["forces"]) == d2["included"]
+    return ph3
+
+
+@pytest.mark.parametrize("file_type", ["save", "save_v4.16", "phono3py-init"])
+def test_cutoff_pair_with_forces(si_cutoff_pair: Phono3py, file_type: str):
+    """Test that the excluded pairs are kept in files with forces.
+
+    save : Written by Phono3py.save.
+    save_v4.16 : Written by Phono3py.save of v4.16, without "included".
+    phono3py-init : Written by phono3py-init with --sp. The excluded pairs have
+        no forces.
+
+    """
+    yaml_str = _get_yaml_str(si_cutoff_pair, without_forces=file_type[:3] == "pho")
+    assert yaml_str.count("included: false") > 0
+    if file_type == "save_v4.16":
+        yaml_str = yaml_str.replace("    included: false\n", "")
+        assert "included" not in yaml_str
+
+    ph3 = phono3py.load(StringIO(yaml_str), produce_fc=False)
+    for d2, d2_ref in zip(
+        _get_second_atoms(ph3.dataset),
+        _get_second_atoms(si_cutoff_pair.dataset),
+        strict=True,
+    ):
+        assert d2.get("included", True) == d2_ref["included"]
+        np.testing.assert_allclose(d2["forces"], d2_ref["forces"], atol=1e-12)
+
+    for fc_calculator, options in ((None, None), ("symfc", "cutoff=5")):
+        for ph in (ph3, si_cutoff_pair):
+            ph.produce_fc3(fc_calculator=fc_calculator, fc_calculator_options=options)
+        np.testing.assert_allclose(ph3.fc3, si_cutoff_pair.fc3, atol=1e-6)
+        np.testing.assert_allclose(ph3.fc2, si_cutoff_pair.fc2, atol=1e-6)
+
+
+def test_cutoff_pair_with_all_forces(si_cutoff_pair: Phono3py):
+    """Test that a pair beyond the cutoff with nonzero forces is not excluded."""
+    yaml_dict = yaml.safe_load(_get_yaml_str(si_cutoff_pair))
+    pairs = yaml_dict["displacement_pairs"][0]["paired_with"]
+    pairs_beyond = [d2 for d2 in pairs if d2["pair_distance"] > 5]
+    for d2 in pairs_beyond:
+        del d2["included"]
+    pairs_beyond[0]["forces"][0][0] = 1e-5
+
+    dataset = load_phono3py_yaml(yaml_dict).dataset
+    excluded = [not d2.get("included", True) for d2 in _get_second_atoms(dataset)]
+    assert sum(excluded) == len(pairs_beyond) - 1
+    assert not excluded[pairs.index(pairs_beyond[0])]
+
+
+def _get_second_atoms(dataset: dict) -> list[dict]:
+    return [d2 for d1 in dataset["first_atoms"] for d2 in d1["second_atoms"]]
+
+
+def _get_yaml_str(ph3: Phono3py, without_forces: bool = False) -> str:
+    """Return phono3py.yaml with forces.
+
+    If without_forces is True, the excluded pairs have no forces.
+
+    """
+    ph3py_yaml = ph3.to_phono3py_yaml(settings={"force_sets": True})
+    ph3py_yaml.dataset = copy.deepcopy(ph3.dataset)
+    if without_forces:
+        for d2 in _get_second_atoms(ph3py_yaml.dataset):
+            if not d2["included"]:
+                del d2["forces"]
+    return str(ph3py_yaml)
 
 
 def _test_write_phono3py_yaml_extra(phonon3: Phono3py):
