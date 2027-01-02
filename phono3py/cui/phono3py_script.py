@@ -1333,9 +1333,9 @@ def main(**argparse_control: Any) -> None:
             print_end_phono3py()
         sys.exit(0)
 
-    ###########################################################
-    # Symmetry tolerance. Distance unit depends on interface. #
-    ###########################################################
+    ##################################
+    # Symmetry tolerance in Angstrom #
+    ##################################
     if settings.symmetry_tolerance is None:
         symprec = 1e-5
     else:

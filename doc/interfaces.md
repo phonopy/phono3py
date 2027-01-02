@@ -44,6 +44,22 @@ Always (irrespective of calculator interface) the physical units of
 `fc2.hdf5` and `fc3.hdf5` are $\text{eV}/\text{Angstrom}^2$ and
 $\text{eV}/\text{Angstrom}^3$, respectively.
 
+The distances given to `phono3py-init`, i.e., by `--amplitude` and
+`--cutoff-pair`, are in the unit of the unit cell in the table. The distances
+given to `phono3py` are in Angstrom for every calculator.
+
+In Python, the values in the `Phono3py` class are in Angstrom and eV for every
+calculator. `phono3py.load` converts the values in the files to these units, and
+`Phono3py.save` writes them in the units of the calculator. Therefore a unit cell
+given directly to `Phono3py` has to be in Angstrom, and a unit cell in the unit
+of the calculator has to be given to `phono3py.load`:
+
+```python
+ph3 = phono3py.load(
+    unitcell=unitcell, supercell_matrix=[2, 2, 2], calculator="qe", produce_fc=False
+)
+```
+
 (default_unit_cell_file_name_for_calculator)=
 ### Default unit cell file name
 

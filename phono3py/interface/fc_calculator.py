@@ -231,15 +231,23 @@ def determine_cutoff_pair_distance(
     supercell: PhonopyAtoms | None = None,
     primitive: Primitive | None = None,
     symmetry: Symmetry | None = None,
+    distance_to_A: float = 1.0,
     log_level: int = 0,
 ) -> float | None:
-    """Determine cutoff pair distance for displacements."""
+    """Determine cutoff pair distance for displacements in Angstrom.
+
+    distance_to_A converts the cutoff distance given by cutoff_pair_distance or
+    fc_calculator_options to Angstrom. supercell and primitive are in Angstrom.
+
+    """
     _cutoff_pair_distance, _symfc_memory_size = _get_cutoff_pair_distance(
         fc_calculator,
         fc_calculator_options,
         cutoff_pair_distance,
         symfc_memory_size,
     )
+    if _cutoff_pair_distance is not None:
+        _cutoff_pair_distance *= distance_to_A
     if random_displacements is not None and random_displacements != "auto":
         _symfc_memory_size = None
     if _symfc_memory_size is not None:

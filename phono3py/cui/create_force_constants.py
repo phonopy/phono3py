@@ -9,7 +9,6 @@ import os
 import pathlib
 from typing import Literal, cast
 
-import numpy as np
 from phonopy import Phonopy
 from phonopy.cui.load_helper import (
     develop_or_load_pypolymlp as develop_or_load_pypolymlp_phonopy,
@@ -31,7 +30,7 @@ from phono3py.file_IO import (
 )
 from phono3py.interface.fc_calculator import determine_cutoff_pair_distance
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
-from phono3py.phonon3.dataset import forces_in_dataset
+from phono3py.phonon3.dataset import convert_units_in_dataset, forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
     Fc3Type1DisplacementDataset,
@@ -50,11 +49,10 @@ def parse_forces(
 ) -> Fc3DisplacementDataset | DisplacementDataset:
     """Read displacements and forces.
 
-    Physical units of displacements and forces are converted following the
-    calculator name. The calculator name may be given as the user input or found
-    in phono3py-yaml file. When dumping to phono3py-yaml file, it is assumed
-    that displacements and forces are written in the default units (A and eV/A)
-    without writing calculator name in it.
+    The files are in the units of the calculator, and the values in the returned
+    dataset are in A and eV. The calculator name may be given as the user input
+    or found in phono3py-yaml file. cutoff_pair_distance is in A for every
+    calculator.
 
     """
     dataset_filename_read_from = None
@@ -112,10 +110,19 @@ def parse_forces(
     if dataset is None:
         raise RuntimeError("Dataset is not found.")
 
-    physical_units = get_calculator_physical_units(calculator)
+    # Units of displacements and forces are converted. If forces don't
+    # exist, the conversion will not be performed for forces.
+    if calculator is not None:
+        physical_units = get_calculator_physical_units(calculator)
+        convert_units_in_dataset(
+            dataset,
+            distance_factor=physical_units.distance_to_A,
+            force_factor=physical_units.force_to_eVperA,
+            energy_factor=physical_units.energy_to_eV,
+        )
 
     # Overwrite dataset['cutoff_distance'] when necessary.
-    # The distance unit is assumed Angstrom.
+    # cutoff_pair_distance is in Angstrom for every calculator.
     if fc_type == "fc3" and cutoff_pair_distance:
         if "cutoff_distance" not in dataset or (
             "cutoff_distance" in dataset
@@ -124,15 +131,6 @@ def parse_forces(
             dataset["cutoff_distance"] = cutoff_pair_distance
             if log_level:
                 print("Cutoff-pair-distance: %f" % cutoff_pair_distance)
-
-    # Units of displacements and forces are converted. If forces don't
-    # exist, the conversion will not be performed for forces.
-    if calculator is not None:
-        _convert_unit_in_dataset(
-            dataset,
-            distance_to_A=physical_units.distance_to_A,
-            force_to_eVperA=physical_units.force_to_eVperA,
-        )
 
     if "natom" in dataset and dataset["natom"] != natom:
         raise RuntimeError(
@@ -308,68 +306,6 @@ def run_pypolymlp_to_compute_phonon_forces(
             flush=True,
         )
     ph3py.evaluate_phonon_mlp()
-
-
-def _convert_unit_in_dataset(
-    dataset: Fc3DisplacementDataset | DisplacementDataset,
-    distance_to_A: float | None = None,
-    force_to_eVperA: float | None = None,
-    energy_to_eV: float | None = None,
-) -> None:
-    """Convert physical units of displacements and forces in dataset.
-
-    dataset is overwritten.
-
-    cutoff_distance in dataset is also converted.
-
-    """
-    if "first_atoms" in dataset:
-        for d1 in dataset["first_atoms"]:
-            if distance_to_A is not None:
-                d1["displacement"] = (
-                    np.asarray(d1["displacement"], dtype="double", order="C")
-                    * distance_to_A
-                )
-            if force_to_eVperA is not None and "forces" in d1:
-                d1["forces"] = (
-                    np.asarray(d1["forces"], dtype="double", order="C")
-                    * force_to_eVperA
-                )
-            if energy_to_eV is not None and "supercell_energy" in d1:
-                d1["supercell_energy"] = d1["supercell_energy"] * energy_to_eV
-            if "second_atoms" in d1:
-                for d2 in d1["second_atoms"]:
-                    if distance_to_A is not None:
-                        d2["displacement"] = (
-                            np.asarray(d2["displacement"], dtype="double", order="C")
-                            * distance_to_A
-                        )
-                    if force_to_eVperA is not None and "forces" in d2:
-                        d2["forces"] = (
-                            np.asarray(d2["forces"], dtype="double", order="C")
-                            * force_to_eVperA
-                        )
-                    if energy_to_eV is not None and "supercell_energy" in d2:
-                        d2["supercell_energy"] = d2["supercell_energy"] * energy_to_eV
-    else:
-        if distance_to_A is not None and "displacements" in dataset:
-            dataset["displacements"] = (
-                np.asarray(dataset["displacements"], dtype="double", order="C")
-                * distance_to_A
-            )
-        if force_to_eVperA is not None and "forces" in dataset:
-            dataset["forces"] = (
-                np.asarray(dataset["forces"], dtype="double", order="C")
-                * force_to_eVperA
-            )
-        if energy_to_eV is not None and "supercell_energies" in dataset:
-            dataset["supercell_energies"] = (
-                np.asarray(dataset["supercell_energies"], dtype="double", order="C")
-                * energy_to_eV
-            )
-
-    if distance_to_A is not None and "cutoff_distance" in dataset:
-        dataset["cutoff_distance"] = dataset["cutoff_distance"] * distance_to_A
 
 
 def _extract_dataset_from_ph3py_yaml(

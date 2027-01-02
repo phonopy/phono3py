@@ -9,17 +9,15 @@ import numpy as np
 import pytest
 
 from phono3py import Phono3py
-from phono3py.cui.create_force_constants import (
-    _convert_unit_in_dataset,
-    parse_forces,
-)
+from phono3py.cui.create_force_constants import parse_forces
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
+from phono3py.phonon3.dataset import convert_units_in_dataset
 
 test_dir = pathlib.Path(__file__).parent.parent
 
 
 # ---------------------------------------------------------------------------
-# _convert_unit_in_dataset
+# convert_units_in_dataset
 # ---------------------------------------------------------------------------
 
 
@@ -40,7 +38,7 @@ def test_convert_unit_type1_displacement_and_forces():
             }
         ],
     }
-    _convert_unit_in_dataset(dataset, distance_to_A=2.0, force_to_eVperA=0.5)
+    convert_units_in_dataset(dataset, distance_factor=2.0, force_factor=0.5)
     d1 = dataset["first_atoms"][0]
     np.testing.assert_allclose(d1["displacement"], [2.0, 0.0, 0.0])
     np.testing.assert_allclose(d1["forces"], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]])
@@ -55,7 +53,7 @@ def test_convert_unit_type1_displacement_only():
         "natom": 1,
         "first_atoms": [{"displacement": [1.0, 0.0, 0.0], "second_atoms": []}],
     }
-    _convert_unit_in_dataset(dataset, distance_to_A=3.0, force_to_eVperA=None)
+    convert_units_in_dataset(dataset, distance_factor=3.0, force_factor=None)
     np.testing.assert_allclose(
         dataset["first_atoms"][0]["displacement"], [3.0, 0.0, 0.0]
     )
@@ -67,7 +65,7 @@ def test_convert_unit_type2_displacement_and_forces():
         "displacements": np.ones((3, 2, 3)),
         "forces": np.ones((3, 2, 3)) * 2.0,
     }
-    _convert_unit_in_dataset(dataset, distance_to_A=2.0, force_to_eVperA=0.5)
+    convert_units_in_dataset(dataset, distance_factor=2.0, force_factor=0.5)
     np.testing.assert_allclose(dataset["displacements"], np.ones((3, 2, 3)) * 2.0)
     np.testing.assert_allclose(dataset["forces"], np.ones((3, 2, 3)) * 1.0)
 
@@ -89,7 +87,7 @@ def test_convert_unit_type1_energy():
             }
         ],
     }
-    _convert_unit_in_dataset(dataset, energy_to_eV=0.5)
+    convert_units_in_dataset(dataset, energy_factor=0.5)
     assert dataset["first_atoms"][0]["supercell_energy"] == pytest.approx(5.0)
     assert dataset["first_atoms"][0]["second_atoms"][0][
         "supercell_energy"
@@ -108,7 +106,7 @@ def test_convert_unit_type1_energy_none():
             }
         ],
     }
-    _convert_unit_in_dataset(dataset, energy_to_eV=None)
+    convert_units_in_dataset(dataset, energy_factor=None)
     assert dataset["first_atoms"][0]["supercell_energy"] == pytest.approx(10.0)
 
 
@@ -118,7 +116,7 @@ def test_convert_unit_type2_energy():
         "displacements": np.ones((3, 2, 3)),
         "supercell_energies": np.array([10.0, 20.0, 30.0]),
     }
-    _convert_unit_in_dataset(dataset, energy_to_eV=2.0)
+    convert_units_in_dataset(dataset, energy_factor=2.0)
     np.testing.assert_allclose(dataset["supercell_energies"], [20.0, 40.0, 60.0])
 
 
@@ -129,7 +127,7 @@ def test_convert_unit_type2_energy_none():
         "displacements": np.ones((3, 2, 3)),
         "supercell_energies": energies.copy(),
     }
-    _convert_unit_in_dataset(dataset, energy_to_eV=None)
+    convert_units_in_dataset(dataset, energy_factor=None)
     np.testing.assert_allclose(dataset["supercell_energies"], energies)
 
 
@@ -137,8 +135,8 @@ def test_convert_unit_no_op():
     """No conversion is applied when all factors are None."""
     disp = np.array([[1.0, 0.0, 0.0]])
     dataset = {"displacements": disp.copy(), "forces": disp.copy() * 2}
-    _convert_unit_in_dataset(
-        dataset, distance_to_A=None, force_to_eVperA=None, energy_to_eV=None
+    convert_units_in_dataset(
+        dataset, distance_factor=None, force_factor=None, energy_factor=None
     )
     np.testing.assert_allclose(dataset["displacements"], disp)
     np.testing.assert_allclose(dataset["forces"], disp * 2)
@@ -285,14 +283,20 @@ def test_parse_forces_cutoff_pair_distance_larger_than_existing():
     assert dataset.get("cutoff_distance") == pytest.approx(4.0)
 
 
-def test_parse_forces_cutoff_smaller_than_existing_with_calculator_qe():
-    """cutoff_pair_distance overwrites existing cutoff_distance, then scaled by QE."""
+@pytest.mark.parametrize("existing_cutoff", [4.0, 8.0, 12.0])
+def test_parse_forces_cutoff_with_calculator_qe(existing_cutoff: float):
+    """The smaller cutoff distance in angstrom is used.
+
+    cutoff_pair_distance is in angstrom, and cutoff_distance in the file is in
+    bohr. 8.0 bohr is 4.23 angstrom, which is smaller than 5.0 angstrom.
+
+    """
     from phonopy.interface.calculator import get_calculator_physical_units
 
     params_file = test_dir / "phono3py_params_Si-111-222.yaml"
     p3yml = Phono3pyYaml(settings={"force_sets": True})
     p3yml.read(params_file)
-    p3yml.dataset["cutoff_distance"] = 8.0
+    p3yml.dataset["cutoff_distance"] = existing_cutoff
     ph3 = Phono3py(p3yml.unitcell, p3yml.supercell_matrix)
 
     units = get_calculator_physical_units("qe")
@@ -304,33 +308,13 @@ def test_parse_forces_cutoff_smaller_than_existing_with_calculator_qe():
         cutoff_pair_distance=5.0,
         calculator="qe",
     )
-    assert dataset.get("cutoff_distance") == pytest.approx(5.0 * units.distance_to_A)
-
-
-def test_parse_forces_cutoff_larger_than_existing_with_calculator_qe():
-    """Existing cutoff_distance is kept when larger, then scaled by QE units."""
-    from phonopy.interface.calculator import get_calculator_physical_units
-
-    params_file = test_dir / "phono3py_params_Si-111-222.yaml"
-    p3yml = Phono3pyYaml(settings={"force_sets": True})
-    p3yml.read(params_file)
-    p3yml.dataset["cutoff_distance"] = 4.0
-    ph3 = Phono3py(p3yml.unitcell, p3yml.supercell_matrix)
-
-    units = get_calculator_physical_units("qe")
-    dataset = parse_forces(
-        ph3,
-        ph3py_yaml=p3yml,
-        phono3py_yaml_filename=params_file,
-        force_filename="nonexistent_file",
-        cutoff_pair_distance=5.0,
-        calculator="qe",
+    assert dataset.get("cutoff_distance") == pytest.approx(
+        min(5.0, existing_cutoff * units.distance_to_A)
     )
-    assert dataset.get("cutoff_distance") == pytest.approx(4.0 * units.distance_to_A)
 
 
 def test_parse_forces_calculator_qe():
-    """Displacements, forces, and cutoff_distance are converted from QE units."""
+    """Displacements and forces are converted, and the given cutoff is in angstrom."""
     from phonopy.interface.calculator import get_calculator_physical_units
 
     params_file = test_dir / "phono3py_params_Si-111-222.yaml"
@@ -358,4 +342,4 @@ def test_parse_forces_calculator_qe():
         dataset["first_atoms"][0]["forces"],
         orig_forces * units.force_to_eVperA,
     )
-    assert dataset.get("cutoff_distance") == pytest.approx(5.0 * units.distance_to_A)
+    assert dataset.get("cutoff_distance") == pytest.approx(5.0)

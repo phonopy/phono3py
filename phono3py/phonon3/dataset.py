@@ -95,3 +95,64 @@ def forces_in_dataset(
     return "forces" in dataset or (
         "first_atoms" in dataset and "forces" in dataset["first_atoms"][0]
     )
+
+
+def convert_units_in_dataset(
+    dataset: Fc3DisplacementDataset | DisplacementDataset,
+    distance_factor: float | None = None,
+    force_factor: float | None = None,
+    energy_factor: float | None = None,
+) -> None:
+    """Multiply lengths, forces and energies in dataset by factors.
+
+    The lengths are displacements, pair_distance and cutoff_distance. dataset is
+    overwritten, but its arrays are replaced and not changed in place.
+
+    """
+    if "first_atoms" in dataset:
+        for d1 in dataset["first_atoms"]:
+            if distance_factor is not None:
+                d1["displacement"] = (
+                    np.asarray(d1["displacement"], dtype="double", order="C")
+                    * distance_factor
+                )
+            if force_factor is not None and "forces" in d1:
+                d1["forces"] = (
+                    np.asarray(d1["forces"], dtype="double", order="C") * force_factor
+                )
+            if energy_factor is not None and "supercell_energy" in d1:
+                d1["supercell_energy"] = d1["supercell_energy"] * energy_factor
+            if "second_atoms" in d1:
+                for d2 in d1["second_atoms"]:
+                    if distance_factor is not None:
+                        d2["displacement"] = (
+                            np.asarray(d2["displacement"], dtype="double", order="C")
+                            * distance_factor
+                        )
+                    if distance_factor is not None and "pair_distance" in d2:
+                        d2["pair_distance"] = d2["pair_distance"] * distance_factor
+                    if force_factor is not None and "forces" in d2:
+                        d2["forces"] = (
+                            np.asarray(d2["forces"], dtype="double", order="C")
+                            * force_factor
+                        )
+                    if energy_factor is not None and "supercell_energy" in d2:
+                        d2["supercell_energy"] = d2["supercell_energy"] * energy_factor
+    else:
+        if distance_factor is not None and "displacements" in dataset:
+            dataset["displacements"] = (
+                np.asarray(dataset["displacements"], dtype="double", order="C")
+                * distance_factor
+            )
+        if force_factor is not None and "forces" in dataset:
+            dataset["forces"] = (
+                np.asarray(dataset["forces"], dtype="double", order="C") * force_factor
+            )
+        if energy_factor is not None and "supercell_energies" in dataset:
+            dataset["supercell_energies"] = (
+                np.asarray(dataset["supercell_energies"], dtype="double", order="C")
+                * energy_factor
+            )
+
+    if distance_factor is not None and "cutoff_distance" in dataset:
+        dataset["cutoff_distance"] = dataset["cutoff_distance"] * distance_factor
