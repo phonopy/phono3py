@@ -11,7 +11,7 @@ authors = [{ name = "Atsushi Togo", email = "atztogo@gmail.com" }]
 requires-python = ">=3.11"
 dependencies = [
     "phonopy>=4.16.0,<4.17.0",
-    "phonors>=0.10.0,<0.11",
+    "phonors>=0.11.0,<0.12",
 ]
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
