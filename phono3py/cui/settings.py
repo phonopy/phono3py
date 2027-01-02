@@ -56,9 +56,7 @@ class Phono3pySettings(Settings):
         self.is_real_self_energy: bool = False
         self.is_reducible_collision_matrix: bool = False
         self.is_spectral_function: bool = False
-        self.is_symmetrize_fc2: bool = False
         self.is_symmetrize_fc3_q: bool = False  # REMOVE-AT-V5
-        self.is_symmetrize_fc3_r: bool = False
         self.symmetrize_tetrahedra: bool = False
         self.average_degenerate_weights: bool = False
         self.is_tetrahedron_method: bool = False
@@ -306,24 +304,12 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
             elif args.is_spectral_function is False:
                 self._confs["spectral_function"] = ".false."
 
-        if "is_symmetrize_fc2" in arg_list:
-            if args.is_symmetrize_fc2:
-                self._confs["symmetrize_fc2"] = ".true."
-            elif args.is_symmetrize_fc2 is False:
-                self._confs["symmetrize_fc2"] = ".false."
-
         # REMOVE-AT-V5
         if "is_symmetrize_fc3_q" in arg_list:
             if args.is_symmetrize_fc3_q:
                 self._confs["symmetrize_fc3_q"] = ".true."
             elif args.is_symmetrize_fc3_q is False:
                 self._confs["symmetrize_fc3_q"] = ".false."
-
-        if "is_symmetrize_fc3_r" in arg_list:
-            if args.is_symmetrize_fc3_r:
-                self._confs["symmetrize_fc3_r"] = ".true."
-            elif args.is_symmetrize_fc3_r is False:
-                self._confs["symmetrize_fc3_r"] = ".false."
 
         if "symmetrize_tetrahedra" in arg_list:
             if args.symmetrize_tetrahedra:
@@ -564,9 +550,7 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 "reducible_collision_matrix",
                 "show_symfc_memory_usage",
                 "use_symfc_projector",
-                "symmetrize_fc2",
                 "symmetrize_fc3_q",  # REMOVE-AT-V5
-                "symmetrize_fc3_r",
                 "symmetrize_tetrahedra",
                 "average_degenerate_weights",
                 "kappa_star",
@@ -838,18 +822,10 @@ class Phono3pyConfParser(ConfParser[Phono3pySettings]):
                 "reducible_collision_matrix"
             ]
 
-        # Symmetrize fc2 by index exchange
-        if "symmetrize_fc2" in params:
-            settings.is_symmetrize_fc2 = params["symmetrize_fc2"]
-
         # REMOVE-AT-V5
         # Symmetrize phonon fc3 by index exchange
         if "symmetrize_fc3_q" in params:
             settings.is_symmetrize_fc3_q = params["symmetrize_fc3_q"]
-
-        # Symmetrize fc3 by index exchange
-        if "symmetrize_fc3_r" in params:
-            settings.is_symmetrize_fc3_r = params["symmetrize_fc3_r"]
 
         # Average tetrahedron weights over the point group
         if "symmetrize_tetrahedra" in params:
