@@ -18,7 +18,7 @@ from phonopy.file_IO import get_supported_file_extensions_for_compression
 from phonopy.harmonic.displacement import DisplacementDataset
 from phonopy.harmonic.dynamical_matrix import NacParams
 from phonopy.harmonic.force_constants import show_drift_force_constants
-from phonopy.interface.calculator import get_calculator_physical_units
+from phonopy.physical_units import get_calculator_physical_units, get_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import determinant
 
@@ -29,6 +29,7 @@ from phono3py.cui.create_force_constants import (
     parse_forces,
 )
 from phono3py.file_IO import read_fc2_from_hdf5, read_fc3_from_hdf5
+from phono3py.interface.calculator import CALCULATOR_UNITS_MESSAGE
 from phono3py.interface.fc_calculator import (
     extract_fc2_fc3_calculators,
     extract_fc2_fc3_calculators_options,
@@ -165,9 +166,13 @@ def load(
         When True, look for ``"BORN"``. When False, NAC is turned
         off. Default is True.
     calculator : str, optional
-        Calculator name (``"vasp"``, ``"qe"``, ...) used to switch
-        the set of physical units when parsing calculator input/output
-        files. Default is ``None``, which is equivalent to ``"vasp"``.
+        Calculator name (``"vasp"``, ``"qe"``, ...) that selects the
+        physical units of the cell given by ``unitcell``, ``supercell`` or
+        their files, and of the displacements and forces in the files. They
+        are converted to Angstrom and eV, and ``Phono3py.save`` writes them
+        in the units of the calculator. The calculator name in
+        ``phono3py_yaml`` is used when the cell is read from it. Default is
+        ``None``, which is equivalent to ``"vasp"``.
     unitcell : PhonopyAtoms, optional
         Input unit cell. Default is ``None``.
     supercell : PhonopyAtoms, optional
@@ -339,12 +344,19 @@ def load(
     cell.cell = cell.cell * factor_to_A
 
     # REMOVE-AT-V5: call Phono3py without catch_warnings. Phono3py would repeat
-    # the warning for lang="C" that is already emitted above.
+    # the warning for lang="C" that is already emitted above, and it would warn
+    # about the units of the calculator.
     with warnings.catch_warnings():
         warnings.filterwarnings(
             "ignore",
             message=re.escape(C_DEPRECATION_MESSAGE),
             category=DeprecationWarning,
+        )
+        # The cell is already converted to Angstrom.
+        warnings.filterwarnings(
+            "ignore",
+            message=re.escape(CALCULATOR_UNITS_MESSAGE),
+            category=UserWarning,
         )
         ph3py = Phono3py(
             cell,
@@ -377,7 +389,8 @@ def load(
             nac_params_source=_nac_params_source,
             born_filename=born_filename,
             is_nac=is_nac,
-            nac_factor=physical_units.nac_factor,
+            # For A and eV, to which the cell and forces are converted.
+            nac_factor=get_physical_units().Hartree * get_physical_units().Bohr,
             log_level=log_level,
         )
 

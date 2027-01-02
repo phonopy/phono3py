@@ -9,6 +9,7 @@ import shutil
 
 import numpy as np
 import pytest
+from phonopy.physical_units import get_calculator_physical_units
 
 from phono3py.cui.kaccum_script import (
     KaccumMockArgs,
@@ -17,6 +18,7 @@ from phono3py.cui.kaccum_script import (
     _show_tensor,
     main,
 )
+from phono3py.interface.phono3py_yaml import Phono3pyYaml
 
 cwd = pathlib.Path(__file__).parent
 KAPPA_HDF5 = cwd / ".." / "kappa-m111111_si_pbesol.hdf5"
@@ -221,6 +223,30 @@ def test_regression_num_sampling_points(kaccum_env, capsys):
         if line.strip() and not line.startswith("#")
     ]
     assert len(data_lines) == 100
+
+
+def test_main_gv_with_cell_in_bohr(kaccum_env, capsys):
+    """Output of --gv does not depend on the length unit of the cell.
+
+    The values of gv x gv are divided by the volume of the primitive cell.
+
+    """
+    args = KaccumMockArgs(filenames=["kappa.hdf5"], gv=True)
+    main(args=args)
+    expected = np.loadtxt(io.StringIO(capsys.readouterr().out), comments="#")
+
+    units = get_calculator_physical_units("qe")
+    yaml_in_A = Phono3pyYaml()
+    yaml_in_A.read(PHONO3PY_YAML)
+    yaml_in_bohr = Phono3pyYaml(calculator="qe", physical_units=units)
+    for name in ("unitcell", "primitive", "supercell"):
+        cell = getattr(yaml_in_A, name).copy()
+        cell.cell = cell.cell / units.distance_to_A
+        setattr(yaml_in_bohr, name, cell)
+    (kaccum_env / "phono3py.yaml").write_text(str(yaml_in_bohr))
+    main(args=args)
+    actual = np.loadtxt(io.StringIO(capsys.readouterr().out), comments="#")
+    np.testing.assert_allclose(actual, expected, rtol=1e-6, atol=1e-8)
 
 
 def test_main_too_many_filenames():

@@ -32,7 +32,11 @@ from phonopy.interface.symfc import (
     SymfcFCSolver,
 )
 from phonopy.phonon.grid import BZGrid
-from phonopy.physical_units import get_calculator_physical_units, get_physical_units
+from phonopy.physical_units import (
+    CalculatorPhysicalUnits,
+    get_calculator_physical_units,
+    get_physical_units,
+)
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import (
     Primitive,
@@ -48,13 +52,18 @@ from phono3py.conductivity.build_components import DegenerateIntraband
 from phono3py.conductivity.calculators import LBTECalculator, RTACalculator
 from phono3py.conductivity.lbte_init import get_thermal_conductivity_LBTE
 from phono3py.conductivity.rta_init import get_thermal_conductivity_RTA
+from phono3py.interface.calculator import (
+    has_default_units,
+    multiply_cell_length,
+    warn_if_calculator_units_differ,
+)
 from phono3py.interface.fc_calculator import (
     extract_fc2_fc3_calculators_options,
 )
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 from phono3py.phonon.func import resolve_cutoff_frequency
 from phono3py.phonon.grid_phonons import GridPhonons, Phonons
-from phono3py.phonon3.dataset import forces_in_dataset
+from phono3py.phonon3.dataset import convert_units_in_dataset, forces_in_dataset
 from phono3py.phonon3.displacement_fc3 import (
     Fc3DisplacementDataset,
     get_third_order_displacements,
@@ -177,7 +186,8 @@ class Phono3py:
         Parameters
         ----------
         unitcell : PhonopyAtoms
-            Input unit cell.
+            Input unit cell. The basis vectors are in Angstrom for every
+            calculator.
         supercell_matrix : array_like, optional
             Transformation matrix to the supercell from the unit cell.
             ``shape=(3,)`` or ``(3, 3)``, ``dtype=int``. A 1D array is
@@ -208,7 +218,7 @@ class Phono3py:
         frequency_factor_to_THz : float, optional
             Deprecated and will be removed in v5.0. Passing a non-``None``
             value emits a ``DeprecationWarning``. By default the conversion
-            factor for the chosen calculator is used.
+            factor for eV, Angstrom and AMU is used.
         is_symmetry : bool, optional
             Use crystal symmetry in most calculations when True. Default
             is True.
@@ -232,9 +242,14 @@ class Phono3py:
         symprec : float, optional
             Tolerance used to find crystal symmetry. Default is ``1e-5``.
         calculator : str, optional
-            Calculator name (``"vasp"``, ``"qe"``, ...) used to switch
-            the set of physical units. Default is ``None``, which is
-            equivalent to ``"vasp"``.
+            Calculator name (``"vasp"``, ``"qe"``, ...) that selects the
+            physical units of the files written by :meth:`save`. The values
+            in this class, such as cells, displacements and forces, are in
+            Angstrom and eV for every calculator. This is different from
+            ``Phonopy``, where they are in the units of the calculator. To
+            read a cell in the units of the calculator, use
+            :func:`phono3py.load`. Default is ``None``, which is equivalent
+            to ``"vasp"``.
         log_level : int, optional
             Verbosity control: ``0``, ``1``, or ``2``. Default is ``0``.
         lang : Literal["C", "Rust"], optional
@@ -265,6 +280,7 @@ class Phono3py:
         self._make_r0_average = make_r0_average
 
         self._cutoff_frequency = cutoff_frequency
+        warn_if_calculator_units_differ(calculator)  # REMOVE-AT-V5
         self._calculator = calculator
         self._log_level = log_level
         self._lang: Literal["C", "Rust"] = resolve_lang(lang)
@@ -345,7 +361,12 @@ class Phono3py:
 
     @property
     def calculator(self) -> str | None:
-        """Return calculator name such as ``'vasp'``, ``'qe'``, etc."""
+        """Return calculator name such as ``'vasp'``, ``'qe'``, etc.
+
+        It selects the physical units of the files written by :meth:`save`. The
+        values in this class are in Angstrom and eV for every calculator.
+
+        """
         return self._calculator
 
     @property
@@ -2770,6 +2791,10 @@ class Phono3py:
     ) -> None:
         """Save the Phono3py instance state to a YAML file.
 
+        Cells, displacements, forces, energies and fc2 are written in the
+        physical units of :attr:`calculator`. The NAC factor is written for
+        Angstrom and eV.
+
         Parameters
         ----------
         filename : str or os.PathLike, optional
@@ -2931,7 +2956,11 @@ class Phono3py:
     def to_phono3py_yaml(
         self, configuration: dict | None = None, settings: dict | None = None
     ) -> Phono3pyYaml:
-        """Return Phono3pyYaml class instance with this data."""
+        """Return Phono3pyYaml class instance with this data.
+
+        The data are converted to the physical units of the calculator.
+
+        """
         units = get_calculator_physical_units(self.calculator)
         ph3py_yaml = Phono3pyYaml(
             configuration=configuration, physical_units=units, settings=settings
@@ -2943,6 +2972,8 @@ class Phono3py:
                 ph3py_yaml.phonon_dataset = self.phonon_dataset
         ph3py_yaml.phonon_primitive = self.phonon_primitive
         ph3py_yaml.phonon_supercell = self.phonon_supercell
+        if not has_default_units(units):
+            _convert_to_calculator_units(ph3py_yaml, units)
         return ph3py_yaml
 
     ###################
@@ -3348,3 +3379,39 @@ def set_data_to_phono3py_yaml(ph3py_yaml: Phono3pyYaml, ph3: Phono3py) -> None:
         ph3py_yaml.force_constants = ph3.fc2
     if ph3.dataset is not None:
         ph3py_yaml.dataset = ph3.dataset
+
+
+def _convert_to_calculator_units(
+    ph3py_yaml: Phono3pyYaml, units: CalculatorPhysicalUnits
+) -> None:
+    """Convert data in A and eV to the units of the calculator.
+
+    The data in ph3py_yaml are replaced by converted copies, so that those of the
+    Phono3py instance from which they were set are not changed.
+
+    """
+    for name in (
+        "unitcell",
+        "primitive",
+        "supercell",
+        "phonon_primitive",
+        "phonon_supercell",
+    ):
+        cell = getattr(ph3py_yaml, name)
+        if cell is not None:
+            converted_cell = multiply_cell_length(cell, 1 / units.distance_to_A)
+            setattr(ph3py_yaml, name, converted_cell)
+    for name in ("dataset", "phonon_dataset"):
+        dataset = copy.deepcopy(getattr(ph3py_yaml, name))
+        if dataset is not None:
+            convert_units_in_dataset(
+                dataset,
+                distance_factor=1 / units.distance_to_A,
+                force_factor=1 / units.force_to_eVperA,
+                energy_factor=1 / units.energy_to_eV,
+            )
+            setattr(ph3py_yaml, name, dataset)
+    if ph3py_yaml.force_constants is not None:
+        ph3py_yaml.force_constants = ph3py_yaml.force_constants * (
+            units.distance_to_A / units.force_to_eVperA
+        )

@@ -17,10 +17,12 @@ from phonopy.phonon.spectrum import (
     SmearingDOSAccumulator,
     TetrahedronDOSAccumulator,
 )
+from phonopy.physical_units import get_calculator_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py.conductivity.utils import get_mfp
+from phono3py.interface.calculator import multiply_cell_length
 from phono3py.interface.phono3py_yaml import Phono3pyYaml
 
 epsilon = 1.0e-8
@@ -287,6 +289,7 @@ def _get_parser() -> argparse.Namespace:
 def _read_files(
     args: KaccumMockArgs | argparse.Namespace,
 ) -> tuple[h5py.File, PhonopyAtoms]:
+    """Return the file object of kappa and the primitive cell in Angstrom."""
     primitive = None
     cell_info = collect_cell_info(
         supercell_matrix=np.eye(3, dtype=int),
@@ -305,6 +308,9 @@ def _read_files(
         raise RuntimeError(
             "Primitive cell could not be determined from crystal structure."
         )
+    if phpy_yaml is not None:
+        units = get_calculator_physical_units(phpy_yaml.calculator)
+        primitive = multiply_cell_length(primitive, units.distance_to_A)
     f_kappa = h5py.File(args.filenames[0], "r")
     return f_kappa, primitive
 

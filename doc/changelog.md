@@ -2,6 +2,40 @@
 
 # Change Log
 
+## Unreleased
+
+- Phono3py requires phonors 0.11.
+- **The values in the `Phono3py` class are in Angstrom and eV for every
+  calculator.** The calculator name selects the units of the files that are read
+  by `phono3py.load` and written by `Phono3py.save`. Before,
+  `Phono3py(unitcell, ..., calculator="qe")` followed by `save` accepted a unit
+  cell in bohr. Now the file written in this way has wrong lengths. Use
+  `phono3py.load(unitcell=unitcell, ..., calculator="qe")`, which converts the
+  unit cell to Angstrom, or convert it before calling `Phono3py`. During v4,
+  `Phono3py` gives a warning for the calculators whose units are not Angstrom
+  and eV/Angstrom.
+- Bug fix: For the same calculators (QE, Abinit, TURBOMOLE, WIEN2k and others),
+  the file written by `Phono3py.save` after `phono3py.load` had values in
+  Angstrom and eV, but the units of the calculator were written in it. Thermal
+  conductivities calculated from such a file are wrong. **Create these files
+  again from the original files.** The files written by the `phono3py-init` and
+  `phono3py` commands are not affected.
+- Bug fix: For the same calculators, `phono3py.load` used a wrong unit
+  conversion factor of NAC when the factor was not given in the `BORN` file,
+  `nac_params` or the yaml file. The `phono3py` command was not affected.
+- Bug fix: For the calculators that use bohr, the distances between atoms in
+  pairs of displacements were not converted to Angstrom in reading files, and
+  the calculation from a `phono3py_params.yaml` file made with `--cutoff-pair`
+  stopped with an error. `CUTOFF_PAIR_DISTANCE` in a configuration file of the
+  `phono3py` command was taken as a value in bohr, and it is now in Angstrom.
+- Bug fix: The supercell energies were not converted to eV in reading files. The
+  energies of the polynomial machine learning potentials developed from them
+  were wrong, while the forces were correct.
+- Bug fix: `phono3py-kaccum --gv` gave wrong values when the crystal structure
+  was read from a file in bohr.
+- Bug fix: Pairs of displacements excluded by `--cutoff-pair` were not kept in
+  yaml files with forces.
+
 ## Dec-26-2026: Version 4.16.0
 
 - Phono3py requires phonopy 4.16.0 or later and phonors 0.10.

@@ -3,10 +3,17 @@
 
 from __future__ import annotations
 
+import copy
+import warnings
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
+from phonopy.physical_units import (
+    CalculatorPhysicalUnits,
+    get_calculator_physical_units,
+)
+from phonopy.structure.atoms import PhonopyAtoms
 
 calculator_info: dict[str, dict[str, dict[str, str]]] = {
     "abinit": {"option": {"name": "--abinit", "help": "Invoke Abinit mode"}},
@@ -27,6 +34,53 @@ calculator_info: dict[str, dict[str, dict[str, str]]] = {
     "vasp": {"option": {"name": "--vasp", "help": "Invoke Vasp mode"}},
     "wien2k": {"option": {"name": "--wien2k", "help": "Invoke Wien2k mode"}},
 }
+
+
+# REMOVE-AT-V5
+CALCULATOR_UNITS_MESSAGE = (
+    "Phono3py takes values in angstrom and eV for every calculator."
+)
+
+
+def has_default_units(units: CalculatorPhysicalUnits) -> bool:
+    """Return whether length, force and energy are in A, eV/A and eV."""
+    return (units.distance_to_A, units.force_to_eVperA, units.energy_to_eV) == (1, 1, 1)
+
+
+# REMOVE-AT-V5
+def warn_if_calculator_units_differ(
+    calculator: str | None, stacklevel: int = 3
+) -> None:
+    """Warn that values have to be in A and eV, not in the calculator units.
+
+    Before, a cell in the units of the calculator was accepted by Phono3py to
+    write displacements by Phono3py.save.
+
+    """
+    try:
+        units = get_calculator_physical_units(calculator)
+    except ValueError:  # Unknown name, which is an error only in reading and writing.
+        return
+    if not has_default_units(units):
+        warnings.warn(
+            f'{CALCULATOR_UNITS_MESSAGE} calculator="{calculator}" only sets the '
+            "units of the files written by Phono3py.save(). Use phono3py.load() to "
+            "read a cell in the units of the calculator. This warning will be "
+            "removed in v5.0.",
+            UserWarning,
+            stacklevel=stacklevel,
+        )
+
+
+def multiply_cell_length(cell: PhonopyAtoms, factor: float) -> PhonopyAtoms:
+    """Return a copy of cell with the basis vectors multiplied by factor.
+
+    The class of the cell and its atom maps, e.g. of Supercell, are kept.
+
+    """
+    new_cell = copy.copy(cell)
+    new_cell.cell = new_cell.cell * factor
+    return new_cell
 
 
 def get_default_displacement_distance(interface_mode: str | None) -> float:
