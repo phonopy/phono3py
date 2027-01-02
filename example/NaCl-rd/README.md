@@ -17,15 +17,16 @@ used, which can be easily installed via pip or conda.
 The `fc3.hdf5` and `fc2.hdf5` are computed using the command:
 
 ```
-% phono3py-load phono3py_params_NaCl.yaml.xz --symfc -v
+% phono3py phono3py_params_NaCl.yaml.xz --symfc -v
 ```
 
 Lattice thermal conductivity (LTC) is calculated with the following command:
 
 ```
-% phono3py-load phono3py_params_NaCl.yaml.xz --br --ts 300 --mesh 50
+% phono3py phono3py_params_NaCl.yaml.xz --br --ts 300 --mesh 50 --v5
 ```
 
+`--v5` turns on the options that will be the default in phono3py v5.0.
 By this, LTC is obtained around 8.3 W/m-k.
 
 
@@ -36,7 +37,7 @@ polynomial machine learning potential (poly-MLP) by pypolymlp can be used to
 calculate fc3 by the following command:
 
 ```bash
-% phono3py-load phono3py_params_NaCl.yaml.xz --pypolymlp --symfc --rd 400 -v
+% phono3py phono3py_params_NaCl.yaml.xz --pypolymlp --symfc --rd 400 -v
 ```
 
 the procedure below is performed:
@@ -60,7 +61,7 @@ The `fc3.hdf5` and `fc2.hdf5` are obtained. Using these force constants, LTC is
 calculated by
 
 ```bash
-% phono3py-load phono3py_params_NaCl.yaml.xz --br --ts 300 --mesh 50
+% phono3py phono3py_params_NaCl.yaml.xz --br --ts 300 --mesh 50 --v5
 ```
 
 and the LTC value of around 8.2 W/m-k is obtained.
@@ -70,7 +71,7 @@ and the LTC value of around 8.2 W/m-k is obtained.
 `phono3py_params.yaml` is generated from
 
 ```bash
-% phono3py phono3py_disp.yaml --cf3 NaCl-vasprun/vasprun-{00001..00100}.xml --cf2 NaCl-vasprun/vasprun-ph0000{1,2}.xml --sp
+% phono3py-init phono3py_disp.yaml --cf3 NaCl-vasprun/vasprun-{00001..00100}.xml --cf2 NaCl-vasprun/vasprun-ph0000{1,2}.xml --sp
 ```
 
 This command reads electronic energies of supercells from `vasprun.xml`s and
@@ -78,3 +79,5 @@ writes them into `phono3py_params.yaml`, too. Here, `phono3py_disp.yaml` is not
 included in this example, but `phono3py_params_NaCl.yaml.xz` can be used to run
 this example since corresponding information of displacements is included in
 this file, too.
+
+<!-- CHANGE-AT-V5: remove --v5 from this file. -->

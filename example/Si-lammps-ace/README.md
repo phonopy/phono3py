@@ -89,7 +89,7 @@ and use the relaxed constant instead.
    `fc2.hdf5` on the first run):
 
    ```
-   % phono3py-load --mesh 11 11 11 --br --ts 300
+   % phono3py --mesh 11 11 11 --br --ts 300
    ```
 
    `kappa-m111111.hdf5` is written. The lattice thermal conductivity at 300 K is
@@ -97,5 +97,5 @@ and use the relaxed constant instead.
    19x19x19 mesh.
 
    For comparison, the VASP `Si-PBEsol` example (same cell and supercell) gives
-   109.1 W/m-K (11x11x11) and 124.4 W/m-K (19x19x19). The ACE potential yields a
+   109.0 W/m-K (11x11x11) and 124.4 W/m-K (19x19x19). The ACE potential yields a
    somewhat higher conductivity, closer to the experimental value of silicon.

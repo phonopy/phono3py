@@ -19,7 +19,7 @@ with machine-learning potentials (for example the ACE `pace` or the polynomial
    ({ref}`lammps_p3_force_calculation`).
 4. Create `FORCES_FC3` (and `FORCES_FC2`) with `phono3py-init --cf3`
    ({ref}`lammps_p3_force_calculation`).
-5. Calculate the lattice thermal conductivity with `phono3py-load`
+5. Calculate the lattice thermal conductivity with `phono3py`
    ({ref}`lammps_p3_conductivity`).
 
 Assumptions:
@@ -179,13 +179,13 @@ Forces parsed from LAMMPS output were rotated by F=R.F(lammps) with R:
 
 ## Running the thermal conductivity calculation
 
-Once `FORCES_FC3` exists, run `phono3py-load`, which reads `phono3py_disp.yaml`
+Once `FORCES_FC3` exists, run `phono3py`, which reads `phono3py_disp.yaml`
 and `FORCES_FC3` automatically. The first run also creates `fc3.hdf5` and
 `fc2.hdf5`. For example, the BTE-RTA lattice thermal conductivity at 300 K with
 an 11x11x11 sampling mesh:
 
 ```
-% phono3py-load --mesh 11 11 11 --br --ts 300
+% phono3py --mesh 11 11 11 --br --ts 300
 ```
 
 `kappa-m111111.hdf5` is written with the result.
@@ -215,7 +215,7 @@ redistributed with phono3py.
 The example uses the 8-atom conventional cell and a 2x2x2 supercell, the same as
 the VASP `Si-PBEsol` example, so the lattice thermal conductivities can be
 compared directly. At 300 K the ACE result is 118.9 W/m-K (11x11x11 mesh) and
-132.7 W/m-K (19x19x19 mesh), somewhat higher than the PBEsol values of 109.1 and
+132.7 W/m-K (19x19x19 mesh), somewhat higher than the PBEsol values of 109.0 and
 124.4 W/m-K.
 
 The unit cell uses the experimental room-temperature lattice constant of

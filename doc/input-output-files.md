@@ -400,7 +400,7 @@ The data are stored in `kappa-mxxx(-gx-sx-sdx).hdf5` file and accessed by
 below:
 
 ```bash
-% phono3py --mesh 11 11 11 --fc3 --fc2 --br --nu
+% phono3py --mesh 11 11 11 --br --nu
 ...
 % ipython
 ```

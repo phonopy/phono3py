@@ -275,14 +275,14 @@ After the force calculations, `--cf2` option is used to create `FORCES_FC2`.
 ```
 
 To calculate 2nd order force constants for the larger supercell size,
-`FORCES_FC2` and `phono3py_disp.yaml` are necessary. Whenever running phono3py
-for the larger 2nd order force constants, `--dim-fc2` option has to be
-specified. `fc2.hdf5` created as a result of running phono3py contains the 2nd
-order force constants with larger supercell size. The filename is the same as
-that created in the usual phono3py run without `--dim-fc2` option.
+`FORCES_FC2` and `phono3py_disp.yaml` are necessary. `phono3py` reads the
+supercell size for the 2nd order force constants from `phono3py_disp.yaml`.
+`fc2.hdf5` created as a result of running phono3py contains the 2nd order force
+constants with larger supercell size. The filename is the same as that created
+without using `--dim-fc2` option.
 
 ```bash
-% phono3py --dim 2 2 2 --dim_fc2 4 4 4 -c POSCAR-unitcell [OPTIONS]
+% phono3py [OPTIONS]
 ```
 
 (pa_option)=
@@ -876,7 +876,7 @@ faster in exchange for it.
 ### `--full-pp` (`FULL_PP = .TRUE.`)
 
 For thermal conductivity calculation using the linear tetrahedron method (from
-version 1.10.5) and smearing method with `--simga-cutoff` (from version 1.12.3),
+version 1.10.5) and smearing method with `--sigma-cutoff` (from version 1.12.3),
 only necessary elements (i.e., that have non-zero delta functions) of
 phonon-phonon interaction strength,
 $\bigl|\Phi_{-\lambda\lambda'\lambda''}\bigl|^2$, is calculated due to delta
@@ -1117,7 +1117,7 @@ $$
 Specific temperatures are specified by `--ts`.
 
 ```bash
-% phono3py -v --mesh 11 11 11 -c POSCAR-unitcell --br --ts 200 300 400
+% phono3py -v --mesh 11 11 11 --br --ts 200 300 400
 ```
 
 ### `--tmax`, `--tmin`, `--tstep` (`TMAX`, `TMIN`, `TSTEP`)
@@ -1393,13 +1393,19 @@ Band path mode:
 
 ## File I/O
 
-### `--fc2` (`READ_FC2 = .TRUE.`)
+### `--no-read-fc2` (`READ_FC2 = .FALSE.`)
 
-Read 2nd order force constants from `fc2.hdf5`.
+By default, 2nd order force constants are read from `fc2.hdf5` when this file
+exists. With `--no-read-fc2`, `fc2.hdf5` is not read, and the force constants are
+calculated from displacements and forces.
 
-### `--fc3` (`READ_FC3 = .TRUE.`)
+### `--no-read-fc3` (`READ_FC3 = .FALSE.`)
 
-Read 3rd order force constants from `fc3.hdf5`.
+By default, 3rd order force constants are read from `fc3.hdf5` when this file
+exists. With `--no-read-fc3`, `fc3.hdf5` is not read, and the force constants are
+calculated from displacements and forces.
+
+The options `--fc2` and `--fc3` of earlier versions are no longer accepted.
 
 (write_gamma_option)=
 
@@ -1441,7 +1447,7 @@ Phonon frequencies, eigenvectors, and grid point addresses are stored in
 may be required depending on calculation setting. See {ref}`iofile_phonon_hdf5`.
 
 ```bash
-% phono3py --mesh 11 11 11 --write-phoonon
+% phono3py --mesh 11 11 11 --write-phonon
 ```
 
 
@@ -1457,7 +1463,7 @@ different CPU architectures. {ref}`--pa <pa_option>` and
 {ref}`--nac <nac_option>` may be required depending on calculation setting.
 
 ```bash
-% phono3py --mesh 11 11 11 --read-phoonon --br
+% phono3py --mesh 11 11 11 --read-phonon --br
 ```
 
 (write_read_pp_option)=

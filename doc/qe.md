@@ -8,12 +8,15 @@ phono3py, i.e., using the finite displacement and supercell approach.
 
 An example for QE (pw) is found in the `example-phono3py/Si-QE` directory.
 
-Unless a proper `phono3py_disp.yaml` containing calculator information,
-to invoke the QE (pw) interface, `--qe` option has to be specified,
+To invoke the QE (pw) interface, `--qe` option has to be specified when
+supercells with displacements are created by `phono3py-init`:
 
 ```bash
-% phono3py --qe [options] [arguments]
+% phono3py-init --qe [options] [arguments]
 ```
+
+The calculator is recorded in `phono3py_disp.yaml`. `--qe` is therefore not
+necessary in the later steps.
 
 When the file name of the unit cell is different from the default one
 (see {ref}`default_unit_cell_file_name_for_calculator`), `-c` option

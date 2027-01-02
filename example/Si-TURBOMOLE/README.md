@@ -33,9 +33,13 @@ The default file name for the TURBOMOLE interface is `control`, so the
 5. Thermal conductivity calculation:
 
    ```
-   % phono3py --mesh="20 20 20" --br
+   % phono3py --mesh="20 20 20" --br --v5
    ```
 
    The results are for the primitive 2-atom cell, which is found automatically.
    `--br` invokes the relaxation time approximation. With 20x20x20 mesh, the
    lattice thermal conductivity at 300 K is 145 W m^-1 K^-1.
+
+   `--v5` turns on the options that will be the default in phono3py v5.0.
+
+<!-- CHANGE-AT-V5: remove --v5 from this file. -->
