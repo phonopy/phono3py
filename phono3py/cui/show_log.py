@@ -78,9 +78,10 @@ def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
         Settings read from the configuration file and the command options.
     confs : dict
         Tags as written in the configuration file, in lower case, and those set
-        by the command options. MP and COMPACT_FC are found here, because they
-        are set only in the configuration file. SYMMETRIZE_FC3_Q is also found
-        here, so that SYMMETRIZE_FC3_Q = .FALSE. shows the warning.
+        by the command options. MP, COMPACT_FC, SYMMETRIZE_FC2 and
+        SYMMETRIZE_FC3_R are found here, because they are set only in the
+        configuration file. SYMMETRIZE_FC3_Q is also found here, so that
+        SYMMETRIZE_FC3_Q = .FALSE. shows the warning.
 
     """
     # REMOVE-AT-V5
@@ -124,6 +125,12 @@ def show_deprecated_settings(settings: Phono3pySettings, confs: dict) -> None:
             "removed in phono3py v5.0. Remove the option. It changes the results "
             "only when --v2 (FC3_R0_AVERAGE = .FALSE.) is used or when fc3 is not "
             "symmetric under index exchange."
+        )
+    if "symmetrize_fc2" in confs or "symmetrize_fc3_r" in confs:
+        messages.append(
+            "WARNING: SYMMETRIZE_FC2 and SYMMETRIZE_FC3_R are deprecated and will "
+            "be removed in phono3py v5.0. They have no effect. Force constants are "
+            "symmetrized by default. Use FC_SYMMETRY = .FALSE. to turn it off."
         )
     if "compact_fc" in confs:
         messages.append(
@@ -177,36 +184,6 @@ def show_phono3py_cells(phono3py: Phono3py) -> None:
         print("-" * 21 + " supercell for harmonic phonon " + "-" * 22)
         print_cell(phonon_supercell, mapping=phonon_primitive.s2p_map)
     print("-" * 76, flush=True)
-
-
-def show_phono3py_force_constants_settings(settings: Phono3pySettings) -> None:
-    """Show force constants settings."""
-    read_fc3 = settings.read_fc3
-    read_fc2 = settings.read_fc2
-    symmetrize_fc3r = settings.is_symmetrize_fc3_r or settings.fc_symmetry
-    symmetrize_fc2 = settings.is_symmetrize_fc2 or settings.fc_symmetry
-
-    print("-" * 29 + " Force constants " + "-" * 30)
-    if settings.fc_calculator == "alm" and not read_fc2:
-        print("Use ALM for getting fc2 (simultaneous fit to fc2 and fc3)")
-    else:
-        print(
-            "Imposing translational and index exchange symmetry to fc2: %s"
-            % symmetrize_fc2
-        )
-
-    if settings.is_isotope or settings.is_joint_dos:
-        pass
-    elif settings.fc_calculator == "alm" and not read_fc3:
-        print("Use ALM for getting fc3")
-    else:
-        print(
-            "Imposing translational and index exchange symmetry to fc3: "
-            "%s" % symmetrize_fc3r
-        )
-
-    if settings.cutoff_fc3_distance is not None:
-        print("FC3 cutoff distance: %s" % settings.cutoff_fc3_distance)
 
 
 def show_phono3py_settings(

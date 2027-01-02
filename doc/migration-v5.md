@@ -621,6 +621,15 @@ These tags are deprecated and will be removed in v5.0. Replace them as follows:
 | `COMPACT_FC = .TRUE.` | None. This is the default, so remove the tag. |
 | `MP` | `MESH` |
 
+## Deprecated configuration file tags: `SYMMETRIZE_FC2` and `SYMMETRIZE_FC3_R`
+
+These tags are deprecated and will be removed in v5.0. They have no effect, so
+remove them from the configuration file. The results do not change.
+
+By default, the `phono3py` command symmetrizes the force constants calculated by
+the finite difference method. To turn it off, use `FC_SYMMETRY = .FALSE.` or
+{ref}`--no-fc-symmetry <symmetrization_option>`.
+
 ## Getting all the v5.0 defaults now
 
 To get the v5.0 result of a thermal conductivity calculation now, add `--v5` to
