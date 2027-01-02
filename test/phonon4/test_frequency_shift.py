@@ -28,10 +28,16 @@ from phonopy.physical_units import get_physical_units
 from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.cells import Primitive, Supercell
 
+from phono3py._lang import have_c_ext
 from phono3py.phonon4.fc4 import set_permutation_symmetry_fc4
 from phono3py.phonon4.frequency_shift import FrequencyShift
 
 pytestmark = pytest.mark.filterwarnings("ignore::UserWarning")
+
+# REMOVE-AT-V5
+requires_c_ext = pytest.mark.skipif(
+    not have_c_ext(), reason="C extension phono3py._phono3py is not available"
+)
 
 CUTOFF = 1e-4
 TEMPERATURES = [300.0, 1000.0, 3000.0]
@@ -112,7 +118,13 @@ def _renormalized_shift(
     return shifts
 
 
-@pytest.mark.parametrize("lang", ["C", "Rust"])
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Rust",
+    ],
+)
 def test_frequency_shift_matches_renormalization(lang: Literal["C", "Rust"]) -> None:
     """FrequencyShift equals the real-space renormalization shift at Gamma."""
     if lang == "Rust":

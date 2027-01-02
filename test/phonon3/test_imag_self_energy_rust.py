@@ -1,5 +1,7 @@
 """Compare the Rust imag_self_energy_with_g backend against the C one."""
 
+# REMOVE-AT-V5: delete this file.
+
 from __future__ import annotations
 
 import numpy as np

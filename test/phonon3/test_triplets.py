@@ -11,6 +11,7 @@ from phonopy.structure.atoms import PhonopyAtoms
 from phonopy.structure.symmetry import Symmetry
 
 from phono3py import Phono3py
+from phono3py._lang import have_c_ext
 from phono3py.phonon.grid_phonons import GridPhonons
 from phono3py.phonon3.interaction import Interaction
 from phono3py.phonon3.triplets import (
@@ -21,6 +22,11 @@ from phono3py.phonon3.triplets import (
     get_nosym_triplets_at_q,
     get_triplets_at_q,
     get_triplets_integration_weights,
+)
+
+# REMOVE-AT-V5
+requires_c_ext = pytest.mark.skipif(
+    not have_c_ext(), reason="C extension phono3py._phono3py is not available"
 )
 
 
@@ -1901,9 +1907,16 @@ def test_triplets_satisfy_momentum_conservation(
         assert (bz_grid.addresses[triplets].sum(axis=1) % bz_grid.D_diag == 0).all()
 
 
-@pytest.mark.parametrize("lang", ["C", "Python"])
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Python",
+        "Rust",
+    ],
+)
 def test_compute_integration_weights_sigma(
-    si_pbesol: Phono3py, lang: Literal["C", "Python"]
+    si_pbesol: Phono3py, lang: Literal["C", "Python", "Rust"]
 ):
     """Test compute_integration_weights with Gaussian smearing."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
@@ -1926,20 +1939,36 @@ def test_compute_integration_weights_sigma(
         assert not g_zero.any()
 
 
-def test_compute_integration_weights_sigma_c_equals_python(si_pbesol: Phono3py):
-    """Test that C and Python sigma paths give the same integration weights."""
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Rust",
+    ],
+)
+def test_compute_integration_weights_sigma_equals_python(
+    si_pbesol: Phono3py, lang: Literal["C", "Rust"]
+):
+    """Test that the sigma paths give the same integration weights as Python."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequency_points = np.linspace(0, 20, 11)
     sigma = 0.1
 
-    g_c, _ = _compute_weights(itr, frequency_points, sigma=sigma, lang="C")
+    g, _ = _compute_weights(itr, frequency_points, sigma=sigma, lang=lang)
     g_py, _ = _compute_weights(itr, frequency_points, sigma=sigma, lang="Python")
-    np.testing.assert_allclose(g_c, g_py, rtol=0, atol=1e-10)
+    np.testing.assert_allclose(g, g_py, rtol=0, atol=1e-10)
 
 
-@pytest.mark.parametrize("lang", ["C", "Python"])
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Python",
+        "Rust",
+    ],
+)
 def test_compute_integration_weights_tetrahedron(
-    si_pbesol: Phono3py, lang: Literal["C", "Python"]
+    si_pbesol: Phono3py, lang: Literal["C", "Python", "Rust"]
 ):
     """Test compute_integration_weights with tetrahedron method (no sigma)."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
@@ -1961,17 +1990,24 @@ def test_compute_integration_weights_tetrahedron(
         assert not g_zero.any()
 
 
-def test_compute_integration_weights_tetrahedron_c_equals_python(
-    si_pbesol: Phono3py,
+@pytest.mark.parametrize(
+    "lang",
+    [
+        pytest.param("C", marks=requires_c_ext),  # REMOVE-AT-V5
+        "Rust",
+    ],
+)
+def test_compute_integration_weights_tetrahedron_equals_python(
+    si_pbesol: Phono3py, lang: Literal["C", "Rust"]
 ):
-    """Test that C and Python tetrahedron paths give the same integration weights."""
+    """Test that the tetrahedron paths give the same weights as Python."""
     itr = _setup_interaction(si_pbesol, [4, 4, 4], grid_point=1)
     frequency_points = np.linspace(0, 20, 11)
 
-    g_c, _ = _compute_weights(itr, frequency_points, sigma=None, lang="C")
+    g, _ = _compute_weights(itr, frequency_points, sigma=None, lang=lang)
     g_py, _ = _compute_weights(itr, frequency_points, sigma=None, lang="Python")
-    # C and Python tetrahedron implementations have ~1e-7 level differences
-    np.testing.assert_allclose(g_c, g_py, rtol=1e-4, atol=1e-10)
+    # The differences from the Python implementation are at the 1e-7 level.
+    np.testing.assert_allclose(g, g_py, rtol=1e-4, atol=1e-10)
 
 
 @pytest.mark.parametrize("symmetrize_tetrahedra", [False, True])

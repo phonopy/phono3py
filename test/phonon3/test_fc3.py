@@ -21,11 +21,13 @@ from phono3py.phonon3.fc3 import (
     set_translational_invariance_fc3,
 )
 
+# REMOVE-AT-V5
 requires_c_ext = pytest.mark.skipif(
     not have_c_ext(), reason="C extension phono3py._phono3py is not available"
 )
 
 
+# REMOVE-AT-V5
 def _c_ext_with_lapacke() -> bool:
     """Return True when the C extension is available and built with lapacke."""
     if not have_c_ext():
@@ -391,6 +393,7 @@ def test_phonon_smat_alm_cutoff_fc3(si_pbesol_111_222_alm_cutoff_fc3: Phono3py):
     np.testing.assert_allclose(ph.fc2[0, 33], fc2_ref, atol=1e-6, rtol=0)
 
 
+# REMOVE-AT-V5
 @pytest.mark.skipif(
     not _c_ext_with_lapacke(), reason="requires to compile with lapacke"
 )
@@ -431,6 +434,7 @@ def test_fc3_lapacke_solver(si_pbesol_111: Phono3py):
         np.testing.assert_allclose(fc3[0, 1, 7], fc3_ref, atol=1e-8, rtol=0)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_distribute_fc3_rust_vs_c():
     """Compare lang='Rust' and default (C) paths of distribute_fc3.
@@ -479,6 +483,7 @@ def test_distribute_fc3_rust_vs_c():
     np.testing.assert_array_equal(fc3_rust, fc3_c)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_distribute_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
     """Compare Rust and C paths of distribute_fc3 on a compact fc3.
@@ -542,6 +547,7 @@ def test_distribute_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
     np.testing.assert_allclose(fc3_rust, fc3_c, rtol=1e-14, atol=1e-14)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_distribute_fc3_rust_vs_c_rotated_lattice():
     """Check C vs Rust under a non-trivial rot_cart_inv.
@@ -579,6 +585,7 @@ def test_distribute_fc3_rust_vs_c_rotated_lattice():
     np.testing.assert_allclose(fc3_rust, fc3_c, rtol=1e-14, atol=1e-14)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_set_translational_invariance_compact_fc3_rust_vs_c(si_pbesol: Phono3py):
     """Compare lang='Rust' and C paths of set_translational_invariance_compact_fc3.
@@ -601,6 +608,7 @@ def test_set_translational_invariance_compact_fc3_rust_vs_c(si_pbesol: Phono3py)
     np.testing.assert_array_equal(compact_rust, compact_c)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_get_drift_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
     """Compare lang='Rust' and C paths of get_drift_fc3 on a compact fc3."""
@@ -621,6 +629,7 @@ def test_get_drift_fc3_compact_rust_vs_c(si_pbesol: Phono3py):
     np.testing.assert_array_equal(compact_rust, compact_c)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_set_permutation_symmetry_compact_fc3_rust_vs_c(si_pbesol: Phono3py):
     """Compare lang='Rust' and C paths of set_permutation_symmetry_compact_fc3."""
@@ -638,6 +647,7 @@ def test_set_permutation_symmetry_compact_fc3_rust_vs_c(si_pbesol: Phono3py):
     np.testing.assert_array_equal(compact_rust, compact_c)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_get_fc3_rust_vs_c(si_pbesol_111: Phono3py):
     """Compare lang='Rust' and C paths of get_fc3 (rotate_delta_fc2s path).
@@ -666,6 +676,7 @@ def test_get_fc3_rust_vs_c(si_pbesol_111: Phono3py):
     np.testing.assert_allclose(fc3_rust, fc3_c, rtol=1e-13, atol=1e-13)
 
 
+# REMOVE-AT-V5
 @requires_c_ext
 def test_set_permutation_symmetry_fc3_rust_vs_c():
     """Compare lang='Rust' and default (C) paths of set_permutation_symmetry_fc3.
